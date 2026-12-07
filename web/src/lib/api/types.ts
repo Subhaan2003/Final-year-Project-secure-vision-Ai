@@ -8,6 +8,9 @@
 
 export type Role = "Administrator" | "Homeowner";
 
+/** invited = account created, password not set yet (set-password link sent). */
+export type AccountStatus = "invited" | "active" | "deactivated";
+
 export interface HealthResponse {
   status: "ok";
 }
@@ -18,3 +21,31 @@ export interface TokenResponse {
   /** Lifetime of the access token in seconds (15 minutes = 900). */
   expires_in: number;
 }
+
+export interface User {
+  id: string;
+  role: Role;
+  full_name: string;
+  email: string;
+  phone: string;
+  status: AccountStatus;
+  totp_enabled: boolean;
+  created_at: string;
+}
+
+/** GET /me */
+export interface MeResponse {
+  user: User;
+  /** Web idle timeout from the platform settings (UP-06). */
+  session_idle_timeout_minutes: number;
+}
+
+/** POST /auth/login */
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export type LoginResponse =
+  | ({ status: "ok"; user: User } & TokenResponse)
+  | { status: "totp_required"; mfa_token: string };

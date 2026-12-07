@@ -1,0 +1,158 @@
+import type { AccountStatus, Role, User } from "@/lib/api/types";
+import { clock } from "./clock";
+
+/**
+ * In-memory "database" behind the mock API. It plays the role of the FastAPI
+ * backend + PostgreSQL during frontend development and in tests.
+ *
+ * MOCK ONLY: passwords are kept in plain text here for simplicity. The real
+ * backend stores Argon2 hashes and never returns them.
+ */
+export interface MockUser {
+  id: string;
+  role: Role;
+  full_name: string;
+  email: string;
+  phone: string;
+  status: AccountStatus;
+  password: string | null;
+  failed_login_count: number;
+  locked_until: number | null;
+  totp_enabled: boolean;
+  totp_secret: string | null;
+  created_at: number;
+}
+
+export interface MockSession {
+  token: string;
+  user_id: string;
+  expires_at: number;
+}
+
+export interface MockDb {
+  users: MockUser[];
+  accessTokens: MockSession[];
+  refreshSessions: MockSession[];
+  mfaTokens: (MockSession & { attempts: number })[];
+  settings: MockSettings;
+}
+
+export interface MockSettings {
+  retention_days: number;
+  session_idle_timeout_minutes: number;
+  alert_cooldown_minutes: number;
+  updated_at: number;
+  updated_by: string | null;
+}
+
+/** Seed accounts, documented in web/README.md (mock mode only). */
+export const SEED_PASSWORDS = {
+  admin: "Admin@12345",
+  homeowner: "Homeowner@123",
+} as const;
+
+function seed(): MockDb {
+  const t = clock.now();
+  const base = {
+    failed_login_count: 0,
+    locked_until: null,
+    totp_enabled: false,
+    totp_secret: null,
+    created_at: t,
+  };
+  return {
+    users: [
+      {
+        ...base,
+        id: "usr_admin",
+        role: "Administrator",
+        full_name: "Platform Administrator",
+        email: "admin@securevision.test",
+        phone: "",
+        status: "active",
+        password: SEED_PASSWORDS.admin,
+      },
+      {
+        ...base,
+        id: "usr_ayesha",
+        role: "Homeowner",
+        full_name: "Ayesha Khan",
+        email: "ayesha@example.com",
+        phone: "+92 300 1234567",
+        status: "active",
+        password: SEED_PASSWORDS.homeowner,
+      },
+      {
+        ...base,
+        id: "usr_sara",
+        role: "Homeowner",
+        full_name: "Sara Malik",
+        email: "sara@example.com",
+        phone: "+92 333 7654321",
+        status: "deactivated",
+        password: SEED_PASSWORDS.homeowner,
+      },
+    ],
+    accessTokens: [],
+    refreshSessions: [],
+    mfaTokens: [],
+    settings: {
+      retention_days: 30,
+      session_idle_timeout_minutes: 30,
+      alert_cooldown_minutes: 5,
+      updated_at: t,
+      updated_by: null,
+    },
+  };
+}
+
+let db: MockDb = seed();
+let persist: ((db: MockDb) => void) | null = null;
+
+export function getDb(): MockDb {
+  return db;
+}
+
+/** Restores the seed data (tests call this before each test). */
+export function resetDb(): void {
+  db = seed();
+  saveDb();
+}
+
+/** Browser mock mode keeps data across page reloads via this hook. */
+export function setPersistence(load: () => MockDb | null, save: (db: MockDb) => void): void {
+  const stored = load();
+  if (stored) db = stored;
+  persist = save;
+}
+
+export function saveDb(): void {
+  persist?.(db);
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+
+export function newToken(): string {
+  return `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "");
+}
+
+export function findUserByEmail(email: string): MockUser | undefined {
+  const needle = email.trim().toLowerCase();
+  return db.users.find((u) => u.email.toLowerCase() === needle);
+}
+
+/** Public view of a user: never includes password or TOTP secret. */
+export function toUser(u: MockUser): User {
+  return {
+    id: u.id,
+    role: u.role,
+    full_name: u.full_name,
+    email: u.email,
+    phone: u.phone,
+    status: u.status,
+    totp_enabled: u.totp_enabled,
+    created_at: new Date(u.created_at).toISOString(),
+  };
+}

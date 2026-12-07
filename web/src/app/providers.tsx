@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/errors";
+import { AuthProvider } from "@/lib/auth/auth-context";
 import { config } from "@/lib/config";
 
 // Browser-only: msw/browser cannot be bundled for server rendering.
@@ -53,7 +54,9 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <MockApiGate>{children}</MockApiGate>
+      <MockApiGate>
+        <AuthProvider>{children}</AuthProvider>
+      </MockApiGate>
     </QueryClientProvider>
   );
 }

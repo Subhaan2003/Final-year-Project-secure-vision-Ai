@@ -1,0 +1,92 @@
+import { http, HttpResponse } from "msw";
+import { apiUrl } from "@/lib/config";
+import type { LoginRequest, LoginResponse, TokenResponse } from "@/lib/api/types";
+import { clock, MINUTE } from "../clock";
+import { findUserByEmail, getDb, newToken, saveDb, toUser, type MockUser } from "../db";
+import {
+  apiError,
+  clearRefreshCookie,
+  issueAccessToken,
+  issueRefreshCookie,
+  readJson,
+  REFRESH_COOKIE,
+  validationError,
+} from "../http";
+
+export const MFA_TOKEN_TTL_MS = 5 * MINUTE;
+
+const invalidCredentials = () =>
+  apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
+
+const deactivated = () =>
+  apiError(
+    403,
+    "ACCOUNT_DEACTIVATED",
+    "This account has been deactivated. Please contact the administrator.",
+  );
+
+/** Finishes a login: issues tokens and the refresh cookie. */
+export function completeLogin(user: MockUser): HttpResponse<LoginResponse> {
+  const tokens = issueAccessToken(user);
+  const cookie = issueRefreshCookie(user);
+  return HttpResponse.json<LoginResponse>(
+    { status: "ok", user: toUser(user), ...tokens },
+    { headers: { "Set-Cookie": cookie } },
+  );
+}
+
+export const authHandlers = [
+  http.post(apiUrl("/auth/login"), async ({ request }) => {
+    const body = await readJson<LoginRequest>(request);
+    const fields: Record<string, string> = {};
+    if (typeof body.email !== "string" || !body.email.trim()) fields.email = "Email is required.";
+    if (typeof body.password !== "string" || !body.password) fields.password = "Password is required.";
+    if (Object.keys(fields).length) return validationError(fields);
+
+    const user = findUserByEmail(body.email!);
+    if (!user) return invalidCredentials();
+
+    if (!user.password || user.password !== body.password) return invalidCredentials();
+    if (user.status === "deactivated") return deactivated();
+
+    if (user.totp_enabled) {
+      const mfa_token = newToken();
+      getDb().mfaTokens.push({
+        token: mfa_token,
+        user_id: user.id,
+        expires_at: clock.now() + MFA_TOKEN_TTL_MS,
+        attempts: 0,
+      });
+      saveDb();
+      return HttpResponse.json<LoginResponse>({ status: "totp_required", mfa_token });
+    }
+    return completeLogin(user);
+  }),
+
+  http.post(apiUrl("/auth/refresh"), ({ cookies }) => {
+    const db = getDb();
+    const token = cookies[REFRESH_COOKIE];
+    const session = db.refreshSessions.find((s) => s.token === token);
+    const user = session && db.users.find((u) => u.id === session.user_id);
+    if (!session || session.expires_at <= clock.now() || !user || user.status !== "active") {
+      return apiError(401, "UNAUTHORIZED", "Please sign in.", undefined);
+    }
+    // Rotate the refresh token on every use.
+    db.refreshSessions = db.refreshSessions.filter((s) => s !== session);
+    const cookie = issueRefreshCookie(user);
+    return HttpResponse.json<TokenResponse>(issueAccessToken(user), {
+      headers: { "Set-Cookie": cookie },
+    });
+  }),
+
+  http.post(apiUrl("/auth/logout"), ({ request, cookies }) => {
+    const db = getDb();
+    const refresh = cookies[REFRESH_COOKIE];
+    const header = request.headers.get("Authorization") ?? "";
+    const access = header.startsWith("Bearer ") ? header.slice(7) : "";
+    db.refreshSessions = db.refreshSessions.filter((s) => s.token !== refresh);
+    db.accessTokens = db.accessTokens.filter((s) => s.token !== access);
+    saveDb();
+    return new HttpResponse(null, { status: 204, headers: { "Set-Cookie": clearRefreshCookie } });
+  }),
+];

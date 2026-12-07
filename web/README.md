@@ -27,6 +27,17 @@ Copy `.env.example` to `.env.local`. One setting picks the API:
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
 
+## Mock accounts (mock mode only)
+
+| Email | Password | Role | Notes |
+|---|---|---|---|
+| admin@securevision.test | `Admin@12345` | Administrator | |
+| ayesha@example.com | `Homeowner@123` | Homeowner | active |
+| sara@example.com | `Homeowner@123` | Homeowner | deactivated (sign-in is refused) |
+
+Mock data is stored in the browser's localStorage (`sv-mock-db-v1`), so it survives reloads.
+Clear site data in the browser to start from the seed data again.
+
 ## Code layout
 
 ```

@@ -3,17 +3,24 @@ import { tokenStore } from "@/lib/auth/token-store";
 import { createApiClient } from "./client";
 import type { TokenResponse } from "./types";
 
-/** POST /auth/refresh — the httpOnly refresh cookie authenticates the call. */
-async function refreshAccessToken(): Promise<string | null> {
-  const response = await fetch(`${config.apiBaseUrl}/auth/refresh`, {
-    method: "POST",
-    headers: { Accept: "application/json" },
-    credentials: "include",
-  });
-  if (!response.ok) return null;
-  const body = (await response.json()) as TokenResponse;
-  tokenStore.set(body.access_token);
-  return body.access_token;
+/**
+ * POST /auth/refresh — the httpOnly refresh cookie authenticates the call.
+ * Stores and returns the new access token, or null if the session is over.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+    const response = await fetch(`${config.apiBaseUrl}/auth/refresh`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      credentials: "include",
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as TokenResponse;
+    tokenStore.set(body.access_token);
+    return body.access_token;
+  } catch {
+    return null;
+  }
 }
 
 /** The app-wide API client. Screens call endpoint functions, not this directly. */

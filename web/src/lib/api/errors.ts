@@ -10,6 +10,8 @@ export type ApiErrorCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "ACCOUNT_LOCKED"
+  | "INVALID_CREDENTIALS"
+  | "ACCOUNT_DEACTIVATED"
   | "SERVER_ERROR"
   | "UNKNOWN_ERROR";
 
