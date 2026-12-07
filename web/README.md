@@ -33,6 +33,7 @@ implements the same contract.
 |---|---|---|---|
 | admin@securevision.test | `Admin@12345` | Administrator | |
 | ayesha@example.com | `Homeowner@123` | Homeowner | active |
+| bilal@example.com | `Homeowner@123` | Homeowner | 2FA on: add the secret `JBSWY3DPEHPK3PXP` to an authenticator app |
 | sara@example.com | `Homeowner@123` | Homeowner | deactivated (sign-in is refused) |
 
 Mock data is stored in the browser's localStorage (`sv-mock-db-v1`), so it survives reloads.

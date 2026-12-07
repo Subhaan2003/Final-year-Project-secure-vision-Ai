@@ -51,6 +51,9 @@ export const SEED_PASSWORDS = {
   homeowner: "Homeowner@123",
 } as const;
 
+/** TOTP secret of the seeded 2FA user; add it to an authenticator app to sign in. */
+export const SEED_TOTP_SECRET = "JBSWY3DPEHPK3PXP";
+
 function seed(): MockDb {
   const t = clock.now();
   const base = {
@@ -81,6 +84,18 @@ function seed(): MockDb {
         phone: "+92 300 1234567",
         status: "active",
         password: SEED_PASSWORDS.homeowner,
+      },
+      {
+        ...base,
+        id: "usr_bilal",
+        role: "Homeowner",
+        full_name: "Bilal Ahmed",
+        email: "bilal@example.com",
+        phone: "+92 321 5550101",
+        status: "active",
+        password: SEED_PASSWORDS.homeowner,
+        totp_enabled: true,
+        totp_secret: SEED_TOTP_SECRET,
       },
       {
         ...base,

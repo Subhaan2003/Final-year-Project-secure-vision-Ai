@@ -1,7 +1,13 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
-import type { LoginRequest, LoginResponse, TokenResponse } from "@/lib/api/types";
+import type {
+  LoginRequest,
+  LoginResponse,
+  TokenResponse,
+  TotpLoginRequest,
+} from "@/lib/api/types";
 import { clock, MINUTE } from "../clock";
+import { verifyTotp } from "../totp";
 import { findUserByEmail, getDb, newToken, saveDb, toUser, type MockUser } from "../db";
 import {
   apiError,
@@ -14,6 +20,10 @@ import {
 } from "../http";
 
 export const MFA_TOKEN_TTL_MS = 5 * MINUTE;
+export const MAX_TOTP_ATTEMPTS = 5;
+
+const mfaExpired = () =>
+  apiError(401, "MFA_EXPIRED", "Your sign-in attempt has expired. Please sign in again.");
 
 const invalidCredentials = () =>
   apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
@@ -60,6 +70,27 @@ export const authHandlers = [
       saveDb();
       return HttpResponse.json<LoginResponse>({ status: "totp_required", mfa_token });
     }
+    return completeLogin(user);
+  }),
+
+  http.post(apiUrl("/auth/login/totp"), async ({ request }) => {
+    const body = await readJson<TotpLoginRequest>(request);
+    const db = getDb();
+    const pending = db.mfaTokens.find((t) => t.token === body.mfa_token);
+    if (!pending || pending.expires_at <= clock.now()) return mfaExpired();
+    const user = db.users.find((u) => u.id === pending.user_id);
+    if (!user || user.status !== "active" || !user.totp_secret) return mfaExpired();
+
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (!(await verifyTotp(user.totp_secret, code, clock.now()))) {
+      pending.attempts += 1;
+      if (pending.attempts >= MAX_TOTP_ATTEMPTS) {
+        db.mfaTokens = db.mfaTokens.filter((t) => t !== pending);
+      }
+      saveDb();
+      return apiError(401, "INVALID_TOTP_CODE", "The code is not correct.");
+    }
+    db.mfaTokens = db.mfaTokens.filter((t) => t !== pending);
     return completeLogin(user);
   }),
 

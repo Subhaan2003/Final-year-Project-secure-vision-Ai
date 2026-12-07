@@ -49,3 +49,9 @@ export interface LoginRequest {
 export type LoginResponse =
   | ({ status: "ok"; user: User } & TokenResponse)
   | { status: "totp_required"; mfa_token: string };
+
+/** POST /auth/login/totp */
+export interface TotpLoginRequest {
+  mfa_token: string;
+  code: string;
+}
