@@ -61,9 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signedOut = useCallback(
     (reason: SignOutReason) => {
+      const wasSignedIn = statusRef.current === "signedIn";
       statusRef.current = "signedOut";
       tokenStore.clear();
-      queryClient.clear();
+      // Drop cached private data only when a session actually ends. Clearing
+      // during the initial check would cancel public queries (e.g. the reset
+      // link check) that are already running.
+      if (wasSignedIn) queryClient.clear();
       setMe(null);
       setSignOutReason(reason);
       setStatus("signedOut");

@@ -55,3 +55,20 @@ export interface TotpLoginRequest {
   mfa_token: string;
   code: string;
 }
+
+/** POST /auth/password/forgot */
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+/** POST /auth/password/verify — checks a reset/set link before showing the form. */
+export interface PasswordTokenInfo {
+  purpose: "reset" | "set";
+  email: string;
+}
+
+/** POST /auth/password/reset */
+export interface ResetPasswordRequest {
+  token: string;
+  new_password: string;
+}

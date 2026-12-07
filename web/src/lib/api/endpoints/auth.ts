@@ -1,8 +1,11 @@
 import { api } from "@/lib/api";
 import type {
+  ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
+  PasswordTokenInfo,
+  ResetPasswordRequest,
   TokenResponse,
   TotpLoginRequest,
   User,
@@ -26,4 +29,19 @@ export function logout(): Promise<void> {
 /** GET /me — the signed-in user and session settings. */
 export function getMe(): Promise<MeResponse> {
   return api.get<MeResponse>("/me");
+}
+
+/** POST /auth/password/forgot — always succeeds, so it never reveals whether an email exists. */
+export function requestPasswordReset(body: ForgotPasswordRequest): Promise<void> {
+  return api.post<void>("/auth/password/forgot", body, { auth: false });
+}
+
+/** POST /auth/password/verify — is this reset/set link still valid? */
+export function verifyPasswordToken(token: string): Promise<PasswordTokenInfo> {
+  return api.post<PasswordTokenInfo>("/auth/password/verify", { token }, { auth: false });
+}
+
+/** POST /auth/password/reset — sets the new password and uses up the link. */
+export function resetPassword(body: ResetPasswordRequest): Promise<void> {
+  return api.post<void>("/auth/password/reset", body, { auth: false });
 }

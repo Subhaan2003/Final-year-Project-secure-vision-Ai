@@ -14,6 +14,8 @@ export type ApiErrorCode =
   | "ACCOUNT_DEACTIVATED"
   | "INVALID_TOTP_CODE"
   | "MFA_EXPIRED"
+  | "TOKEN_INVALID"
+  | "TOKEN_EXPIRED"
   | "SERVER_ERROR"
   | "UNKNOWN_ERROR";
 

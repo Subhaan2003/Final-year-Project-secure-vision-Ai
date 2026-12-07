@@ -34,7 +34,28 @@ export interface MockDb {
   accessTokens: MockSession[];
   refreshSessions: MockSession[];
   mfaTokens: (MockSession & { attempts: number })[];
+  passwordTokens: MockPasswordToken[];
+  emails: MockEmail[];
   settings: MockSettings;
+}
+
+/** Single-use link token for "reset password" and "set your password" emails. */
+export interface MockPasswordToken {
+  token: string;
+  user_id: string;
+  purpose: "reset" | "set";
+  expires_at: number;
+  used: boolean;
+}
+
+/** Captured outgoing email (the real provider is decided later). */
+export interface MockEmail {
+  id: string;
+  to: string;
+  subject: string;
+  body: string;
+  link: string;
+  sent_at: number;
 }
 
 export interface MockSettings {
@@ -111,6 +132,8 @@ function seed(): MockDb {
     accessTokens: [],
     refreshSessions: [],
     mfaTokens: [],
+    passwordTokens: [],
+    emails: [],
     settings: {
       retention_days: 30,
       session_idle_timeout_minutes: 30,

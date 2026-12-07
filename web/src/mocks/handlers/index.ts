@@ -1,6 +1,14 @@
 import { authHandlers } from "./auth";
+import { devHandlers } from "./dev";
 import { meHandlers } from "./me";
+import { passwordHandlers } from "./password";
 import { systemHandlers } from "./system";
 
 /** All mock API handlers. Each story adds its handler group here. */
-export const handlers = [...systemHandlers, ...authHandlers, ...meHandlers];
+export const handlers = [
+  ...systemHandlers,
+  ...authHandlers,
+  ...passwordHandlers,
+  ...meHandlers,
+  ...devHandlers,
+];
