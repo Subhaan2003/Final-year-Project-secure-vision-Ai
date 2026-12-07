@@ -21,7 +21,7 @@ export const rtspUrlSchema = z
     try {
       url = new URL(value);
     } catch {
-      ctx.addIssue({ code: "custom", message: "Enter a valid address, e.g. rtsp://192.168.1.20:554/stream1." });
+      ctx.addIssue({ code: "custom", message: "Enter a valid address, e.g. rtsp://<camera-ip>:554/stream1." });
       return;
     }
     if (url.protocol !== "rtsp:" && url.protocol !== "rtsps:") {
@@ -52,3 +52,18 @@ export const newCameraSchema = z
 
 export type NewCameraValues = z.output<typeof newCameraSchema>;
 export type CameraCredentialsValues = z.output<typeof cameraCredentialsSchema>;
+
+/** PATCH /cameras/{id}: credentials can only be replaced as a whole. */
+export const updateCameraSchema = z
+  .object({
+    name: cameraNameSchema.optional(),
+    property_id: z.string().min(1, "Choose one of your properties.").optional(),
+    credentials: cameraCredentialsSchema.optional(),
+  })
+  .strict();
+
+export const cameraDetailsSchema = z.object({
+  name: cameraNameSchema,
+  property_id: z.string().min(1, "Choose one of your properties."),
+});
+export type CameraDetailsValues = z.output<typeof cameraDetailsSchema>;

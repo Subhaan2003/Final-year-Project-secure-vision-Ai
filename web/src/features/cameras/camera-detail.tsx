@@ -1,23 +1,59 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LoadingState } from "@/components/ui/spinner";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { ApiError } from "@/lib/api/errors";
+import type { Camera } from "@/lib/api/types";
 import { errorMessage, formatDateTime } from "@/lib/format";
+import { CameraDetailsForm, ReplaceCredentialsForm } from "./camera-edit";
 import { CameraTestBadge } from "./camera-parts";
 
-/** A camera's page. Shows no RTSP URL or credentials — the API never sends them. */
+type Mode = "view" | "edit" | "credentials";
+type Notice = { tone: "success" | "error"; text: string } | null;
+
+/**
+ * A camera's page: details, edit, replace credentials, remove (CM-02).
+ * Shows no RTSP URL or credentials — the API never sends them.
+ */
 export function CameraDetail() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const added = useSearchParams().get("added") === "1";
-  const [notice] = useState<string | null>(added ? "Camera added." : null);
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<Mode>("view");
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [notice, setNotice] = useState<Notice>(
+    added ? { tone: "success", text: "Camera added." } : null,
+  );
   const camera = useQuery({ queryKey: ["cameras", id], queryFn: () => camerasApi.get(id) });
+
+  const saved = (text: string) => async (updated: Camera) => {
+    queryClient.setQueryData(["cameras", id], updated);
+    await queryClient.invalidateQueries({ queryKey: ["cameras"], exact: false });
+    setMode("view");
+    setNotice({ tone: "success", text });
+  };
+
+  const remove = useMutation({
+    mutationFn: () => camerasApi.remove(id),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ["cameras", id] });
+      await queryClient.invalidateQueries({ queryKey: ["cameras"] });
+      router.push("/homeowner/cameras?removed=1");
+    },
+    onError: (error) => {
+      setConfirmRemove(false);
+      setNotice({ tone: "error", text: errorMessage(error) });
+    },
+  });
 
   if (camera.isPending) return <LoadingState />;
   if (camera.isError) {
@@ -38,33 +74,87 @@ export function CameraDetail() {
         ← Cameras
       </Link>
       <div className="mt-2">
-        <PageHeader title={c.name} description={c.property_name} />
+        <PageHeader
+          title={c.name}
+          description={c.property_name}
+          actions={
+            mode === "view" && (
+              <>
+                <Button variant="secondary" onClick={() => setMode("edit")}>
+                  Edit camera
+                </Button>
+                <Button variant="secondary" onClick={() => setMode("credentials")}>
+                  Replace credentials
+                </Button>
+              </>
+            )
+          }
+        />
       </div>
       {notice && (
-        <Alert tone="success" className="mb-6">
-          {notice}
+        <Alert tone={notice.tone} className="mb-6">
+          {notice.text}
         </Alert>
       )}
-      <Card className="max-w-2xl">
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
-          <dt className="text-muted">Name</dt>
-          <dd>{c.name}</dd>
-          <dt className="text-muted">Property</dt>
-          <dd>
-            <Link href={`/homeowner/properties/${c.property_id}`} className="text-brand-600 hover:underline">
-              {c.property_name}
-            </Link>
-          </dd>
-          <dt className="text-muted">Connection details</dt>
-          <dd>{c.has_credentials ? "Saved securely (hidden)" : "Missing"}</dd>
-          <dt className="text-muted">Connection test</dt>
-          <dd>
-            <CameraTestBadge test={c.last_test} />
-          </dd>
-          <dt className="text-muted">Added</dt>
-          <dd>{formatDateTime(c.created_at)}</dd>
-        </dl>
-      </Card>
+
+      <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
+        <Card>
+          {mode === "edit" && (
+            <CameraDetailsForm camera={c} onSaved={saved("Changes saved.")} onCancel={() => setMode("view")} />
+          )}
+          {mode === "credentials" && (
+            <ReplaceCredentialsForm
+              camera={c}
+              onSaved={saved("New connection details saved. Test the connection to check them.")}
+              onCancel={() => setMode("view")}
+            />
+          )}
+          {mode === "view" && (
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
+              <dt className="text-muted">Name</dt>
+              <dd>{c.name}</dd>
+              <dt className="text-muted">Property</dt>
+              <dd>
+                <Link href={`/homeowner/properties/${c.property_id}`} className="text-brand-600 hover:underline">
+                  {c.property_name}
+                </Link>
+              </dd>
+              <dt className="text-muted">Connection details</dt>
+              <dd>{c.has_credentials ? "Saved securely (hidden)" : "Missing"}</dd>
+              <dt className="text-muted">Connection test</dt>
+              <dd>
+                <CameraTestBadge test={c.last_test} />
+              </dd>
+              <dt className="text-muted">Added</dt>
+              <dd>{formatDateTime(c.created_at)}</dd>
+              <dt className="text-muted">Last changed</dt>
+              <dd>{formatDateTime(c.updated_at)}</dd>
+            </dl>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="text-lg font-semibold">Remove camera</h2>
+          <p className="mt-1 text-sm text-muted">
+            The camera is removed from your account and its stored connection details are deleted.
+          </p>
+          <Button variant="danger" className="mt-4" onClick={() => setConfirmRemove(true)}>
+            Remove camera
+          </Button>
+        </Card>
+      </div>
+
+      <ConfirmDialog
+        open={confirmRemove}
+        title={`Remove ${c.name}?`}
+        confirmLabel="Remove"
+        tone="danger"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+        onCancel={() => setConfirmRemove(false)}
+      >
+        This cannot be undone. You can add the camera again later.
+      </ConfirmDialog>
     </>
   );
 }

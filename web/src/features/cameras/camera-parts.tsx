@@ -31,7 +31,7 @@ export function CredentialFields<T extends CameraCredentialsValues>({
     <>
       <TextField
         label="RTSP address"
-        placeholder="rtsp://192.168.1.20:554/stream1"
+        placeholder="rtsp://<camera-ip>:554/stream1"
         autoComplete="off"
         spellCheck={false}
         hint="Find this in your camera's manual or app. Do not include the username or password."

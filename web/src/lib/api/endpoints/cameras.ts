@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { Camera, CreateCameraRequest } from "@/lib/api/types";
+import type { Camera, CreateCameraRequest, UpdateCameraRequest } from "@/lib/api/types";
 
 /**
  * CM-01..03: the signed-in Homeowner's cameras. Credentials are only ever
@@ -12,4 +12,7 @@ export const camerasApi = {
       .then((r) => r.items),
   get: (id: string) => api.get<Camera>(`/cameras/${encodeURIComponent(id)}`),
   create: (body: CreateCameraRequest) => api.post<Camera>("/cameras", body),
+  update: (id: string, body: UpdateCameraRequest) =>
+    api.patch<Camera>(`/cameras/${encodeURIComponent(id)}`, body),
+  remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
 };

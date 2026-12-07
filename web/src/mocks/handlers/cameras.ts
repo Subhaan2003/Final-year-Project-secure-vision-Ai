@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
 import type { Camera } from "@/lib/api/types";
-import { newCameraSchema } from "@/lib/validation/camera";
+import { newCameraSchema, updateCameraSchema } from "@/lib/validation/camera";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type MockCamera, type MockUser } from "../db";
@@ -79,5 +79,38 @@ export const cameraHandlers = [
     if (owner instanceof Response) return owner;
     const camera = findOwnCamera(owner, params.id);
     return camera ? HttpResponse.json<Camera>(toCamera(camera)) : notFound();
+  }),
+
+  http.patch(apiUrl("/cameras/:id"), async ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    const parsed = updateCameraSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(fieldErrors(parsed.error));
+    const { name, property_id, credentials } = parsed.data;
+    if (property_id !== undefined && !findOwnProperty(owner, property_id)) {
+      return validationError(choosePropertyError);
+    }
+    if (name !== undefined) camera.name = name;
+    if (property_id !== undefined) camera.property_id = property_id;
+    if (credentials) {
+      Object.assign(camera, credentials);
+      // A test of the old connection details says nothing about the new ones.
+      camera.last_test = null;
+    }
+    camera.updated_at = clock.now();
+    saveDb();
+    return HttpResponse.json<Camera>(toCamera(camera));
+  }),
+
+  http.delete(apiUrl("/cameras/:id"), ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    getDb().cameras = getDb().cameras.filter((c) => c !== camera);
+    saveDb();
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

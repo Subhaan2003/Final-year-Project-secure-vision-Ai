@@ -214,3 +214,10 @@ export interface CreateCameraRequest {
   username: string;
   password: string;
 }
+
+/** PATCH /cameras/{id} — "Replace credentials" sends all three again. */
+export interface UpdateCameraRequest {
+  name?: string;
+  property_id?: string;
+  credentials?: { rtsp_url: string; username: string; password: string };
+}
