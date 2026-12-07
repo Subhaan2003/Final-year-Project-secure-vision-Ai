@@ -13,7 +13,7 @@ import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { ApiError } from "@/lib/api/errors";
 import type { Camera } from "@/lib/api/types";
 import { errorMessage, formatDateTime, formatRelative } from "@/lib/format";
-import { CameraDetailsForm, ReplaceCredentialsForm } from "./camera-edit";
+import { CameraDetailsForm, UpdateConnectionForm } from "./camera-edit";
 import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge, errorReasonText } from "./camera-parts";
 import { CameraTestPanel } from "./camera-test-panel";
 
@@ -40,7 +40,10 @@ export function CameraDetail() {
     // Poll while the on-premises machine is testing the camera (CM-03).
     // Poll fast while a test runs; otherwise keep the status current (CM-04).
     refetchInterval: (query) =>
-      query.state.data?.last_test?.status === "pending" ? 1000 : CAMERA_STATUS_POLL_MS,
+      query.state.data?.last_test?.status === "pending" ||
+      query.state.data?.connection_change?.status === "pending"
+        ? 1000
+        : CAMERA_STATUS_POLL_MS,
   });
 
   const saved = (text: string) => async (updated: Camera) => {
@@ -96,7 +99,7 @@ export function CameraDetail() {
                   Edit camera
                 </Button>
                 <Button variant="secondary" onClick={() => setMode("credentials")}>
-                  Replace credentials
+                  Update connection details
                 </Button>
               </>
             )
@@ -109,15 +112,40 @@ export function CameraDetail() {
         </Alert>
       )}
 
+      {c.connection_change && (
+        <Alert
+          tone={
+            c.connection_change.status === "applied"
+              ? "success"
+              : c.connection_change.status === "rejected"
+                ? "error"
+                : "info"
+          }
+          title={
+            c.connection_change.status === "pending"
+              ? "Testing new connection details"
+              : c.connection_change.status === "applied"
+                ? "Connection details updated"
+                : "Connection details not changed"
+          }
+          className="mb-6"
+        >
+          {c.connection_change.message}
+        </Alert>
+      )}
       <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
         <Card>
           {mode === "edit" && (
             <CameraDetailsForm camera={c} onSaved={saved("Changes saved.")} onCancel={() => setMode("view")} />
           )}
           {mode === "credentials" && (
-            <ReplaceCredentialsForm
+            <UpdateConnectionForm
               camera={c}
-              onSaved={saved("New connection details saved. Test the connection to check them.")}
+              onSubmitted={async (updated) => {
+                queryClient.setQueryData(["cameras", id], updated);
+                setNotice(null);
+                setMode("view");
+              }}
               onCancel={() => setMode("view")}
             />
           )}

@@ -76,6 +76,18 @@ export interface MockCamera {
     outcome: "success" | "failed";
     message: string;
   } | null;
+  /**
+   * CM-06: new connection details waiting for the on-premises test. They are
+   * applied only if the test passes; otherwise they are dropped.
+   */
+  connection_change: {
+    candidate: { rtsp_url: string; username: string; password: string } | null;
+    requested_at: number;
+    completes_at: number;
+    outcome: "success" | "failed";
+    message: string;
+    settled: boolean;
+  } | null;
   created_at: number;
   updated_at: number;
 }
@@ -230,6 +242,7 @@ function seed(): MockDb {
         health_changed_at: t,
         sim_override: null,
         last_test: null,
+        connection_change: null,
         created_at: t,
         updated_at: t,
       },
@@ -246,6 +259,7 @@ function seed(): MockDb {
         health_changed_at: t,
         sim_override: null,
         last_test: null,
+        connection_change: null,
         created_at: t,
         updated_at: t,
       },

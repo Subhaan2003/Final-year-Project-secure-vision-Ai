@@ -43,9 +43,11 @@ describe("duplicate stream check (CM-08)", () => {
     expect((await add("prp_ayesha_parents", "rtsp://192.168.1.20:554/stream1")).status).toBe(201);
   });
 
-  it("does not let an edit create a duplicate", async () => {
-    const moved = await call("PATCH", "/cameras/cam_backyard", {
-      credentials: { rtsp_url: "rtsp://192.168.1.20/stream1", username: "u", password: "p" },
+  it("does not let a connection update create a duplicate", async () => {
+    const moved = await call("POST", "/cameras/cam_backyard/connection-change", {
+      rtsp_url: "rtsp://192.168.1.20/stream1",
+      username: "u",
+      password: "p",
     });
     expect(moved.status).toBe(409);
     expect(getDb().cameras.find((c) => c.id === "cam_backyard")!.rtsp_url).toBe("rtsp://192.168.1.21:554/stream1");

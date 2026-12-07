@@ -1,7 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
-import type { Camera } from "@/lib/api/types";
-import { newCameraSchema, normalizeRtspUrl, updateCameraSchema } from "@/lib/validation/camera";
+import type { Camera, ConnectionChange } from "@/lib/api/types";
+import {
+  cameraCredentialsSchema,
+  newCameraSchema,
+  normalizeRtspUrl,
+  updateCameraSchema,
+} from "@/lib/validation/camera";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
@@ -14,6 +19,7 @@ import { findOwnProperty } from "./properties";
  * has "reported back".
  */
 export function toCamera(c: MockCamera): Camera {
+  settleConnectionChange(c);
   const property = getDb().properties.find((p) => p.id === c.property_id);
   const t = c.last_test;
   const done = t !== null && clock.now() >= t.completes_at;
@@ -35,8 +41,50 @@ export function toCamera(c: MockCamera): Camera {
       requested_at: new Date(t.requested_at).toISOString(),
       completed_at: done ? new Date(t.completes_at).toISOString() : null,
     },
+    connection_change: toConnectionChange(c),
     created_at: new Date(c.created_at).toISOString(),
     updated_at: new Date(c.updated_at).toISOString(),
+  };
+}
+
+/**
+ * CM-06: once the on-premises machine has tested new connection details,
+ * apply them on success or drop them on failure. The old details stay in
+ * use until then.
+ */
+function settleConnectionChange(c: MockCamera): void {
+  const change = c.connection_change;
+  if (!change || change.settled || clock.now() < change.completes_at) return;
+  if (change.outcome === "success" && change.candidate) {
+    Object.assign(c, change.candidate);
+    setHealth(c, "ok");
+    c.last_test = {
+      requested_at: change.requested_at,
+      completes_at: change.completes_at,
+      outcome: "success",
+      message: testMessages.ok,
+    };
+    c.updated_at = change.completes_at;
+  }
+  change.candidate = null; // never keep untested/rejected secrets around
+  change.settled = true;
+  saveDb();
+}
+
+function toConnectionChange(c: MockCamera): ConnectionChange | null {
+  const change = c.connection_change;
+  if (!change) return null;
+  const status = !change.settled ? "pending" : change.outcome === "success" ? "applied" : "rejected";
+  return {
+    status,
+    message:
+      status === "pending"
+        ? "The on-premises machine is testing the new connection details…"
+        : status === "applied"
+          ? "The new connection details passed the test and are now in use."
+          : `The new details failed the test: ${change.message} Your current connection details were kept.`,
+    requested_at: new Date(change.requested_at).toISOString(),
+    completed_at: change.settled ? new Date(change.completes_at).toISOString() : null,
   };
 }
 
@@ -128,6 +176,7 @@ export const cameraHandlers = [
       health_changed_at: now,
       sim_override: null,
       last_test: null,
+      connection_change: null,
       created_at: now,
       updated_at: now,
     };
@@ -150,26 +199,16 @@ export const cameraHandlers = [
     if (!camera) return notFound();
     const parsed = updateCameraSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(fieldErrors(parsed.error));
-    const { name, location_label, property_id, credentials } = parsed.data;
+    const { name, location_label, property_id } = parsed.data;
     if (property_id !== undefined && !findOwnProperty(owner, property_id)) {
       return validationError(choosePropertyError);
     }
-    // Moving the camera or changing its address must not create a duplicate.
-    const duplicate = duplicateStreamResponse(
-      property_id ?? camera.property_id,
-      credentials?.rtsp_url ?? camera.rtsp_url,
-      camera.id,
-    );
+    // Moving the camera must not create a duplicate at the new property.
+    const duplicate = duplicateStreamResponse(property_id ?? camera.property_id, camera.rtsp_url, camera.id);
     if (duplicate) return duplicate;
     if (name !== undefined) camera.name = name;
     if (location_label !== undefined) camera.location_label = location_label || null;
     if (property_id !== undefined) camera.property_id = property_id;
-    if (credentials) {
-      Object.assign(camera, credentials);
-      setHealth(camera, camera.sim_override ?? probeCamera(credentials));
-      // A test of the old connection details says nothing about the new ones.
-      camera.last_test = null;
-    }
     camera.updated_at = clock.now();
     saveDb();
     return HttpResponse.json<Camera>(toCamera(camera));
@@ -202,6 +241,34 @@ export const cameraHandlers = [
       completes_at: now + SIMULATED_TEST_MS,
       outcome: health === "ok" ? "success" : "failed",
       message: testMessages[health],
+    };
+    saveDb();
+    return HttpResponse.json<Camera>(toCamera(camera), { status: 202 });
+  }),
+
+  http.post(apiUrl("/cameras/:id/connection-change"), async ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    settleConnectionChange(camera);
+    if (camera.connection_change && !camera.connection_change.settled) {
+      return apiError(409, "CONFLICT", "New connection details are already being tested.");
+    }
+    const parsed = cameraCredentialsSchema.strict().safeParse(await readJson(request));
+    if (!parsed.success) return validationError(fieldErrors(parsed.error));
+    const duplicate = duplicateStreamResponse(camera.property_id, parsed.data.rtsp_url, camera.id);
+    if (duplicate) return duplicate;
+
+    const now = clock.now();
+    const health = probeCamera(parsed.data);
+    camera.connection_change = {
+      candidate: parsed.data,
+      requested_at: now,
+      completes_at: now + SIMULATED_TEST_MS,
+      outcome: health === "ok" ? "success" : "failed",
+      message: testMessages[health],
+      settled: false,
     };
     saveDb();
     return HttpResponse.json<Camera>(toCamera(camera), { status: 202 });

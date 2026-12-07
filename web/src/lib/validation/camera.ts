@@ -68,13 +68,15 @@ export const newCameraSchema = z
 export type NewCameraValues = z.output<typeof newCameraSchema>;
 export type CameraCredentialsValues = z.output<typeof cameraCredentialsSchema>;
 
-/** PATCH /cameras/{id}: credentials can only be replaced as a whole. */
+/**
+ * PATCH /cameras/{id}: name, location and property only. Connection details
+ * change through POST /cameras/{id}/connection-change (CM-06).
+ */
 export const updateCameraSchema = z
   .object({
     name: cameraNameSchema.optional(),
     location_label: locationLabelSchema.optional(),
     property_id: z.string().min(1, "Choose one of your properties.").optional(),
-    credentials: cameraCredentialsSchema.optional(),
   })
   .strict();
 

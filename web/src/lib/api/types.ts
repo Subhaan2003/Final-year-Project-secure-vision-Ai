@@ -213,6 +213,8 @@ export interface Camera {
   /** Simple reason when the camera is not online (CM-10). */
   error_reason: CameraErrorReason | null;
   last_test: CameraTestResult | null;
+  /** Latest request to change the connection details (CM-06). */
+  connection_change: ConnectionChange | null;
   created_at: string;
   updated_at: string;
 }
@@ -227,10 +229,26 @@ export interface CreateCameraRequest {
   password: string;
 }
 
-/** PATCH /cameras/{id} — "Replace credentials" sends all three again. */
+/** PATCH /cameras/{id} — name, location and property. */
 export interface UpdateCameraRequest {
   name?: string;
   location_label?: string;
   property_id?: string;
-  credentials?: { rtsp_url: string; username: string; password: string };
+}
+
+/**
+ * POST /cameras/{id}/connection-change (CM-06): new details are tested by
+ * the on-premises machine and replace the old ones only if the test passes.
+ */
+export interface ConnectionChangeRequest {
+  rtsp_url: string;
+  username: string;
+  password: string;
+}
+
+export interface ConnectionChange {
+  status: "pending" | "applied" | "rejected";
+  message: string;
+  requested_at: string;
+  completed_at: string | null;
 }

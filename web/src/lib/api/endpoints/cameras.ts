@@ -1,5 +1,10 @@
 import { api } from "@/lib/api";
-import type { Camera, CreateCameraRequest, UpdateCameraRequest } from "@/lib/api/types";
+import type {
+  Camera,
+  ConnectionChangeRequest,
+  CreateCameraRequest,
+  UpdateCameraRequest,
+} from "@/lib/api/types";
 
 /**
  * CM-01..03: the signed-in Homeowner's cameras. Credentials are only ever
@@ -14,6 +19,9 @@ export const camerasApi = {
   create: (body: CreateCameraRequest) => api.post<Camera>("/cameras", body),
   update: (id: string, body: UpdateCameraRequest) =>
     api.patch<Camera>(`/cameras/${encodeURIComponent(id)}`, body),
+  /** CM-06: new details are applied only after a successful test. */
+  changeConnection: (id: string, body: ConnectionChangeRequest) =>
+    api.post<Camera>(`/cameras/${encodeURIComponent(id)}/connection-change`, body),
   remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
   /** CM-03: asks the on-premises machine to test the camera; poll get() for the result. */
   test: (id: string) => api.post<Camera>(`/cameras/${encodeURIComponent(id)}/test`),

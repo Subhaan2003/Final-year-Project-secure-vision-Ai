@@ -10,6 +10,7 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import type { Camera } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/errors";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
 import {
   cameraCredentialsSchema,
@@ -17,7 +18,7 @@ import {
   type CameraCredentialsValues,
   type CameraDetailsValues,
 } from "@/lib/validation/camera";
-import { CredentialFields, credentialsNotice, LocationField } from "./camera-parts";
+import { CredentialFields, LocationField } from "./camera-parts";
 
 /** CM-02: change a camera's name or property. */
 export function CameraDetailsForm({
@@ -80,16 +81,17 @@ export function CameraDetailsForm({
 const empty = { rtsp_url: "", username: "", password: "" };
 
 /**
- * CM-02: replace the RTSP address and credentials. Fields always start
- * empty: the stored values are never sent to the browser.
+ * CM-06: send new connection details. Fields always start empty (stored
+ * values are never sent to the browser). The new details are tested by the
+ * on-premises machine and only replace the old ones if the test passes.
  */
-export function ReplaceCredentialsForm({
+export function UpdateConnectionForm({
   camera,
-  onSaved,
+  onSubmitted,
   onCancel,
 }: {
   camera: Camera;
-  onSaved: (updated: Camera) => void;
+  onSubmitted: (updated: Camera) => void;
   onCancel: () => void;
 }) {
   const [formError, setFormError] = useState<string | null>(null);
@@ -104,30 +106,34 @@ export function ReplaceCredentialsForm({
     defaultValues: empty,
   });
 
-  const onSubmit = handleSubmit(async (credentials) => {
+  const onSubmit = handleSubmit(async (details) => {
     setFormError(null);
     try {
-      const updated = await camerasApi.update(camera.id, { credentials });
-      reset(empty);
-      onSaved(updated);
+      const updated = await camerasApi.changeConnection(camera.id, details);
+      reset(empty); // do not keep the secrets in the browser
+      onSubmitted(updated);
     } catch (error) {
       const fields = apiFieldErrors(error);
-      const known = (["rtsp_url", "username", "password"] as const).filter(
-        (f) => fields[`credentials.${f}`],
-      );
-      known.forEach((f) => setError(f, { message: fields[`credentials.${f}`] }));
-      if (known.length === 0) setFormError(errorMessage(error));
+      const known = (["rtsp_url", "username", "password"] as const).filter((f) => fields[f]);
+      known.forEach((f) => setError(f, { message: fields[f] }));
+      if (known.length === 0 || (error instanceof ApiError && error.code === "DUPLICATE_STREAM")) {
+        setFormError(errorMessage(error));
+      }
     }
   });
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <Alert tone="info">{credentialsNotice}</Alert>
+      <h2 className="text-lg font-semibold">Update connection details</h2>
+      <Alert tone="info">
+        The new details are tested by the machine at your home first. They replace the current ones
+        only if the test succeeds. Saved details are never shown.
+      </Alert>
       {formError && <Alert tone="error">{formError}</Alert>}
       <CredentialFields register={register} errors={errors} />
       <div className="flex gap-2">
         <Button type="submit" loading={isSubmitting}>
-          Save new credentials
+          Test and save
         </Button>
         <Button
           variant="secondary"
