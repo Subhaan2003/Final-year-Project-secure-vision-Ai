@@ -25,7 +25,7 @@ export function HomeownerDetail() {
   const created = useSearchParams().get("created") === "1";
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState<"deactivate" | null>(null);
+  const [confirm, setConfirm] = useState<"deactivate" | "reactivate" | null>(null);
   const [notice, setNotice] = useState<Notice>(
     created ? { tone: "success", text: "Homeowner created. A set-password email has been sent." } : null,
   );
@@ -45,6 +45,25 @@ export function HomeownerDetail() {
     onSuccess: async (updated) => {
       setConfirm(null);
       setNotice({ tone: "success", text: "Account deactivated. The Homeowner has been signed out." });
+      await refresh(updated);
+    },
+    onError: (error) => {
+      setConfirm(null);
+      setNotice({ tone: "error", text: errorMessage(error) });
+    },
+  });
+
+  const reactivate = useMutation({
+    mutationFn: () => homeownersApi.reactivate(id),
+    onSuccess: async (updated) => {
+      setConfirm(null);
+      setNotice({
+        tone: "success",
+        text:
+          updated.status === "invited"
+            ? "Account reactivated. The Homeowner still needs to set a password; resend the link if needed."
+            : "Account reactivated. The Homeowner can sign in again.",
+      });
       await refresh(updated);
     },
     onError: (error) => {
@@ -173,7 +192,14 @@ export function HomeownerDetail() {
               </div>
             )}
             {h.status === "deactivated" && (
-              <p className="text-muted">This account is deactivated. The Homeowner cannot sign in.</p>
+              <div>
+                <p className="text-muted">
+                  This account is deactivated. The Homeowner cannot sign in.
+                </p>
+                <Button className="mt-2" onClick={() => setConfirm("reactivate")}>
+                  Reactivate account
+                </Button>
+              </div>
             )}
           </div>
         </Card>
@@ -195,6 +221,16 @@ export function HomeownerDetail() {
       >
         They will be signed out on all devices and will not be able to sign in until an
         Administrator reactivates the account.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "reactivate"}
+        title={`Reactivate ${h.full_name}?`}
+        confirmLabel="Reactivate"
+        loading={reactivate.isPending}
+        onConfirm={() => reactivate.mutate()}
+        onCancel={() => setConfirm(null)}
+      >
+        They will be able to sign in again with their existing password.
       </ConfirmDialog>
     </>
   );

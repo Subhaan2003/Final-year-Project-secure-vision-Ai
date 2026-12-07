@@ -19,6 +19,8 @@ export const homeownersApi = {
     api.patch<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}`, body),
   deactivate: (id: string) =>
     api.post<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}/deactivate`),
+  reactivate: (id: string) =>
+    api.post<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}/reactivate`),
   sendPasswordLink: (id: string) =>
     api.post<void>(`/admin/homeowners/${encodeURIComponent(id)}/send-password-link`),
 };

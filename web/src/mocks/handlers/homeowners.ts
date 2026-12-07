@@ -122,6 +122,23 @@ export const homeownerHandlers = [
     return HttpResponse.json<Homeowner>(toHomeowner(user));
   }),
 
+  http.post(apiUrl("/admin/homeowners/:id/reactivate"), ({ request, params }) => {
+    const admin = authenticate(request, "Administrator");
+    if (admin instanceof Response) return admin;
+    const user = findHomeowner(params.id);
+    if (!user) return notFound();
+    if (user.status !== "deactivated") {
+      return apiError(409, "CONFLICT", "This account is not deactivated.");
+    }
+    // Back to active, or to invited if they never set a password.
+    user.status = user.password ? "active" : "invited";
+    user.failed_login_count = 0;
+    user.locked_until = null;
+    addAudit(admin, "homeowner.reactivated", target(user));
+    saveDb();
+    return HttpResponse.json<Homeowner>(toHomeowner(user));
+  }),
+
   http.post(apiUrl("/admin/homeowners/:id/send-password-link"), ({ request, params }) => {
     const admin = authenticate(request, "Administrator");
     if (admin instanceof Response) return admin;
