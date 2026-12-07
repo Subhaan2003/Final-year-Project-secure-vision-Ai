@@ -15,4 +15,6 @@ export const camerasApi = {
   update: (id: string, body: UpdateCameraRequest) =>
     api.patch<Camera>(`/cameras/${encodeURIComponent(id)}`, body),
   remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
+  /** CM-03: asks the on-premises machine to test the camera; poll get() for the result. */
+  test: (id: string) => api.post<Camera>(`/cameras/${encodeURIComponent(id)}/test`),
 };

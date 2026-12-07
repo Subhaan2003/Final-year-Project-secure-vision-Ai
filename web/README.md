@@ -37,7 +37,34 @@ implements the same contract.
 | sara@example.com | `Homeowner@123` | Homeowner | deactivated (sign-in is refused) |
 
 Mock data is stored in the browser's localStorage (`sv-mock-db-v1`), so it survives reloads.
-Clear site data in the browser to start from the seed data again.
+Use **Reset mock data** on `/dev/mailbox` (or clear site data) to start from the seed data again.
+
+Mock-only behaviour to know about:
+
+- **Emails** (password reset, set-password links) are captured at `/dev/mailbox`.
+- **Camera connection test (CM-03)**: the mock imitates the on-premises machine and answers
+  after about 2 seconds. A host containing `unreachable` or ending in `.invalid` times out,
+  the camera password `wrong` is rejected, and anything else connects. These results are
+  simulated; the real test runs on the on-premises machine.
+- The refresh-token cookie is not `HttpOnly` in mock mode (MSW cannot set that flag). The
+  FastAPI backend must set `HttpOnly; Secure; SameSite`.
+- Camera credentials are kept in plain text in the mock's in-memory store. The FastAPI backend
+  must store them encrypted and never return them.
+
+## Routes
+
+| Route | Who | Story |
+|---|---|---|
+| `/login`, `/login/2fa` | public | UP-01, UP-10 |
+| `/forgot-password`, `/reset-password`, `/set-password` | public | UP-07, UP-02 |
+| `/account-locked` | public | UP-08 |
+| `/` | redirects by role | UP-03 |
+| `/account/profile`, `/account/password`, `/account/security` | both roles | UP-05, UP-10 |
+| `/admin/homeowners`, `/admin/homeowners/new`, `/admin/homeowners/[id]` | Administrator | UP-02, UP-09 |
+| `/admin/settings`, `/admin/audit-log` | Administrator | UP-06, UP-02 |
+| `/homeowner/properties`, `/homeowner/properties/new`, `/homeowner/properties/[id]` | Homeowner | UP-04 |
+| `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01, CM-02, CM-03 |
+| `/dev/mailbox` | mock mode only | dev aid |
 
 ## Code layout
 

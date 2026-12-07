@@ -15,6 +15,7 @@ import type { Camera } from "@/lib/api/types";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { CameraDetailsForm, ReplaceCredentialsForm } from "./camera-edit";
 import { CameraTestBadge } from "./camera-parts";
+import { CameraTestPanel } from "./camera-test-panel";
 
 type Mode = "view" | "edit" | "credentials";
 type Notice = { tone: "success" | "error"; text: string } | null;
@@ -33,7 +34,12 @@ export function CameraDetail() {
   const [notice, setNotice] = useState<Notice>(
     added ? { tone: "success", text: "Camera added." } : null,
   );
-  const camera = useQuery({ queryKey: ["cameras", id], queryFn: () => camerasApi.get(id) });
+  const camera = useQuery({
+    queryKey: ["cameras", id],
+    queryFn: () => camerasApi.get(id),
+    // Poll while the on-premises machine is testing the camera (CM-03).
+    refetchInterval: (query) => (query.state.data?.last_test?.status === "pending" ? 1000 : false),
+  });
 
   const saved = (text: string) => async (updated: Camera) => {
     queryClient.setQueryData(["cameras", id], updated);
@@ -132,6 +138,8 @@ export function CameraDetail() {
             </dl>
           )}
         </Card>
+
+        <CameraTestPanel camera={c} />
 
         <Card>
           <h2 className="text-lg font-semibold">Remove camera</h2>

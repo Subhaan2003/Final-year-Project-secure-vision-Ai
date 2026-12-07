@@ -5,7 +5,7 @@ import { newCameraSchema, updateCameraSchema } from "@/lib/validation/camera";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type MockCamera, type MockUser } from "../db";
-import { authenticate, notFound, readJson, validationError } from "../http";
+import { apiError, authenticate, notFound, readJson, validationError } from "../http";
 import { findOwnProperty } from "./properties";
 
 /**
@@ -39,6 +39,30 @@ export function findOwnCamera(owner: MockUser, id: unknown): MockCamera | undefi
 }
 
 export const choosePropertyError = { property_id: "Choose one of your properties." };
+
+/** How long the simulated on-premises machine takes to report a result. */
+export const SIMULATED_TEST_MS = 2000;
+
+/**
+ * MOCK ONLY — stands in for the on-premises machine, which in production
+ * opens the RTSP stream on the home network and reports the result to the
+ * backend over an authenticated channel (team decision for CM-03).
+ * Rules for demos: a host containing "unreachable" or ending in ".invalid"
+ * times out; the password "wrong" is rejected; anything else connects.
+ */
+export function simulateOnPremTest(c: MockCamera): { outcome: "success" | "failed"; message: string } {
+  const host = new URL(c.rtsp_url).hostname;
+  if (host.includes("unreachable") || host.endsWith(".invalid")) {
+    return {
+      outcome: "failed",
+      message: "The camera did not respond to the on-premises machine (connection timed out).",
+    };
+  }
+  if (c.password === "wrong") {
+    return { outcome: "failed", message: "The camera rejected the username or password." };
+  }
+  return { outcome: "success", message: "The on-premises machine connected to the camera stream." };
+}
 
 export const cameraHandlers = [
   http.get(apiUrl("/cameras"), ({ request }) => {
@@ -112,5 +136,19 @@ export const cameraHandlers = [
     getDb().cameras = getDb().cameras.filter((c) => c !== camera);
     saveDb();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(apiUrl("/cameras/:id/test"), ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    if (camera.last_test && clock.now() < camera.last_test.completes_at) {
+      return apiError(409, "CONFLICT", "A connection test is already running for this camera.");
+    }
+    const now = clock.now();
+    camera.last_test = { requested_at: now, completes_at: now + SIMULATED_TEST_MS, ...simulateOnPremTest(camera) };
+    saveDb();
+    return HttpResponse.json<Camera>(toCamera(camera), { status: 202 });
   }),
 ];

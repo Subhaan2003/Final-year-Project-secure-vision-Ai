@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { Role } from "@/lib/api/types";
 import { homePathFor, useAuth } from "@/lib/auth/auth-context";
+import { config } from "@/lib/config";
 
 interface NavItem {
   href: string;
@@ -54,6 +55,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
+      {config.apiMode === "mock" && (
+        <p className="bg-warning-50 px-4 py-1 text-center text-xs text-warning-700">
+          Mock API mode: data and results are simulated in this browser.{" "}
+          <Link href="/dev/mailbox" className="font-medium underline">
+            Mock mailbox
+          </Link>
+        </p>
+      )}
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href={homePathFor(user.role)} className="flex items-center gap-2 font-semibold">
