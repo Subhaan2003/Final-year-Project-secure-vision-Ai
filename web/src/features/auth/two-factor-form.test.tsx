@@ -55,7 +55,7 @@ describe("TwoFactorForm (UP-10)", () => {
     const code = await totpAt(SEED_TOTP_SECRET, clock.now());
     await user.type(screen.getByLabelText("Authentication code"), code);
     await user.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/homeowner/properties"));
   });
 
   it("locks the account after 5 wrong codes (same rule as passwords)", async () => {

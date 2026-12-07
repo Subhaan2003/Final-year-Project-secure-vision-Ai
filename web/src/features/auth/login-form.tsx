@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PasswordField, TextField } from "@/components/ui/field";
 import { ApiError } from "@/lib/api/errors";
-import { useAuth } from "@/lib/auth/auth-context";
+import { homePathFor, useAuth } from "@/lib/auth/auth-context";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { accountLockedPath } from "./account-locked";
 
@@ -39,7 +39,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
-  const { status, login, signOutReason } = useAuth();
+  const { status, me, login, signOutReason } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -50,8 +50,8 @@ export function LoginForm() {
 
   // Already signed in (or just signed in): leave the login page.
   useEffect(() => {
-    if (status === "signedIn") router.replace(next ?? "/");
-  }, [status, next, router]);
+    if (status === "signedIn" && me) router.replace(next ?? homePathFor(me.user.role));
+  }, [status, me, next, router]);
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setFormError(null);

@@ -46,7 +46,7 @@ export function useAuth(): AuthContextValue {
 
 /** Home page for each role after sign-in. */
 export function homePathFor(role: Role): string {
-  return role === "Administrator" ? "/admin" : "/homeowner";
+  return role === "Administrator" ? "/admin/homeowners" : "/homeowner/properties";
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

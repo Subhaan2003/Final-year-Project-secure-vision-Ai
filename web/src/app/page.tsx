@@ -1,5 +1,5 @@
-import { SessionHome } from "@/features/auth/session-home";
+import { RoleRedirect } from "@/components/layout/guards";
 
 export default function Home() {
-  return <SessionHome />;
+  return <RoleRedirect />;
 }

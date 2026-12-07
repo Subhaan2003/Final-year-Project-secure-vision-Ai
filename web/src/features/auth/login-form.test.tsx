@@ -42,10 +42,16 @@ describe("LoginForm (UP-01)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("deactivated");
   });
 
-  it("signs in and goes to the home page", async () => {
+  it("signs a Homeowner in and opens the Homeowner area", async () => {
     const { user } = renderWithProviders(<LoginForm />);
     await fillAndSubmit(user, "ayesha@example.com", SEED_PASSWORDS.homeowner);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/homeowner/properties"));
+  });
+
+  it("signs an Administrator in and opens the Administrator area", async () => {
+    const { user } = renderWithProviders(<LoginForm />);
+    await fillAndSubmit(user, "admin@securevision.test", SEED_PASSWORDS.admin);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin/homeowners"));
   });
 
   it("returns to a safe ?next= path after sign-in", async () => {
@@ -59,7 +65,7 @@ describe("LoginForm (UP-01)", () => {
     setUrl("/login?next=//evil.test/phish");
     const { user } = renderWithProviders(<LoginForm />);
     await fillAndSubmit(user, "admin@securevision.test", SEED_PASSWORDS.admin);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin/homeowners"));
   });
 
   it("has a link to the forgot-password page and no sign-up link", () => {

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { loginWithTotp } from "@/lib/api/endpoints/auth";
 import { ApiError } from "@/lib/api/errors";
-import { useAuth } from "@/lib/auth/auth-context";
+import { homePathFor, useAuth } from "@/lib/auth/auth-context";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { accountLockedPath } from "./account-locked";
 
@@ -27,7 +27,7 @@ type FormValues = z.output<typeof schema>;
 export function TwoFactorForm() {
   const router = useRouter();
   const next = safeNextPath(useSearchParams().get("next"));
-  const { status, pendingMfaToken, acceptTokens, clearPendingMfa } = useAuth();
+  const { status, me, pendingMfaToken, acceptTokens, clearPendingMfa } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
 
@@ -40,8 +40,8 @@ export function TwoFactorForm() {
   } = useForm<FormInput, unknown, FormValues>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
-    if (status === "signedIn") router.replace(next ?? "/");
-  }, [status, next, router]);
+    if (status === "signedIn" && me) router.replace(next ?? homePathFor(me.user.role));
+  }, [status, me, next, router]);
 
   const onSubmit = handleSubmit(async ({ code }) => {
     if (!pendingMfaToken) return;
