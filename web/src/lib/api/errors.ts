@@ -18,6 +18,7 @@ export type ApiErrorCode =
   | "TOKEN_EXPIRED"
   | "EMAIL_TAKEN"
   | "INVALID_CURRENT_PASSWORD"
+  | "DUPLICATE_STREAM"
   | "SERVER_ERROR"
   | "UNKNOWN_ERROR";
 

@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
 import type { Camera } from "@/lib/api/types";
-import { newCameraSchema, updateCameraSchema } from "@/lib/validation/camera";
+import { newCameraSchema, normalizeRtspUrl, updateCameraSchema } from "@/lib/validation/camera";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
@@ -42,6 +42,26 @@ export function toCamera(c: MockCamera): Camera {
 
 export function findOwnCamera(owner: MockUser, id: unknown): MockCamera | undefined {
   return getDb().cameras.find((c) => c.id === id && c.owner_id === owner.id);
+}
+
+/**
+ * CM-08: the same stream may not be added twice at one property. (Different
+ * homes can reuse the same private IP address, so the check is per property.)
+ */
+export function duplicateStreamResponse(
+  propertyId: string,
+  rtspUrl: string,
+  exceptCameraId?: string,
+): Response | null {
+  const wanted = normalizeRtspUrl(rtspUrl);
+  const existing = getDb().cameras.find(
+    (c) => c.property_id === propertyId && c.id !== exceptCameraId && normalizeRtspUrl(c.rtsp_url) === wanted,
+  );
+  if (!existing) return null;
+  const property = getDb().properties.find((p) => p.id === propertyId);
+  // Names the existing camera, never echoes the address back.
+  const message = `This stream is already added as “${existing.name}” at ${property?.name ?? "this property"}. Nothing was saved.`;
+  return apiError(409, "DUPLICATE_STREAM", message, { fields: { rtsp_url: message } });
 }
 
 export const choosePropertyError = { property_id: "Choose one of your properties." };
@@ -95,6 +115,8 @@ export const cameraHandlers = [
     const parsed = newCameraSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(fieldErrors(parsed.error));
     if (!findOwnProperty(owner, parsed.data.property_id)) return validationError(choosePropertyError);
+    const duplicate = duplicateStreamResponse(parsed.data.property_id, parsed.data.rtsp_url);
+    if (duplicate) return duplicate;
 
     const now = clock.now();
     const camera: MockCamera = {
@@ -132,6 +154,13 @@ export const cameraHandlers = [
     if (property_id !== undefined && !findOwnProperty(owner, property_id)) {
       return validationError(choosePropertyError);
     }
+    // Moving the camera or changing its address must not create a duplicate.
+    const duplicate = duplicateStreamResponse(
+      property_id ?? camera.property_id,
+      credentials?.rtsp_url ?? camera.rtsp_url,
+      camera.id,
+    );
+    if (duplicate) return duplicate;
     if (name !== undefined) camera.name = name;
     if (location_label !== undefined) camera.location_label = location_label || null;
     if (property_id !== undefined) camera.property_id = property_id;

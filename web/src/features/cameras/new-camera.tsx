@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/ui/spinner";
 import { secondaryLink } from "@/components/ui/link-styles";
 import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
+import { ApiError } from "@/lib/api/errors";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
 import { newCameraSchema, type NewCameraValues } from "@/lib/validation/camera";
 import { CredentialFields, credentialsNotice, LocationField } from "./camera-parts";
@@ -51,7 +52,10 @@ export function NewCamera() {
       const apiFields = apiFieldErrors(error);
       const known = fields.filter((f) => apiFields[f]);
       known.forEach((f) => setError(f, { message: apiFields[f] }));
-      if (known.length === 0) setFormError(errorMessage(error));
+      // A duplicate is shown at the top as well, so it cannot be missed (CM-08).
+      if (known.length === 0 || (error instanceof ApiError && error.code === "DUPLICATE_STREAM")) {
+        setFormError(errorMessage(error));
+      }
     }
   });
 

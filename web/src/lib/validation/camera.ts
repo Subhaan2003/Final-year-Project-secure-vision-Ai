@@ -84,3 +84,17 @@ export const cameraDetailsSchema = z.object({
   property_id: z.string().min(1, "Choose one of your properties."),
 });
 export type CameraDetailsValues = z.output<typeof cameraDetailsSchema>;
+
+/**
+ * CM-08: canonical form of an RTSP address for duplicate checks. Scheme and
+ * host are case-insensitive, the default port is implied, and a trailing
+ * slash does not make a different stream.
+ */
+export function normalizeRtspUrl(value: string): string {
+  const url = new URL(value.trim());
+  const scheme = url.protocol.toLowerCase();
+  const defaultPort = scheme === "rtsps:" ? "322" : "554";
+  const port = url.port || defaultPort;
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  return `${scheme}//${url.hostname.toLowerCase()}:${port}${path}${url.search}`;
+}
