@@ -128,3 +128,16 @@ export interface AuditLogQuery {
   target_id?: string;
   page?: number;
 }
+
+/** GET/PATCH /admin/settings (UP-06). Every change is audited. */
+export interface PlatformSettings {
+  retention_days: number;
+  session_idle_timeout_minutes: number;
+  alert_cooldown_minutes: number;
+  updated_at: string;
+  updated_by_name: string | null;
+}
+
+export type UpdateSettingsRequest = Partial<
+  Pick<PlatformSettings, "retention_days" | "session_idle_timeout_minutes" | "alert_cooldown_minutes">
+>;

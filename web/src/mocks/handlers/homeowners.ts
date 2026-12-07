@@ -1,7 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
 import type { AuditEntry, Homeowner, Page } from "@/lib/api/types";
-import { fieldErrors, homeownerSchema } from "@/lib/validation/homeowner";
+import { fieldErrors } from "@/lib/validation/fields";
+import { homeownerSchema } from "@/lib/validation/homeowner";
 import { addAudit, diff } from "../audit";
 import { clock } from "../clock";
 import { findUserByEmail, getDb, newId, saveDb, toHomeowner, type MockUser } from "../db";

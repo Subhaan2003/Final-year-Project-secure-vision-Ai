@@ -3,6 +3,7 @@ import { devHandlers } from "./dev";
 import { homeownerHandlers } from "./homeowners";
 import { meHandlers } from "./me";
 import { passwordHandlers } from "./password";
+import { settingsHandlers } from "./settings";
 import { systemHandlers } from "./system";
 
 /** All mock API handlers. Each story adds its handler group here. */
@@ -12,5 +13,6 @@ export const handlers = [
   ...passwordHandlers,
   ...meHandlers,
   ...homeownerHandlers,
+  ...settingsHandlers,
   ...devHandlers,
 ];
