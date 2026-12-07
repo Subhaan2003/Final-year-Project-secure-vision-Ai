@@ -88,12 +88,28 @@ accident prediction, offices or factories.
   Expo mobile comes after web. Backend follows.
 - **CM-03 camera test:** the on-premises machine tests the camera and reports the result to
   the backend over an authenticated channel.
-- **2FA:** TOTP with an authenticator app, optional per user (UP-10).
+- **2FA:** TOTP with an authenticator app, optional per user (UP-10). Administrators and
+  Homeowners can both turn it on.
+- **Profile (UP-05):** users edit full name and phone, and change their password (current
+  password required). Users cannot change their own email; only an Administrator can.
+- **New Homeowner (UP-02):** fields are full name, email (unique) and phone. The system emails
+  a set-password link that reuses the UP-07 mechanism (single-use, expires after 15 minutes).
+  No temporary passwords.
+- **Camera credentials (CM-01/CM-02):** the Add Camera form sends the RTSP URL, username and
+  password to the backend once. The UI never receives, shows or pre-fills them. Editing offers
+  "Replace credentials" with empty fields.
+- **Camera fields (CM-01):** name, property, RTSP URL, username, password. One camera belongs to
+  one property.
 - **Sessions:** 15-minute access token, 7-day refresh token, 30-minute idle timeout on web.
 - **Email:** captured-email fake for now; the real provider will be decided later.
 - **Python:** backend pinned to Python 3.12.
 - **Properties:** a Homeowner can own more than one property. Fields: name, address, city.
-- **Platform settings (UP-06):** default retention period, alert cooldown, session timeout.
+- **Platform settings (UP-06):** every change is written to the audit log.
+  | Setting | Default | Range |
+  |---|---|---|
+  | Retention period | 30 days | 7–90 days |
+  | Session idle timeout | 30 minutes | 15–120 minutes |
+  | Alert cooldown | 5 minutes | 1–30 minutes |
 - **CI:** GitHub Actions runs on every PR.
 
 ### Jira keys
