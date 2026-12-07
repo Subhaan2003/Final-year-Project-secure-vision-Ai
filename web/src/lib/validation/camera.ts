@@ -11,6 +11,20 @@ export const cameraNameSchema = z
   .min(2, "Enter a camera name (at least 2 characters), e.g. “Front gate”.")
   .max(60, "Use at most 60 characters.");
 
+/** CM-07: where the camera is, e.g. "Gate", "Lawn", "Garage". Optional. */
+export const locationLabelSchema = z.string().trim().max(40, "Use at most 40 characters.");
+
+export const LOCATION_SUGGESTIONS = [
+  "Gate",
+  "Front door",
+  "Driveway",
+  "Lawn",
+  "Garage",
+  "Backyard",
+  "Porch",
+  "Side entrance",
+] as const;
+
 export const rtspUrlSchema = z
   .string()
   .trim()
@@ -46,6 +60,7 @@ export const newCameraSchema = z
   .object({
     property_id: z.string().min(1, "Choose the property where this camera is installed."),
     name: cameraNameSchema,
+    location_label: locationLabelSchema.optional(),
   })
   .extend(cameraCredentialsSchema.shape)
   .strict();
@@ -57,6 +72,7 @@ export type CameraCredentialsValues = z.output<typeof cameraCredentialsSchema>;
 export const updateCameraSchema = z
   .object({
     name: cameraNameSchema.optional(),
+    location_label: locationLabelSchema.optional(),
     property_id: z.string().min(1, "Choose one of your properties.").optional(),
     credentials: cameraCredentialsSchema.optional(),
   })
@@ -64,6 +80,7 @@ export const updateCameraSchema = z
 
 export const cameraDetailsSchema = z.object({
   name: cameraNameSchema,
+  location_label: locationLabelSchema,
   property_id: z.string().min(1, "Choose one of your properties."),
 });
 export type CameraDetailsValues = z.output<typeof cameraDetailsSchema>;

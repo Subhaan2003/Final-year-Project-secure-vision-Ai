@@ -22,6 +22,7 @@ export function toCamera(c: MockCamera): Camera {
     property_id: c.property_id,
     property_name: property?.name ?? "",
     name: c.name,
+    location_label: c.location_label,
     has_credentials: Boolean(c.rtsp_url && c.username && c.password),
     status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
     // While streaming the camera is seen continuously; otherwise it was last
@@ -100,6 +101,7 @@ export const cameraHandlers = [
       id: newId("cam"),
       owner_id: owner.id,
       ...parsed.data,
+      location_label: parsed.data.location_label || null,
       health: probeCamera(parsed.data),
       health_changed_at: now,
       sim_override: null,
@@ -126,11 +128,12 @@ export const cameraHandlers = [
     if (!camera) return notFound();
     const parsed = updateCameraSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(fieldErrors(parsed.error));
-    const { name, property_id, credentials } = parsed.data;
+    const { name, location_label, property_id, credentials } = parsed.data;
     if (property_id !== undefined && !findOwnProperty(owner, property_id)) {
       return validationError(choosePropertyError);
     }
     if (name !== undefined) camera.name = name;
+    if (location_label !== undefined) camera.location_label = location_label || null;
     if (property_id !== undefined) camera.property_id = property_id;
     if (credentials) {
       Object.assign(camera, credentials);

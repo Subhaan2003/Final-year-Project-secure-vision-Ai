@@ -88,7 +88,7 @@ export function CameraDetail() {
       <div className="mt-2">
         <PageHeader
           title={c.name}
-          description={c.property_name}
+          description={[c.location_label, c.property_name].filter(Boolean).join(" · ")}
           actions={
             mode === "view" && (
               <>
@@ -125,6 +125,8 @@ export function CameraDetail() {
             <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
               <dt className="text-muted">Name</dt>
               <dd>{c.name}</dd>
+              <dt className="text-muted">Location</dt>
+              <dd>{c.location_label ?? <span className="text-muted">Not set</span>}</dd>
               <dt className="text-muted">Property</dt>
               <dd>
                 <Link href={`/homeowner/properties/${c.property_id}`} className="text-link hover:underline">

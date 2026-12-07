@@ -56,6 +56,7 @@ export interface MockCamera {
   owner_id: string;
   property_id: string;
   name: string;
+  location_label: string | null;
   rtsp_url: string;
   username: string;
   password: string;
@@ -221,6 +222,7 @@ function seed(): MockDb {
         owner_id: "usr_ayesha",
         property_id: "prp_ayesha_home",
         name: "Front gate",
+        location_label: "Gate",
         rtsp_url: "rtsp://192.168.1.20:554/stream1",
         username: "viewer",
         password: "cam-pass-1",
@@ -236,6 +238,7 @@ function seed(): MockDb {
         owner_id: "usr_ayesha",
         property_id: "prp_ayesha_home",
         name: "Backyard",
+        location_label: "Lawn",
         rtsp_url: "rtsp://192.168.1.21:554/stream1",
         username: "viewer",
         password: "cam-pass-2",

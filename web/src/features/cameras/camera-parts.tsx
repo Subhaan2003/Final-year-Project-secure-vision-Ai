@@ -4,7 +4,8 @@ import type { FieldErrors, UseFormRegister } from "react-hook-form";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PasswordField, TextField } from "@/components/ui/field";
 import type { Camera, CameraErrorReason, CameraTestResult } from "@/lib/api/types";
-import type { CameraCredentialsValues } from "@/lib/validation/camera";
+import { LOCATION_SUGGESTIONS, type CameraCredentialsValues } from "@/lib/validation/camera";
+import type { TextFieldProps } from "@/components/ui/field";
 
 /** CM-04: live status reported by the on-premises machine. */
 export function CameraStatusBadge({ camera }: { camera: Pick<Camera, "status"> }) {
@@ -80,3 +81,24 @@ export function CredentialFields<T extends CameraCredentialsValues>({
 export const credentialsNotice =
   "The RTSP address, username and password are sent once to the server and stored encrypted. " +
   "They are never shown again — to change them, replace them.";
+
+/** CM-07: location label input with common suggestions. */
+export function LocationField(props: Omit<TextFieldProps, "label" | "list">) {
+  return (
+    <>
+      <TextField
+        label="Location"
+        placeholder="e.g. Gate"
+        autoComplete="off"
+        list="camera-location-suggestions"
+        hint="Optional. Shown in the camera list and live view."
+        {...props}
+      />
+      <datalist id="camera-location-suggestions">
+        {LOCATION_SUGGESTIONS.map((l) => (
+          <option key={l} value={l} />
+        ))}
+      </datalist>
+    </>
+  );
+}

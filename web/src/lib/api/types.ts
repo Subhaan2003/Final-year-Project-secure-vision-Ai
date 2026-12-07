@@ -203,6 +203,8 @@ export interface Camera {
   property_id: string;
   property_name: string;
   name: string;
+  /** CM-07: e.g. "Gate", "Lawn", "Garage"; null when not set. */
+  location_label: string | null;
   has_credentials: boolean;
   /** Reported by the on-premises machine (CM-04). */
   status: CameraStatus;
@@ -219,6 +221,7 @@ export interface Camera {
 export interface CreateCameraRequest {
   property_id: string;
   name: string;
+  location_label?: string;
   rtsp_url: string;
   username: string;
   password: string;
@@ -227,6 +230,7 @@ export interface CreateCameraRequest {
 /** PATCH /cameras/{id} — "Replace credentials" sends all three again. */
 export interface UpdateCameraRequest {
   name?: string;
+  location_label?: string;
   property_id?: string;
   credentials?: { rtsp_url: string; username: string; password: string };
 }

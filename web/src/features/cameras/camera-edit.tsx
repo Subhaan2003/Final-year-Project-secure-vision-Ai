@@ -17,7 +17,7 @@ import {
   type CameraCredentialsValues,
   type CameraDetailsValues,
 } from "@/lib/validation/camera";
-import { CredentialFields, credentialsNotice } from "./camera-parts";
+import { CredentialFields, credentialsNotice, LocationField } from "./camera-parts";
 
 /** CM-02: change a camera's name or property. */
 export function CameraDetailsForm({
@@ -38,7 +38,7 @@ export function CameraDetailsForm({
     formState: { errors, isSubmitting },
   } = useForm<CameraDetailsValues>({
     resolver: zodResolver(cameraDetailsSchema),
-    defaultValues: { name: camera.name, property_id: camera.property_id },
+    defaultValues: { name: camera.name, location_label: camera.location_label ?? "", property_id: camera.property_id },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -47,7 +47,7 @@ export function CameraDetailsForm({
       onSaved(await camerasApi.update(camera.id, values));
     } catch (error) {
       const fields = apiFieldErrors(error);
-      const known = (["name", "property_id"] as const).filter((f) => fields[f]);
+      const known = (["name", "location_label", "property_id"] as const).filter((f) => fields[f]);
       known.forEach((f) => setError(f, { message: fields[f] }));
       if (known.length === 0) setFormError(errorMessage(error));
     }
@@ -57,6 +57,7 @@ export function CameraDetailsForm({
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
       <TextField label="Camera name" error={errors.name?.message} {...register("name")} />
+      <LocationField error={errors.location_label?.message} {...register("location_label")} />
       <SelectField label="Property" error={errors.property_id?.message} {...register("property_id")}>
         {properties.data?.map((p) => (
           <option key={p.id} value={p.id}>

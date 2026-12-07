@@ -23,6 +23,7 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
         <thead className={theadClass}>
           <tr>
             <th scope="col" className={thClass}>Camera</th>
+            <th scope="col" className={thClass}>Location</th>
             {showProperty && <th scope="col" className={thClass}>Property</th>}
             <th scope="col" className={thClass}>Status</th>
             <th scope="col" className={thClass}>
@@ -38,6 +39,7 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
                   {c.name}
                 </Link>
               </td>
+              <td className={tdClass}>{c.location_label ?? <span className="text-muted">Not set</span>}</td>
               {showProperty && <td className={`${tdClass} text-muted`}>{c.property_name}</td>}
               <td className={tdClass}>
                 <CameraStatusBadge camera={c} />

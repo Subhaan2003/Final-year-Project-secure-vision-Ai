@@ -16,9 +16,9 @@ import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
 import { newCameraSchema, type NewCameraValues } from "@/lib/validation/camera";
-import { CredentialFields, credentialsNotice } from "./camera-parts";
+import { CredentialFields, credentialsNotice, LocationField } from "./camera-parts";
 
-const fields = ["property_id", "name", "rtsp_url", "username", "password"] as const;
+const fields = ["property_id", "name", "location_label", "rtsp_url", "username", "password"] as const;
 
 /** CM-01: add a camera with secure (write-only) credentials. */
 export function NewCamera() {
@@ -36,7 +36,7 @@ export function NewCamera() {
     formState: { errors, isSubmitting },
   } = useForm<NewCameraValues>({
     resolver: zodResolver(newCameraSchema),
-    defaultValues: { property_id: preselected, name: "", rtsp_url: "", username: "", password: "" },
+    defaultValues: { property_id: preselected, name: "", location_label: "", rtsp_url: "", username: "", password: "" },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -44,7 +44,7 @@ export function NewCamera() {
     try {
       const created = await camerasApi.create(values);
       // Do not keep the credentials in browser memory any longer than needed.
-      reset({ property_id: values.property_id, name: "", rtsp_url: "", username: "", password: "" });
+      reset({ property_id: values.property_id, name: "", location_label: "", rtsp_url: "", username: "", password: "" });
       await queryClient.invalidateQueries({ queryKey: ["cameras"] });
       router.push(`/homeowner/cameras/${created.id}?added=1`);
     } catch (error) {
@@ -81,12 +81,15 @@ export function NewCamera() {
               </option>
             ))}
           </SelectField>
-          <TextField
-            label="Camera name"
-            placeholder="Front gate"
-            error={errors.name?.message}
-            {...register("name")}
-          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Camera name"
+              placeholder="Front gate"
+              error={errors.name?.message}
+              {...register("name")}
+            />
+            <LocationField error={errors.location_label?.message} {...register("location_label")} />
+          </div>
           <Alert tone="info">{credentialsNotice}</Alert>
           <CredentialFields register={register} errors={errors} />
           <div className="flex gap-2">
