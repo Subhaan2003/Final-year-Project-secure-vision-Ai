@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
-import { getDb, resetDb, type MockEmail } from "../db";
+import { clock } from "../clock";
+import { getDb, resetDb, saveDb, type CameraHealth, type MockEmail } from "../db";
+import { probeCamera, setHealth } from "./cameras";
 
 /**
  * Mock-only developer endpoints (no FastAPI equivalent): read captured
@@ -14,6 +16,30 @@ export const devHandlers = [
   ),
   http.post(apiUrl("/__mock/reset"), () => {
     resetDb();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  /** Camera list for the simulation panel (mock only; includes the demo health). */
+  http.get(apiUrl("/__mock/cameras"), () =>
+    HttpResponse.json({
+      items: getDb().cameras.map((c) => ({
+        id: c.id,
+        name: c.name,
+        owner: getDb().users.find((u) => u.id === c.owner_id)?.email ?? "",
+        health: c.health,
+        override: c.sim_override,
+      })),
+    }),
+  ),
+  /** Simulate what the on-premises machine reports for a camera (CM-04). */
+  http.post(apiUrl("/__mock/cameras/:id/simulate"), async ({ params, request }) => {
+    const camera = getDb().cameras.find((c) => c.id === params.id);
+    if (!camera) return new HttpResponse(null, { status: 404 });
+    const { health } = (await request.json()) as { health: CameraHealth | null };
+    camera.sim_override = health;
+    setHealth(camera, health ?? probeCamera(camera));
+    camera.updated_at = clock.now();
+    saveDb();
     return new HttpResponse(null, { status: 204 });
   }),
 ];

@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { Camera } from "@/lib/api/types";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { CameraDetailsForm, ReplaceCredentialsForm } from "./camera-edit";
-import { CameraTestBadge } from "./camera-parts";
+import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge } from "./camera-parts";
 import { CameraTestPanel } from "./camera-test-panel";
 
 type Mode = "view" | "edit" | "credentials";
@@ -38,7 +38,9 @@ export function CameraDetail() {
     queryKey: ["cameras", id],
     queryFn: () => camerasApi.get(id),
     // Poll while the on-premises machine is testing the camera (CM-03).
-    refetchInterval: (query) => (query.state.data?.last_test?.status === "pending" ? 1000 : false),
+    // Poll fast while a test runs; otherwise keep the status current (CM-04).
+    refetchInterval: (query) =>
+      query.state.data?.last_test?.status === "pending" ? 1000 : CAMERA_STATUS_POLL_MS,
   });
 
   const saved = (text: string) => async (updated: Camera) => {
@@ -128,6 +130,10 @@ export function CameraDetail() {
                 <Link href={`/homeowner/properties/${c.property_id}`} className="text-link hover:underline">
                   {c.property_name}
                 </Link>
+              </dd>
+              <dt className="text-muted">Status</dt>
+              <dd>
+                <CameraStatusBadge camera={c} />
               </dd>
               <dt className="text-muted">Connection details</dt>
               <dd>{c.has_credentials ? "Saved securely (hidden)" : "Missing"}</dd>

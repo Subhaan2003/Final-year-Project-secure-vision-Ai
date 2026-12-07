@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { apiUrl } from "@/lib/config";
 import { rtspUrlSchema } from "@/lib/validation/camera";
@@ -103,13 +103,13 @@ describe("RTSP address validation", () => {
 });
 
 describe("Cameras screens (CM-01)", () => {
-  it("lists cameras with their property and test status", async () => {
+  it("lists cameras with their property and status", async () => {
     await renderSignedIn("usr_ayesha", <CamerasList />);
     expect(await screen.findByRole("link", { name: "Front gate" })).toHaveAttribute(
       "href",
       "/homeowner/cameras/cam_front_gate",
     );
-    expect(screen.getAllByText("Not tested")).toHaveLength(2);
+    expect(within(screen.getByRole("table")).getAllByText("Online")).toHaveLength(2);
   });
 
   it("filters by property", async () => {

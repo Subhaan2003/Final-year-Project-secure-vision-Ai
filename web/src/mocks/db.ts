@@ -49,6 +49,8 @@ export interface MockDb {
  * (server-side key) and never returns them. Here they stay in memory so the
  * simulated on-premises agent can "test" them.
  */
+export type CameraHealth = "ok" | "no_response" | "auth_failed";
+
 export interface MockCamera {
   id: string;
   owner_id: string;
@@ -57,6 +59,15 @@ export interface MockCamera {
   rtsp_url: string;
   username: string;
   password: string;
+  /**
+   * Simulated health as the on-premises machine would report it (CM-04):
+   * ok = streaming, no_response = unreachable, auth_failed = rejected login.
+   */
+  health: CameraHealth;
+  /** When the health last changed (start of the current state). */
+  health_changed_at: number;
+  /** Set from the mock tools page to simulate a failure; null = follow the demo rules. */
+  sim_override: CameraHealth | null;
   last_test: {
     requested_at: number;
     /** When the simulated on-premises machine reports back. */
@@ -213,6 +224,9 @@ function seed(): MockDb {
         rtsp_url: "rtsp://192.168.1.20:554/stream1",
         username: "viewer",
         password: "cam-pass-1",
+        health: "ok",
+        health_changed_at: t,
+        sim_override: null,
         last_test: null,
         created_at: t,
         updated_at: t,
@@ -225,6 +239,9 @@ function seed(): MockDb {
         rtsp_url: "rtsp://192.168.1.21:554/stream1",
         username: "viewer",
         password: "cam-pass-2",
+        health: "ok",
+        health_changed_at: t,
+        sim_override: null,
         last_test: null,
         created_at: t,
         updated_at: t,

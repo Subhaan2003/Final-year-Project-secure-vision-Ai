@@ -3,8 +3,18 @@
 import type { FieldErrors, UseFormRegister } from "react-hook-form";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PasswordField, TextField } from "@/components/ui/field";
-import type { CameraTestResult } from "@/lib/api/types";
+import type { Camera, CameraTestResult } from "@/lib/api/types";
 import type { CameraCredentialsValues } from "@/lib/validation/camera";
+
+/** CM-04: live status reported by the on-premises machine. */
+export function CameraStatusBadge({ camera }: { camera: Pick<Camera, "status"> }) {
+  if (camera.status === "online") return <StatusBadge kind="online" />;
+  if (camera.status === "offline") return <StatusBadge kind="offline" />;
+  return <StatusBadge kind="error" />;
+}
+
+/** How often camera screens refresh status from the API. */
+export const CAMERA_STATUS_POLL_MS = 10_000;
 
 export function CameraTestBadge({ test }: { test: CameraTestResult | null }) {
   if (!test) return <StatusBadge kind="untested" />;

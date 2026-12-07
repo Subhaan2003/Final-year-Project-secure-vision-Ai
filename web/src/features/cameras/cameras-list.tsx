@@ -1,19 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Card, PageHeader, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
-import { LoadingState } from "@/components/ui/spinner";
 import { primaryLink, textLink } from "@/components/ui/link-styles";
+import { LoadingState } from "@/components/ui/spinner";
 import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
-import type { Camera } from "@/lib/api/types";
+import type { Camera, CameraStatus } from "@/lib/api/types";
 import { errorMessage } from "@/lib/format";
-import { CameraTestBadge } from "./camera-parts";
+import { CAMERA_STATUS_POLL_MS, CameraStatusBadge } from "./camera-parts";
 
 export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[]; showProperty?: boolean }) {
   return (
@@ -23,7 +24,7 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
           <tr>
             <th scope="col" className={thClass}>Camera</th>
             {showProperty && <th scope="col" className={thClass}>Property</th>}
-            <th scope="col" className={thClass}>Connection test</th>
+            <th scope="col" className={thClass}>Status</th>
             <th scope="col" className={thClass}>
               <span className="sr-only">Actions</span>
             </th>
@@ -39,7 +40,7 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
               </td>
               {showProperty && <td className={`${tdClass} text-muted`}>{c.property_name}</td>}
               <td className={tdClass}>
-                <CameraTestBadge test={c.last_test} />
+                <CameraStatusBadge camera={c} />
               </td>
               <td className={`${tdClass} text-right`}>
                 <Link href={`/homeowner/cameras/${c.id}`} className={textLink} aria-label={`Manage ${c.name}`}>
@@ -54,31 +55,48 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
   );
 }
 
-/** CM-01: the Homeowner's cameras, filterable by property. */
+/** Cameras that need the Homeowner's attention (PID04 footer notice). */
+function AttentionNotice({ cameras }: { cameras: Camera[] }) {
+  const down = cameras.filter((c) => c.status !== "online");
+  if (down.length === 0) return null;
+  return (
+    <Alert tone="warning" title="Needs attention" className="mt-4">
+      {down.map((c) => c.name).join(", ")} {down.length === 1 ? "is" : "are"} not streaming. Open the
+      camera to see why and test the connection.
+    </Alert>
+  );
+}
+
+/** CM-01 / CM-04: the Homeowner's cameras with live status. */
 export function CamerasList() {
   const params = useSearchParams();
   const [propertyId, setPropertyId] = useState(params.get("property_id") ?? "");
-  const notice =
-    params.get("removed") === "1" ? "Camera removed." : null;
+  const [status, setStatus] = useState<CameraStatus | "">("");
+  const notice = params.get("removed") === "1" ? "Camera removed." : null;
   const properties = useQuery(propertiesQuery);
   const cameras = useQuery({
     queryKey: ["cameras", { propertyId }],
     queryFn: () => camerasApi.list(propertyId || undefined),
+    // Status changes (camera unreachable / reconnected) show up without a reload.
+    refetchInterval: CAMERA_STATUS_POLL_MS,
   });
 
   const noProperties = properties.data?.length === 0;
   const addHref = propertyId
     ? `/homeowner/cameras/new?property_id=${encodeURIComponent(propertyId)}`
     : "/homeowner/cameras/new";
+  const shown = cameras.data?.filter((c) => !status || c.status === status) ?? [];
+  const online = cameras.data?.filter((c) => c.status === "online").length ?? 0;
 
   return (
     <>
       <PageHeader
         title="Cameras"
-        description="Cameras are connected through the machine at your home. Their addresses and passwords never leave the server."
+        description="Manage your connected IP and RTSP cameras. Addresses and passwords never leave the server."
         actions={
           !noProperties && (
             <Link href={addHref} className={primaryLink}>
+              <Plus className="size-4" aria-hidden="true" />
               Add camera
             </Link>
           )
@@ -98,33 +116,57 @@ export function CamerasList() {
           </Link>
         </Card>
       ) : (
-        <Card flush>
-          <div className="border-b border-line p-4">
-            <SelectField
-              label="Property"
-              className="max-w-xs"
-              value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
-            >
-              <option value="">All properties</option>
-              {properties.data?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          {cameras.isPending && <LoadingState />}
-          {cameras.isError && (
-            <Alert tone="error" className="m-4">
-              {errorMessage(cameras.error)}
-            </Alert>
-          )}
-          {cameras.data?.length === 0 && (
-            <p className="p-8 text-center text-sm text-muted">No cameras yet.</p>
-          )}
-          {cameras.data && cameras.data.length > 0 && <CameraTable cameras={cameras.data} />}
-        </Card>
+        <>
+          <Card flush>
+            <div className="flex flex-wrap gap-4 border-b border-line p-4">
+              <SelectField
+                label="Property"
+                className="w-56"
+                value={propertyId}
+                onChange={(e) => setPropertyId(e.target.value)}
+              >
+                <option value="">All properties</option>
+                {properties.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Status"
+                className="w-44"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as CameraStatus | "")}
+              >
+                <option value="">All statuses</option>
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
+                <option value="error">Error</option>
+              </SelectField>
+            </div>
+            {cameras.isPending && <LoadingState />}
+            {cameras.isError && (
+              <Alert tone="error" className="m-4">
+                {errorMessage(cameras.error)}
+              </Alert>
+            )}
+            {cameras.data && shown.length === 0 && (
+              <p className="p-8 text-center text-sm text-muted">
+                {cameras.data.length === 0 ? "No cameras yet." : "No cameras match your filters."}
+              </p>
+            )}
+            {shown.length > 0 && <CameraTable cameras={shown} />}
+            {cameras.data && cameras.data.length > 0 && (
+              <p className="flex flex-wrap justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted tabular-nums">
+                <span>
+                  {cameras.data.length} {cameras.data.length === 1 ? "camera" : "cameras"} · {online} online
+                </span>
+                <span>Compatible IP / RTSP streams only</span>
+              </p>
+            )}
+          </Card>
+          {cameras.data && <AttentionNotice cameras={cameras.data} />}
+        </>
       )}
     </>
   );
@@ -135,6 +177,7 @@ export function PropertyCameras({ propertyId }: { propertyId: string }) {
   const cameras = useQuery({
     queryKey: ["cameras", { propertyId }],
     queryFn: () => camerasApi.list(propertyId),
+    refetchInterval: CAMERA_STATUS_POLL_MS,
   });
   return (
     <Card flush>
@@ -144,6 +187,7 @@ export function PropertyCameras({ propertyId }: { propertyId: string }) {
           href={`/homeowner/cameras/new?property_id=${encodeURIComponent(propertyId)}`}
           className={primaryLink}
         >
+          <Plus className="size-4" aria-hidden="true" />
           Add camera
         </Link>
       </div>

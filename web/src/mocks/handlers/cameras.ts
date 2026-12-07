@@ -4,7 +4,7 @@ import type { Camera } from "@/lib/api/types";
 import { newCameraSchema, updateCameraSchema } from "@/lib/validation/camera";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
-import { getDb, newId, saveDb, type MockCamera, type MockUser } from "../db";
+import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
 import { apiError, authenticate, notFound, readJson, validationError } from "../http";
 import { findOwnProperty } from "./properties";
 
@@ -23,6 +23,10 @@ export function toCamera(c: MockCamera): Camera {
     property_name: property?.name ?? "",
     name: c.name,
     has_credentials: Boolean(c.rtsp_url && c.username && c.password),
+    status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
+    // While streaming the camera is seen continuously; otherwise it was last
+    // seen when it stopped.
+    last_seen_at: new Date(c.health === "ok" ? clock.now() : c.health_changed_at).toISOString(),
     last_test: t && {
       status: done ? t.outcome : "pending",
       message: done ? t.message : "Waiting for the on-premises machine to test the camera…",
@@ -45,23 +49,29 @@ export const SIMULATED_TEST_MS = 2000;
 
 /**
  * MOCK ONLY — stands in for the on-premises machine, which in production
- * opens the RTSP stream on the home network and reports the result to the
- * backend over an authenticated channel (team decision for CM-03).
- * Rules for demos: a host containing "unreachable" or ending in ".invalid"
- * times out; the password "wrong" is rejected; anything else connects.
+ * opens the RTSP stream on the home network and reports to the backend over
+ * an authenticated channel (team decision for CM-03).
+ * Demo rules: a host containing "unreachable" or ending in ".invalid" does
+ * not respond; the password "wrong" is rejected; anything else connects.
  */
-export function simulateOnPremTest(c: MockCamera): { outcome: "success" | "failed"; message: string } {
-  const host = new URL(c.rtsp_url).hostname;
-  if (host.includes("unreachable") || host.endsWith(".invalid")) {
-    return {
-      outcome: "failed",
-      message: "The camera did not respond to the on-premises machine (connection timed out).",
-    };
-  }
-  if (c.password === "wrong") {
-    return { outcome: "failed", message: "The camera rejected the username or password." };
-  }
-  return { outcome: "success", message: "The on-premises machine connected to the camera stream." };
+export function probeCamera(details: { rtsp_url: string; password: string }): CameraHealth {
+  const host = new URL(details.rtsp_url).hostname;
+  if (host.includes("unreachable") || host.endsWith(".invalid")) return "no_response";
+  if (details.password === "wrong") return "auth_failed";
+  return "ok";
+}
+
+export const testMessages: Record<CameraHealth, string> = {
+  ok: "The on-premises machine connected to the camera stream.",
+  no_response: "The camera did not respond to the on-premises machine (connection timed out).",
+  auth_failed: "The camera rejected the username or password.",
+};
+
+/** Records a health change (keeps the time of the change for "last seen"). */
+export function setHealth(c: MockCamera, health: CameraHealth): void {
+  if (c.health === health) return;
+  c.health = health;
+  c.health_changed_at = clock.now();
 }
 
 export const cameraHandlers = [
@@ -89,6 +99,9 @@ export const cameraHandlers = [
       id: newId("cam"),
       owner_id: owner.id,
       ...parsed.data,
+      health: probeCamera(parsed.data),
+      health_changed_at: now,
+      sim_override: null,
       last_test: null,
       created_at: now,
       updated_at: now,
@@ -120,6 +133,7 @@ export const cameraHandlers = [
     if (property_id !== undefined) camera.property_id = property_id;
     if (credentials) {
       Object.assign(camera, credentials);
+      setHealth(camera, camera.sim_override ?? probeCamera(credentials));
       // A test of the old connection details says nothing about the new ones.
       camera.last_test = null;
     }
@@ -147,7 +161,15 @@ export const cameraHandlers = [
       return apiError(409, "CONFLICT", "A connection test is already running for this camera.");
     }
     const now = clock.now();
-    camera.last_test = { requested_at: now, completes_at: now + SIMULATED_TEST_MS, ...simulateOnPremTest(camera) };
+    // The on-premises machine probes the camera as it is right now.
+    const health = camera.sim_override ?? probeCamera(camera);
+    setHealth(camera, health);
+    camera.last_test = {
+      requested_at: now,
+      completes_at: now + SIMULATED_TEST_MS,
+      outcome: health === "ok" ? "success" : "failed",
+      message: testMessages[health],
+    };
     saveDb();
     return HttpResponse.json<Camera>(toCamera(camera), { status: 202 });
   }),

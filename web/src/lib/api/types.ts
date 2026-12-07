@@ -195,12 +195,18 @@ export interface CameraTestResult {
  * A camera as returned to web/mobile clients. By design it has NO RTSP URL,
  * username or password fields: those are write-only (project security rule).
  */
+export type CameraStatus = "online" | "offline" | "error";
+
 export interface Camera {
   id: string;
   property_id: string;
   property_name: string;
   name: string;
   has_credentials: boolean;
+  /** Reported by the on-premises machine (CM-04). */
+  status: CameraStatus;
+  /** Last time the on-premises machine received video from the camera. */
+  last_seen_at: string | null;
   last_test: CameraTestResult | null;
   created_at: string;
   updated_at: string;

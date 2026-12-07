@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/spinner";
 import { ApiStatus } from "@/app/api-status";
 import { useAuth } from "@/lib/auth/auth-context";
 import { apiUrl, config } from "@/lib/config";
+import { CameraSimulation } from "./camera-simulation";
 
 interface CapturedEmail {
   id: string;
@@ -51,7 +52,7 @@ export function Mailbox() {
     <main className="mx-auto w-full max-w-3xl p-6">
       <PageHeader
         title="Mock mailbox"
-        description="Emails the mock API would have sent. The real email provider is decided later."
+        description="Mock-mode tools: captured emails (the real provider is decided later) and camera simulation."
         actions={
           enabled && (
             <Button variant="secondary" onClick={resetData} loading={resetting}>
@@ -67,6 +68,8 @@ export function Mailbox() {
           <Card>
             <ApiStatus />
           </Card>
+          <CameraSimulation />
+          <h2 className="pt-2 text-lg font-semibold">Captured emails</h2>
           {emails.isPending && <LoadingState />}
           {emails.isError && <Alert tone="error">{emails.error.message}</Alert>}
           {emails.data?.length === 0 && <p className="text-sm text-muted">No emails yet.</p>}
