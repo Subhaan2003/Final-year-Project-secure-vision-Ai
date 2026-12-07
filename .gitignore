@@ -1,0 +1,51 @@
+# ---- Secrets: never commit ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Firebase service-account / Google credentials
+*-firebase-adminsdk-*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# ---- Python (backend, ai-pipeline) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ---- Node (web, mobile) ----
+node_modules/
+.next/
+out/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+npm-debug.log*
+
+# ---- AI models and recorded media (large, local only) ----
+*.pt
+*.pth
+*.onnx
+*.engine
+recordings/
+snapshots/
+*.mp4
+*.avi
+*.mkv
+
+# ---- IDE / OS ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

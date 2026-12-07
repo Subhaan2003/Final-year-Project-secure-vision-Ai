@@ -1,0 +1,7 @@
+# Store text files with LF line endings in the repo (team uses Windows and other OSes).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pt binary
+*.onnx binary
