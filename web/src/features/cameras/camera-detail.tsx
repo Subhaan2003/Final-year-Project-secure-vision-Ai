@@ -12,9 +12,9 @@ import { LoadingState } from "@/components/ui/spinner";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { ApiError } from "@/lib/api/errors";
 import type { Camera } from "@/lib/api/types";
-import { errorMessage, formatDateTime } from "@/lib/format";
+import { errorMessage, formatDateTime, formatRelative } from "@/lib/format";
 import { CameraDetailsForm, ReplaceCredentialsForm } from "./camera-edit";
-import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge } from "./camera-parts";
+import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge, errorReasonText } from "./camera-parts";
 import { CameraTestPanel } from "./camera-test-panel";
 
 type Mode = "view" | "edit" | "credentials";
@@ -135,6 +135,28 @@ export function CameraDetail() {
               <dd>
                 <CameraStatusBadge camera={c} />
               </dd>
+              <dt className="text-muted">Last seen</dt>
+              <dd>
+                {c.last_seen_at ? (
+                  <>
+                    {c.status === "online" ? "Now (streaming)" : formatRelative(c.last_seen_at)}
+                    {c.status !== "online" && (
+                      <span className="block text-xs text-muted">{formatDateTime(c.last_seen_at)}</span>
+                    )}
+                  </>
+                ) : (
+                  "Never"
+                )}
+              </dd>
+              {c.error_reason && (
+                <>
+                  <dt className="text-muted">Problem</dt>
+                  <dd>
+                    <span className="font-medium">{errorReasonText[c.error_reason].title}</span>
+                    <span className="block text-xs text-muted">{errorReasonText[c.error_reason].help}</span>
+                  </dd>
+                </>
+              )}
               <dt className="text-muted">Connection details</dt>
               <dd>{c.has_credentials ? "Saved securely (hidden)" : "Missing"}</dd>
               <dt className="text-muted">Connection test</dt>

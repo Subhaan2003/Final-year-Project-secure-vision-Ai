@@ -196,6 +196,7 @@ export interface CameraTestResult {
  * username or password fields: those are write-only (project security rule).
  */
 export type CameraStatus = "online" | "offline" | "error";
+export type CameraErrorReason = "no_response" | "wrong_password";
 
 export interface Camera {
   id: string;
@@ -207,6 +208,8 @@ export interface Camera {
   status: CameraStatus;
   /** Last time the on-premises machine received video from the camera. */
   last_seen_at: string | null;
+  /** Simple reason when the camera is not online (CM-10). */
+  error_reason: CameraErrorReason | null;
   last_test: CameraTestResult | null;
   created_at: string;
   updated_at: string;

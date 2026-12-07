@@ -27,6 +27,7 @@ export function toCamera(c: MockCamera): Camera {
     // While streaming the camera is seen continuously; otherwise it was last
     // seen when it stopped.
     last_seen_at: new Date(c.health === "ok" ? clock.now() : c.health_changed_at).toISOString(),
+    error_reason: c.health === "no_response" ? "no_response" : c.health === "auth_failed" ? "wrong_password" : null,
     last_test: t && {
       status: done ? t.outcome : "pending",
       message: done ? t.message : "Waiting for the on-premises machine to test the camera…",

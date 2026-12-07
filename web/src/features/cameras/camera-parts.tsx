@@ -3,7 +3,7 @@
 import type { FieldErrors, UseFormRegister } from "react-hook-form";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PasswordField, TextField } from "@/components/ui/field";
-import type { Camera, CameraTestResult } from "@/lib/api/types";
+import type { Camera, CameraErrorReason, CameraTestResult } from "@/lib/api/types";
 import type { CameraCredentialsValues } from "@/lib/validation/camera";
 
 /** CM-04: live status reported by the on-premises machine. */
@@ -12,6 +12,18 @@ export function CameraStatusBadge({ camera }: { camera: Pick<Camera, "status"> }
   if (camera.status === "offline") return <StatusBadge kind="offline" />;
   return <StatusBadge kind="error" />;
 }
+
+/** CM-10: plain-language reason and what to do about it. */
+export const errorReasonText: Record<CameraErrorReason, { title: string; help: string }> = {
+  no_response: {
+    title: "No response",
+    help: "The camera is not answering. Check that it has power and is connected to your home network.",
+  },
+  wrong_password: {
+    title: "Wrong password",
+    help: "The camera rejected the username or password. Update the connection details.",
+  },
+};
 
 /** How often camera screens refresh status from the API. */
 export const CAMERA_STATUS_POLL_MS = 10_000;
