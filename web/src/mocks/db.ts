@@ -1,4 +1,4 @@
-import type { AccountStatus, Role, User } from "@/lib/api/types";
+import type { AccountStatus, AuditEntry, Homeowner, Role, User } from "@/lib/api/types";
 import { clock } from "./clock";
 
 /**
@@ -36,6 +36,7 @@ export interface MockDb {
   mfaTokens: MockSession[];
   passwordTokens: MockPasswordToken[];
   emails: MockEmail[];
+  audit: AuditEntry[];
   settings: MockSettings;
 }
 
@@ -134,6 +135,7 @@ function seed(): MockDb {
     mfaTokens: [],
     passwordTokens: [],
     emails: [],
+    audit: [],
     settings: {
       retention_days: 30,
       session_idle_timeout_minutes: 30,
@@ -192,5 +194,15 @@ export function toUser(u: MockUser): User {
     status: u.status,
     totp_enabled: u.totp_enabled,
     created_at: new Date(u.created_at).toISOString(),
+  };
+}
+
+export function toHomeowner(u: MockUser): Homeowner {
+  return {
+    ...(toUser(u) as Homeowner),
+    locked_until:
+      u.locked_until !== null && u.locked_until > clock.now()
+        ? new Date(u.locked_until).toISOString()
+        : null,
   };
 }

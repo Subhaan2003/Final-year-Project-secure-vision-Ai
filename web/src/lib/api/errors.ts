@@ -16,6 +16,7 @@ export type ApiErrorCode =
   | "MFA_EXPIRED"
   | "TOKEN_INVALID"
   | "TOKEN_EXPIRED"
+  | "EMAIL_TAKEN"
   | "SERVER_ERROR"
   | "UNKNOWN_ERROR";
 

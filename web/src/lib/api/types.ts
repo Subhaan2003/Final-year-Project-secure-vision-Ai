@@ -72,3 +72,59 @@ export interface ResetPasswordRequest {
   token: string;
   new_password: string;
 }
+
+/** A Homeowner as seen by an Administrator (UP-02). */
+export interface Homeowner extends User {
+  role: "Homeowner";
+  /** Set while the account is locked after failed sign-ins (UP-08). */
+  locked_until: string | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface HomeownerListQuery {
+  search?: string;
+  status?: AccountStatus;
+  page?: number;
+}
+
+/** POST /admin/homeowners — the system emails a set-password link. */
+export interface CreateHomeownerRequest {
+  full_name: string;
+  email: string;
+  phone: string;
+}
+
+/** PATCH /admin/homeowners/{id} */
+export type UpdateHomeownerRequest = Partial<CreateHomeownerRequest>;
+
+export type AuditAction =
+  | "homeowner.created"
+  | "homeowner.updated"
+  | "homeowner.deactivated"
+  | "homeowner.reactivated"
+  | "homeowner.password_link_sent"
+  | "settings.updated";
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actor_id: string;
+  actor_name: string;
+  action: AuditAction;
+  target_type: "user" | "settings";
+  target_id: string | null;
+  target_label: string;
+  /** For updates: { field: { from, to } }. */
+  details: Record<string, unknown>;
+}
+
+export interface AuditLogQuery {
+  target_id?: string;
+  page?: number;
+}

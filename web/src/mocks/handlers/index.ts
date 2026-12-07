@@ -1,5 +1,6 @@
 import { authHandlers } from "./auth";
 import { devHandlers } from "./dev";
+import { homeownerHandlers } from "./homeowners";
 import { meHandlers } from "./me";
 import { passwordHandlers } from "./password";
 import { systemHandlers } from "./system";
@@ -10,5 +11,6 @@ export const handlers = [
   ...authHandlers,
   ...passwordHandlers,
   ...meHandlers,
+  ...homeownerHandlers,
   ...devHandlers,
 ];

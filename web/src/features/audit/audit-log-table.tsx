@@ -1,0 +1,95 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Pagination } from "@/components/ui/pagination";
+import { LoadingState } from "@/components/ui/spinner";
+import { auditApi } from "@/lib/api/endpoints/homeowners";
+import type { AuditAction, AuditEntry } from "@/lib/api/types";
+import { errorMessage, formatDateTime } from "@/lib/format";
+
+const actionLabels: Record<AuditAction, string> = {
+  "homeowner.created": "Created Homeowner",
+  "homeowner.updated": "Updated Homeowner",
+  "homeowner.deactivated": "Deactivated account",
+  "homeowner.reactivated": "Reactivated account",
+  "homeowner.password_link_sent": "Sent set-password link",
+  "settings.updated": "Changed platform settings",
+};
+
+const fieldLabels: Record<string, string> = {
+  full_name: "Full name",
+  email: "Email",
+  phone: "Phone",
+  retention_days: "Retention period (days)",
+  session_idle_timeout_minutes: "Session idle timeout (minutes)",
+  alert_cooldown_minutes: "Alert cooldown (minutes)",
+};
+
+function describeDetails(entry: AuditEntry): string[] {
+  return Object.entries(entry.details).map(([field, value]) => {
+    const label = fieldLabels[field] ?? field;
+    if (value && typeof value === "object" && "from" in value && "to" in value) {
+      const change = value as { from: unknown; to: unknown };
+      return `${label}: ${String(change.from)} → ${String(change.to)}`;
+    }
+    return `${label}: ${String(value)}`;
+  });
+}
+
+/** UP-02 / UP-06: audit trail, optionally for a single account. */
+export function AuditLogTable({ targetId }: { targetId?: string }) {
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: ["audit-log", { targetId, page }],
+    queryFn: () => auditApi.list({ target_id: targetId, page }),
+    placeholderData: keepPreviousData,
+  });
+
+  if (query.isPending) return <LoadingState />;
+  if (query.isError) return <Alert tone="error">{errorMessage(query.error)}</Alert>;
+  if (query.data.items.length === 0) {
+    return <p className="py-4 text-sm text-muted">No audit entries yet.</p>;
+  }
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs tracking-wide text-muted uppercase">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">When</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Who</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Action</th>
+              {!targetId && <th scope="col" className="py-2 pr-4 font-medium">Target</th>}
+              <th scope="col" className="py-2 font-medium">Details</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {query.data.items.map((entry) => (
+              <tr key={entry.id} className="align-top">
+                <td className="py-2 pr-4 whitespace-nowrap text-muted">{formatDateTime(entry.at)}</td>
+                <td className="py-2 pr-4">{entry.actor_name}</td>
+                <td className="py-2 pr-4">{actionLabels[entry.action] ?? entry.action}</td>
+                {!targetId && <td className="py-2 pr-4">{entry.target_label}</td>}
+                <td className="py-2">
+                  <ul className="space-y-0.5">
+                    {describeDetails(entry).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination
+        page={query.data.page}
+        pageSize={query.data.page_size}
+        total={query.data.total}
+        onPage={setPage}
+      />
+    </>
+  );
+}
