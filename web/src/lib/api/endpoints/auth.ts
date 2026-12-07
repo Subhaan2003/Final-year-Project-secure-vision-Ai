@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type {
+  ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -8,6 +9,7 @@ import type {
   ResetPasswordRequest,
   TokenResponse,
   TotpLoginRequest,
+  UpdateProfileRequest,
   User,
 } from "@/lib/api/types";
 
@@ -44,4 +46,14 @@ export function verifyPasswordToken(token: string): Promise<PasswordTokenInfo> {
 /** POST /auth/password/reset — sets the new password and uses up the link. */
 export function resetPassword(body: ResetPasswordRequest): Promise<void> {
   return api.post<void>("/auth/password/reset", body, { auth: false });
+}
+
+/** PATCH /me — full name and phone (UP-05). */
+export function updateProfile(body: UpdateProfileRequest): Promise<MeResponse> {
+  return api.patch<MeResponse>("/me", body);
+}
+
+/** POST /me/password — needs the current password; signs out other sessions. */
+export function changePassword(body: ChangePasswordRequest): Promise<void> {
+  return api.post<void>("/me/password", body);
 }

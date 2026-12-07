@@ -141,3 +141,15 @@ export interface PlatformSettings {
 export type UpdateSettingsRequest = Partial<
   Pick<PlatformSettings, "retention_days" | "session_idle_timeout_minutes" | "alert_cooldown_minutes">
 >;
+
+/** PATCH /me (UP-05). Email can only be changed by an Administrator. */
+export interface UpdateProfileRequest {
+  full_name?: string;
+  phone?: string;
+}
+
+/** POST /me/password (UP-05) */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
