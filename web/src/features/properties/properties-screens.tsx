@@ -7,18 +7,15 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
+import { primaryLink, secondaryLink } from "@/components/ui/link-styles";
 import { LoadingState } from "@/components/ui/spinner";
 import { propertiesApi } from "@/lib/api/endpoints/properties";
 import { ApiError } from "@/lib/api/errors";
 import { errorMessage } from "@/lib/format";
+import { PropertyCameras } from "@/features/cameras/cameras-list";
 import { PropertyForm } from "./property-form";
+import { propertiesQuery } from "./queries";
 
-export const primaryLink =
-  "inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700";
-export const secondaryLink =
-  "inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-canvas";
-
-export const propertiesQuery = { queryKey: ["properties"], queryFn: propertiesApi.list };
 
 /** UP-04: the Homeowner's properties. */
 export function PropertiesList() {
@@ -152,6 +149,7 @@ export function PropertyDetail() {
           />
         </Card>
       )}
+      <PropertyCameras propertyId={id} />
     </>
   );
 }

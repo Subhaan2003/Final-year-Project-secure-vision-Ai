@@ -182,3 +182,35 @@ export interface PropertyRequest {
   address: string;
   city: string;
 }
+
+/** Result of the latest connection test (CM-03), run by the on-premises machine. */
+export interface CameraTestResult {
+  status: "pending" | "success" | "failed";
+  message: string;
+  requested_at: string;
+  completed_at: string | null;
+}
+
+/**
+ * A camera as returned to web/mobile clients. By design it has NO RTSP URL,
+ * username or password fields: those are write-only (project security rule).
+ */
+export interface Camera {
+  id: string;
+  property_id: string;
+  property_name: string;
+  name: string;
+  has_credentials: boolean;
+  last_test: CameraTestResult | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** POST /cameras — credentials are sent once and never returned. */
+export interface CreateCameraRequest {
+  property_id: string;
+  name: string;
+  rtsp_url: string;
+  username: string;
+  password: string;
+}

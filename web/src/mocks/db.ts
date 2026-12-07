@@ -40,7 +40,32 @@ export interface MockDb {
   emails: MockEmail[];
   audit: AuditEntry[];
   properties: MockProperty[];
+  cameras: MockCamera[];
   settings: MockSettings;
+}
+
+/**
+ * MOCK ONLY: the real backend stores rtsp_url/username/password encrypted
+ * (server-side key) and never returns them. Here they stay in memory so the
+ * simulated on-premises agent can "test" them.
+ */
+export interface MockCamera {
+  id: string;
+  owner_id: string;
+  property_id: string;
+  name: string;
+  rtsp_url: string;
+  username: string;
+  password: string;
+  last_test: {
+    requested_at: number;
+    /** When the simulated on-premises machine reports back. */
+    completes_at: number;
+    outcome: "success" | "failed";
+    message: string;
+  } | null;
+  created_at: number;
+  updated_at: number;
 }
 
 export interface MockProperty {
@@ -175,6 +200,32 @@ function seed(): MockDb {
         name: "Home",
         address: "House 7, Street 22, F-8/3",
         city: "Islamabad",
+        created_at: t,
+        updated_at: t,
+      },
+    ],
+    cameras: [
+      {
+        id: "cam_front_gate",
+        owner_id: "usr_ayesha",
+        property_id: "prp_ayesha_home",
+        name: "Front gate",
+        rtsp_url: "rtsp://192.168.1.20:554/stream1",
+        username: "viewer",
+        password: "cam-pass-1",
+        last_test: null,
+        created_at: t,
+        updated_at: t,
+      },
+      {
+        id: "cam_backyard",
+        owner_id: "usr_ayesha",
+        property_id: "prp_ayesha_home",
+        name: "Backyard",
+        rtsp_url: "rtsp://192.168.1.21:554/stream1",
+        username: "viewer",
+        password: "cam-pass-2",
+        last_test: null,
         created_at: t,
         updated_at: t,
       },
