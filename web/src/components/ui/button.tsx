@@ -3,12 +3,12 @@ import { Spinner } from "./spinner";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
+// Danger is an outline: red fills cannot carry AA-contrast text on this palette.
 const variants: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/60",
-  secondary:
-    "border border-line bg-surface text-ink hover:bg-canvas disabled:text-muted",
-  danger: "bg-danger-600 text-white hover:bg-danger-700 disabled:bg-danger-600/60",
-  ghost: "text-brand-600 hover:bg-brand-50 disabled:text-muted",
+  primary: "bg-accent text-accent-ink hover:bg-accent-hover disabled:bg-accent/50",
+  secondary: "border border-control bg-raised text-ink hover:border-muted disabled:text-muted",
+  danger: "border border-danger bg-danger/10 text-ink hover:bg-danger/20 disabled:opacity-60",
+  ghost: "text-link hover:bg-accent/15 disabled:text-muted",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,7 +33,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed ${variants[variant]} ${fullWidth ? "w-full" : ""} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-[var(--radius-button)] px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${variants[variant]} ${fullWidth ? "w-full" : ""} ${className}`}
       {...props}
     >
       {loading && <Spinner className="size-4" />}

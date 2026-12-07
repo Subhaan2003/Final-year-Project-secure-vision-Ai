@@ -4,7 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card, PageHeader, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
+import { primaryLink, textLink } from "@/components/ui/link-styles";
+import { Plus } from "lucide-react";
 import { SelectField, TextField } from "@/components/ui/field";
 import { Pagination } from "@/components/ui/pagination";
 import { LoadingState } from "@/components/ui/spinner";
@@ -12,9 +14,6 @@ import { homeownersApi } from "@/lib/api/endpoints/homeowners";
 import type { AccountStatus } from "@/lib/api/types";
 import { errorMessage, formatDate } from "@/lib/format";
 import { HomeownerStatusBadges } from "./status-badge";
-
-const buttonLink =
-  "inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700";
 
 /** UP-02: list of Homeowner accounts with search and status filter. */
 export function HomeownersList() {
@@ -40,12 +39,13 @@ export function HomeownersList() {
         title="Homeowners"
         description="Create and manage Homeowner accounts. New Homeowners get an email to set their password."
         actions={
-          <Link href="/admin/homeowners/new" className={buttonLink}>
+          <Link href="/admin/homeowners/new" className={primaryLink}>
+            <Plus className="size-4" aria-hidden="true" />
             Add Homeowner
           </Link>
         }
       />
-      <Card className="p-0">
+      <Card flush>
         <div className="flex flex-wrap gap-4 border-b border-line p-4">
           <TextField
             label="Search"
@@ -86,30 +86,41 @@ export function HomeownersList() {
         )}
         {query.data && query.data.items.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-canvas text-xs tracking-wide text-muted uppercase">
+            <table className={tableClass}>
+              <thead className={theadClass}>
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">Name</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Email</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Phone</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Created</th>
+                  <th scope="col" className={thClass}>Account</th>
+                  <th scope="col" className={thClass}>Phone</th>
+                  <th scope="col" className={thClass}>Status</th>
+                  <th scope="col" className={thClass}>Created</th>
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className={tbodyClass}>
                 {query.data.items.map((h) => (
-                  <tr key={h.id} className="hover:bg-canvas">
-                    <td className="px-4 py-3 font-medium">
-                      <Link href={`/admin/homeowners/${h.id}`} className="text-brand-600 hover:underline">
+                  <tr key={h.id} className="hover:bg-raised/60">
+                    <td className={tdClass}>
+                      <Link href={`/admin/homeowners/${h.id}`} className="font-medium text-ink hover:text-link hover:underline">
                         {h.full_name}
                       </Link>
+                      <p className="text-xs text-muted">{h.email}</p>
                     </td>
-                    <td className="px-4 py-3">{h.email}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{h.phone}</td>
-                    <td className="px-4 py-3">
+                    <td className={`${tdClass} whitespace-nowrap text-muted`}>{h.phone}</td>
+                    <td className={tdClass}>
                       <HomeownerStatusBadges homeowner={h} />
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDate(h.created_at)}</td>
+                    <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDate(h.created_at)}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <Link
+                        href={`/admin/homeowners/${h.id}`}
+                        className={textLink}
+                        aria-label={`Manage ${h.full_name}`}
+                      >
+                        Manage
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

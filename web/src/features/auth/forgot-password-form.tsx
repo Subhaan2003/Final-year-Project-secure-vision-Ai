@@ -47,7 +47,7 @@ export function ForgotPasswordForm() {
         {config.apiMode === "mock" && (
           <p className="mt-4 text-sm text-muted">
             Mock mode: emails are captured in the{" "}
-            <Link href="/dev/mailbox" className="font-medium text-brand-600 hover:underline">
+            <Link href="/dev/mailbox" className="font-medium text-link hover:underline">
               mock mailbox
             </Link>
             .
@@ -55,7 +55,7 @@ export function ForgotPasswordForm() {
         )}
         <Link
           href="/login"
-          className="mt-6 inline-block text-sm font-medium text-brand-600 hover:underline"
+          className="mt-6 inline-block text-sm font-medium text-link hover:underline"
         >
           Back to sign in
         </Link>
@@ -88,7 +88,7 @@ export function ForgotPasswordForm() {
       </form>
       <Link
         href="/login"
-        className="mt-6 inline-block text-sm font-medium text-brand-600 hover:underline"
+        className="mt-6 inline-block text-sm font-medium text-link hover:underline"
       >
         Back to sign in
       </Link>

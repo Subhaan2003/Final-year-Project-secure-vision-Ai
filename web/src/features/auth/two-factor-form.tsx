@@ -77,7 +77,7 @@ export function TwoFactorForm() {
         </Alert>
         <Link
           href="/login"
-          className="mt-6 inline-block text-sm font-medium text-brand-600 hover:underline"
+          className="mt-6 inline-block text-sm font-medium text-link hover:underline"
         >
           Back to sign in
         </Link>
@@ -115,7 +115,7 @@ export function TwoFactorForm() {
       <Link
         href="/login"
         onClick={() => clearPendingMfa()}
-        className="mt-6 inline-block text-sm font-medium text-brand-600 hover:underline"
+        className="mt-6 inline-block text-sm font-medium text-link hover:underline"
       >
         Use a different account
       </Link>

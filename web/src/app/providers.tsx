@@ -30,7 +30,7 @@ function MockApiGate({ children }: { children: ReactNode }) {
           The mock API could not start. See the browser console.
         </p>
       ) : (
-        <p className="p-6 text-sm text-gray-500">Starting mock API…</p>
+        <p className="p-6 text-sm text-muted">Starting mock API…</p>
       )}
     </>
   );

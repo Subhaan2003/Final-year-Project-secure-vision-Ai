@@ -18,7 +18,7 @@ import { PasswordRules } from "./password-rules";
 
 type FormValues = z.infer<typeof newPasswordWithConfirmSchema>;
 
-const linkClass = "mt-6 inline-block text-sm font-medium text-brand-600 hover:underline";
+const linkClass = "mt-6 inline-block text-sm font-medium text-link hover:underline";
 
 /**
  * Handles both "reset password" (UP-07) and "set your password" links sent

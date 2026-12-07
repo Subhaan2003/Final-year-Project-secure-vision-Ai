@@ -62,10 +62,10 @@ export function AccountLocked() {
         unlocks the account.
       </p>
       <div className="mt-6 flex flex-wrap gap-4 text-sm font-medium">
-        <Link href="/login" className="text-brand-600 hover:underline">
+        <Link href="/login" className="text-link hover:underline">
           Back to sign in
         </Link>
-        <Link href="/forgot-password" className="text-brand-600 hover:underline">
+        <Link href="/forgot-password" className="text-link hover:underline">
           Reset password
         </Link>
       </div>

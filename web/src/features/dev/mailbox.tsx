@@ -79,7 +79,7 @@ export function Mailbox() {
               <p className="mt-2 text-sm whitespace-pre-line">{email.body}</p>
               <a
                 href={email.link}
-                className="mt-3 inline-block text-sm font-medium break-all text-brand-600 hover:underline"
+                className="mt-3 inline-block text-sm font-medium break-all text-link hover:underline"
               >
                 {email.link}
               </a>

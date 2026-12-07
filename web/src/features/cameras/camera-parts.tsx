@@ -1,16 +1,16 @@
 "use client";
 
 import type { FieldErrors, UseFormRegister } from "react-hook-form";
-import { Badge } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { PasswordField, TextField } from "@/components/ui/field";
 import type { CameraTestResult } from "@/lib/api/types";
 import type { CameraCredentialsValues } from "@/lib/validation/camera";
 
 export function CameraTestBadge({ test }: { test: CameraTestResult | null }) {
-  if (!test) return <Badge>Not tested</Badge>;
-  if (test.status === "pending") return <Badge tone="info">Testing…</Badge>;
-  if (test.status === "success") return <Badge tone="success">Connected</Badge>;
-  return <Badge tone="danger">Failed</Badge>;
+  if (!test) return <StatusBadge kind="untested" />;
+  if (test.status === "pending") return <StatusBadge kind="testing" />;
+  if (test.status === "success") return <StatusBadge kind="online" label="Connected" />;
+  return <StatusBadge kind="error" label="Failed" />;
 }
 
 /**

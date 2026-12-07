@@ -112,7 +112,7 @@ export function HomeownerDetail() {
 
   return (
     <>
-      <Link href="/admin/homeowners" className="text-sm font-medium text-brand-600 hover:underline">
+      <Link href="/admin/homeowners" className="text-sm font-medium text-link hover:underline">
         ← Homeowners
       </Link>
       <div className="mt-2">

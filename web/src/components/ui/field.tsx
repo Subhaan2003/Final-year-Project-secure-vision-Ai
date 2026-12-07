@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleAlert } from "lucide-react";
 import {
   useId,
   useState,
@@ -15,8 +16,18 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   ref?: Ref<HTMLInputElement>;
 }
 
-const inputClass =
-  "block w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink shadow-xs placeholder:text-muted/70 focus:outline-2 focus:outline-offset-0 focus:outline-brand-500 disabled:bg-canvas";
+// Inputs are solid (no glass). The control border meets the 3:1 UI-contrast rule.
+export const inputClass =
+  "block min-h-10 w-full rounded-[var(--radius-control)] border bg-raised px-3 py-2 text-sm text-ink placeholder:text-muted/80 focus:border-link focus:outline-2 focus:outline-offset-0 focus:outline-link disabled:cursor-not-allowed disabled:opacity-70";
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return (
+    <p id={id} className="mt-1 flex items-start gap-1 text-xs text-ink">
+      <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" aria-hidden="true" />
+      {message}
+    </p>
+  );
+}
 
 export function TextField({ label, error, hint, id, className = "", ref, ...props }: TextFieldProps) {
   const autoId = useId();
@@ -34,7 +45,7 @@ export function TextField({ label, error, hint, id, className = "", ref, ...prop
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`${inputClass} ${error ? "border-danger-600" : "border-line"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-control"}`}
         {...props}
       />
       {hint && !error && (
@@ -42,11 +53,7 @@ export function TextField({ label, error, hint, id, className = "", ref, ...prop
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${inputId}-error`} className="mt-1 text-xs text-danger-700">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${inputId}-error`} message={error} />}
     </div>
   );
 }
@@ -56,11 +63,11 @@ export function PasswordField(props: Omit<TextFieldProps, "type">) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
-      <TextField {...props} type={visible ? "text" : "password"} />
+      <TextField {...props} type={visible ? "text" : "password"} className={`[&_input]:pr-16 ${props.className ?? ""}`} />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute top-7 right-2 rounded px-2 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50"
+        className="absolute top-7 right-1.5 rounded-[var(--radius-button)] px-2 py-1.5 text-xs font-medium text-link hover:bg-accent/15"
         aria-label={visible ? `Hide ${props.label.toLowerCase()}` : `Show ${props.label.toLowerCase()}`}
       >
         {visible ? "Hide" : "Show"}
@@ -88,16 +95,12 @@ export function SelectField({ label, error, id, className = "", children, ref, .
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}
-        className={`${inputClass} ${error ? "border-danger-600" : "border-line"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-control"}`}
         {...props}
       >
         {children}
       </select>
-      {error && (
-        <p id={`${selectId}-error`} className="mt-1 text-xs text-danger-700">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${selectId}-error`} message={error} />}
     </div>
   );
 }

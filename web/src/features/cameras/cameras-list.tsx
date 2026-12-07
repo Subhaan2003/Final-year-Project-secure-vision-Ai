@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card, PageHeader, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { LoadingState } from "@/components/ui/spinner";
-import { primaryLink } from "@/components/ui/link-styles";
+import { primaryLink, textLink } from "@/components/ui/link-styles";
 import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import type { Camera } from "@/lib/api/types";
@@ -18,25 +18,33 @@ import { CameraTestBadge } from "./camera-parts";
 export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[]; showProperty?: boolean }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-canvas text-xs tracking-wide text-muted uppercase">
+      <table className={tableClass}>
+        <thead className={theadClass}>
           <tr>
-            <th scope="col" className="px-4 py-3 font-medium">Camera</th>
-            {showProperty && <th scope="col" className="px-4 py-3 font-medium">Property</th>}
-            <th scope="col" className="px-4 py-3 font-medium">Connection test</th>
+            <th scope="col" className={thClass}>Camera</th>
+            {showProperty && <th scope="col" className={thClass}>Property</th>}
+            <th scope="col" className={thClass}>Connection test</th>
+            <th scope="col" className={thClass}>
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className={tbodyClass}>
           {cameras.map((c) => (
-            <tr key={c.id}>
-              <td className="px-4 py-3 font-medium">
-                <Link href={`/homeowner/cameras/${c.id}`} className="text-brand-600 hover:underline">
+            <tr key={c.id} className="hover:bg-raised/60">
+              <td className={tdClass}>
+                <Link href={`/homeowner/cameras/${c.id}`} className="font-medium text-ink hover:text-link hover:underline">
                   {c.name}
                 </Link>
               </td>
-              {showProperty && <td className="px-4 py-3">{c.property_name}</td>}
-              <td className="px-4 py-3">
+              {showProperty && <td className={`${tdClass} text-muted`}>{c.property_name}</td>}
+              <td className={tdClass}>
                 <CameraTestBadge test={c.last_test} />
+              </td>
+              <td className={`${tdClass} text-right`}>
+                <Link href={`/homeowner/cameras/${c.id}`} className={textLink} aria-label={`Manage ${c.name}`}>
+                  Manage
+                </Link>
               </td>
             </tr>
           ))}
@@ -90,7 +98,7 @@ export function CamerasList() {
           </Link>
         </Card>
       ) : (
-        <Card className="p-0">
+        <Card flush>
           <div className="border-b border-line p-4">
             <SelectField
               label="Property"
@@ -129,7 +137,7 @@ export function PropertyCameras({ propertyId }: { propertyId: string }) {
     queryFn: () => camerasApi.list(propertyId),
   });
   return (
-    <Card className="p-0">
+    <Card flush>
       <div className="flex items-center justify-between border-b border-line p-4">
         <h2 className="text-lg font-semibold">Cameras at this property</h2>
         <Link

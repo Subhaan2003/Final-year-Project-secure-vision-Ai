@@ -80,7 +80,7 @@ export function CameraDetail() {
 
   return (
     <>
-      <Link href="/homeowner/cameras" className="text-sm font-medium text-brand-600 hover:underline">
+      <Link href="/homeowner/cameras" className="text-sm font-medium text-link hover:underline">
         ← Cameras
       </Link>
       <div className="mt-2">
@@ -125,7 +125,7 @@ export function CameraDetail() {
               <dd>{c.name}</dd>
               <dt className="text-muted">Property</dt>
               <dd>
-                <Link href={`/homeowner/properties/${c.property_id}`} className="text-brand-600 hover:underline">
+                <Link href={`/homeowner/properties/${c.property_id}`} className="text-link hover:underline">
                   {c.property_name}
                 </Link>
               </dd>

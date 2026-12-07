@@ -1,8 +1,19 @@
 import type { ReactNode } from "react";
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** Solid card. `flush` removes the padding (for tables that run edge to edge). */
+export function Card({
+  children,
+  className = "",
+  flush = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  flush?: boolean;
+}) {
   return (
-    <section className={`rounded-lg border border-line bg-surface p-6 shadow-xs ${className}`}>
+    <section
+      className={`overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-subtle)] ${flush ? "" : "p-6"} ${className}`}
+    >
       {children}
     </section>
   );
@@ -19,35 +30,27 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <h1 className="text-2xl font-semibold text-ink">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
 
-const badgeTones = {
-  neutral: "bg-canvas text-muted border-line",
-  success: "bg-success-50 text-success-700 border-success-700/20",
-  warning: "bg-warning-50 text-warning-700 border-warning-700/20",
-  danger: "bg-danger-50 text-danger-700 border-danger-600/20",
-  info: "bg-brand-50 text-brand-700 border-brand-500/20",
-} as const;
-
-export function Badge({
-  tone = "neutral",
-  children,
-}: {
-  tone?: keyof typeof badgeTones;
-  children: ReactNode;
-}) {
+/** Small neutral label (e.g. role chips). Status uses <StatusBadge>. */
+export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${badgeTones[tone]}`}
-    >
+    <span className="inline-flex items-center rounded-[var(--radius-button)] border border-line bg-raised px-2 py-0.5 text-xs font-medium text-ink">
       {children}
     </span>
   );
 }
+
+/** Table styling shared by every list (solid, not glass). */
+export const tableClass = "w-full text-left text-sm tabular-nums";
+export const theadClass = "bg-raised text-xs tracking-wide text-muted uppercase";
+export const thClass = "px-4 py-3 font-medium";
+export const tdClass = "px-4 py-3";
+export const tbodyClass = "divide-y divide-line";

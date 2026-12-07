@@ -1,10 +1,7 @@
+import { LoaderCircle } from "lucide-react";
+
 export function Spinner({ className = "size-5" }: { className?: string }) {
-  return (
-    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
-      <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-    </svg>
-  );
+  return <LoaderCircle className={`animate-spin ${className}`} aria-hidden="true" />;
 }
 
 /** Full-area loading indicator with an accessible label. */

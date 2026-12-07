@@ -127,7 +127,7 @@ export function PlatformSettingsPage() {
               Last changed {formatDateTime(settings.data.updated_at)}
               {settings.data.updated_by_name ? ` by ${settings.data.updated_by_name}` : " (defaults)"}
               . See the{" "}
-              <Link href="/admin/audit-log" className="font-medium text-brand-600 hover:underline">
+              <Link href="/admin/audit-log" className="font-medium text-link hover:underline">
                 audit log
               </Link>{" "}
               for history.

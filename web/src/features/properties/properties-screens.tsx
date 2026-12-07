@@ -45,7 +45,7 @@ export function PropertiesList() {
             <li key={p.id}>
               <Link
                 href={`/homeowner/properties/${p.id}`}
-                className="block rounded-lg border border-line bg-surface p-5 shadow-xs hover:border-brand-500"
+                className="block rounded-lg border border-line bg-surface p-5 shadow-xs hover:border-link"
               >
                 <p className="font-semibold">{p.name}</p>
                 <p className="mt-1 text-sm text-muted">{p.address}</p>
@@ -108,7 +108,7 @@ export function PropertyDetail() {
 
   return (
     <>
-      <Link href="/homeowner/properties" className="text-sm font-medium text-brand-600 hover:underline">
+      <Link href="/homeowner/properties" className="text-sm font-medium text-link hover:underline">
         ← Properties
       </Link>
       <div className="mt-2">

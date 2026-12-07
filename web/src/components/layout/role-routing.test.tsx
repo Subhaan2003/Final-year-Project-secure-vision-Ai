@@ -72,8 +72,8 @@ describe("role-based routing (UP-03)", () => {
     );
     const main = screen.getByRole("navigation", { name: "Main" });
     expect(within(main).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Properties",
       "Cameras",
+      "Properties",
     ]);
   });
 

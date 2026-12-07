@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
+import { tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { LoadingState } from "@/components/ui/spinner";
 import { auditApi } from "@/lib/api/endpoints/homeowners";
@@ -56,24 +57,24 @@ export function AuditLogTable({ targetId }: { targetId?: string }) {
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs tracking-wide text-muted uppercase">
+        <table className={tableClass}>
+          <thead className={theadClass}>
             <tr>
-              <th scope="col" className="py-2 pr-4 font-medium">When</th>
-              <th scope="col" className="py-2 pr-4 font-medium">Who</th>
-              <th scope="col" className="py-2 pr-4 font-medium">Action</th>
-              {!targetId && <th scope="col" className="py-2 pr-4 font-medium">Target</th>}
-              <th scope="col" className="py-2 font-medium">Details</th>
+              <th scope="col" className={thClass}>When</th>
+              <th scope="col" className={thClass}>Who</th>
+              <th scope="col" className={thClass}>Action</th>
+              {!targetId && <th scope="col" className={thClass}>Target</th>}
+              <th scope="col" className={thClass}>Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className={tbodyClass}>
             {query.data.items.map((entry) => (
               <tr key={entry.id} className="align-top">
-                <td className="py-2 pr-4 whitespace-nowrap text-muted">{formatDateTime(entry.at)}</td>
-                <td className="py-2 pr-4">{entry.actor_name}</td>
-                <td className="py-2 pr-4">{actionLabels[entry.action] ?? entry.action}</td>
-                {!targetId && <td className="py-2 pr-4">{entry.target_label}</td>}
-                <td className="py-2">
+                <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(entry.at)}</td>
+                <td className={tdClass}>{entry.actor_name}</td>
+                <td className={tdClass}>{actionLabels[entry.action] ?? entry.action}</td>
+                {!targetId && <td className={tdClass}>{entry.target_label}</td>}
+                <td className={`${tdClass} text-muted`}>
                   <ul className="space-y-0.5">
                     {describeDetails(entry).map((line) => (
                       <li key={line}>{line}</li>

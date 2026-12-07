@@ -28,7 +28,7 @@ export function NewHomeowner() {
           secondaryAction={
             <Link
               href="/admin/homeowners"
-              className="inline-flex items-center rounded-md border border-line px-4 py-2 text-sm font-medium hover:bg-canvas"
+              className="inline-flex items-center rounded-md border border-line px-4 py-2 text-sm font-medium hover:bg-raised"
             >
               Cancel
             </Link>
