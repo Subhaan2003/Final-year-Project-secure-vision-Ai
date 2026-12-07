@@ -58,18 +58,18 @@ describe("TwoFactorForm (UP-10)", () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
   });
 
-  it("ends the attempt after 5 wrong codes", async () => {
+  it("locks the account after 5 wrong codes (same rule as passwords)", async () => {
     const { user } = await reachTwoFactorStep();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       await user.type(screen.getByLabelText("Authentication code"), "000000");
       await user.click(screen.getByRole("button", { name: "Verify" }));
-      await waitFor(() => expect(screen.getByRole("button", { name: "Verify" })).toBeEnabled());
+      expect(await screen.findByRole("alert")).toHaveTextContent("That code is not correct.");
     }
     await user.type(screen.getByLabelText("Authentication code"), "000000");
     await user.click(screen.getByRole("button", { name: "Verify" }));
-    expect(
-      await screen.findByText("Your sign-in attempt has expired or had too many wrong codes."),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/account-locked\?until=/)),
+    );
   });
 
   it("expires the 2FA step after 5 minutes", async () => {
@@ -79,7 +79,7 @@ describe("TwoFactorForm (UP-10)", () => {
     await user.type(screen.getByLabelText("Authentication code"), code);
     await user.click(screen.getByRole("button", { name: "Verify" }));
     expect(
-      await screen.findByText("Your sign-in attempt has expired or had too many wrong codes."),
+      await screen.findByText("Your sign-in attempt has expired. Please sign in again."),
     ).toBeInTheDocument();
   });
 });

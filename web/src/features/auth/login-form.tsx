@@ -12,6 +12,7 @@ import { PasswordField, TextField } from "@/components/ui/field";
 import { ApiError } from "@/lib/api/errors";
 import { useAuth } from "@/lib/auth/auth-context";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { accountLockedPath } from "./account-locked";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Enter your email.").pipe(z.email("Enter a valid email address.")),
@@ -60,6 +61,10 @@ export function LoginForm() {
         router.push(next ? `/login/2fa?next=${encodeURIComponent(next)}` : "/login/2fa");
       }
     } catch (error) {
+      if (error instanceof ApiError && error.code === "ACCOUNT_LOCKED") {
+        router.push(accountLockedPath(error));
+        return;
+      }
       setFormError(loginErrorMessage(error));
     }
   });

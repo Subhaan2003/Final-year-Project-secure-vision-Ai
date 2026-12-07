@@ -13,6 +13,7 @@ import { loginWithTotp } from "@/lib/api/endpoints/auth";
 import { ApiError } from "@/lib/api/errors";
 import { useAuth } from "@/lib/auth/auth-context";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { accountLockedPath } from "./account-locked";
 
 export const totpCodeSchema = z
   .string()
@@ -49,7 +50,10 @@ export function TwoFactorForm() {
       const tokens = await loginWithTotp({ mfa_token: pendingMfaToken, code });
       await acceptTokens(tokens);
     } catch (error) {
-      if (error instanceof ApiError && error.code === "MFA_EXPIRED") {
+      if (error instanceof ApiError && error.code === "ACCOUNT_LOCKED") {
+        clearPendingMfa();
+        router.push(accountLockedPath(error));
+      } else if (error instanceof ApiError && error.code === "MFA_EXPIRED") {
         clearPendingMfa();
         setExpired(true);
       } else if (error instanceof ApiError && error.code === "INVALID_TOTP_CODE") {
@@ -68,7 +72,7 @@ export function TwoFactorForm() {
         <h1 className="text-xl font-semibold text-ink">Two-factor authentication</h1>
         <Alert tone="warning" className="mt-4">
           {expired
-            ? "Your sign-in attempt has expired or had too many wrong codes."
+            ? "Your sign-in attempt has expired. Please sign in again."
             : "Start by signing in with your email and password."}
         </Alert>
         <Link

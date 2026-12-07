@@ -7,7 +7,6 @@ import type {
   TotpLoginRequest,
 } from "@/lib/api/types";
 import { clock, MINUTE } from "../clock";
-import { verifyTotp } from "../totp";
 import { findUserByEmail, getDb, newToken, saveDb, toUser, type MockUser } from "../db";
 import {
   apiError,
@@ -18,9 +17,10 @@ import {
   REFRESH_COOKIE,
   validationError,
 } from "../http";
+import { checkLocked, recordFailedLogin, recordSuccessfulLogin } from "../lockout";
+import { verifyTotp } from "../totp";
 
 export const MFA_TOKEN_TTL_MS = 5 * MINUTE;
-export const MAX_TOTP_ATTEMPTS = 5;
 
 const mfaExpired = () =>
   apiError(401, "MFA_EXPIRED", "Your sign-in attempt has expired. Please sign in again.");
@@ -56,20 +56,28 @@ export const authHandlers = [
     const user = findUserByEmail(body.email!);
     if (!user) return invalidCredentials();
 
-    if (!user.password || user.password !== body.password) return invalidCredentials();
+    const locked = checkLocked(user);
+    if (locked) return locked;
+
+    if (!user.password || user.password !== body.password) {
+      const lockedNow = recordFailedLogin(user);
+      saveDb();
+      return lockedNow ?? invalidCredentials();
+    }
     if (user.status === "deactivated") return deactivated();
 
     if (user.totp_enabled) {
+      // The failure count is only reset once the 2FA code is also correct.
       const mfa_token = newToken();
       getDb().mfaTokens.push({
         token: mfa_token,
         user_id: user.id,
         expires_at: clock.now() + MFA_TOKEN_TTL_MS,
-        attempts: 0,
       });
       saveDb();
       return HttpResponse.json<LoginResponse>({ status: "totp_required", mfa_token });
     }
+    recordSuccessfulLogin(user);
     return completeLogin(user);
   }),
 
@@ -80,17 +88,18 @@ export const authHandlers = [
     if (!pending || pending.expires_at <= clock.now()) return mfaExpired();
     const user = db.users.find((u) => u.id === pending.user_id);
     if (!user || user.status !== "active" || !user.totp_secret) return mfaExpired();
+    const locked = checkLocked(user);
+    if (locked) return locked;
 
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!(await verifyTotp(user.totp_secret, code, clock.now()))) {
-      pending.attempts += 1;
-      if (pending.attempts >= MAX_TOTP_ATTEMPTS) {
-        db.mfaTokens = db.mfaTokens.filter((t) => t !== pending);
-      }
+      // Wrong codes count toward the same 5-attempt lockout as passwords.
+      const lockedNow = recordFailedLogin(user);
       saveDb();
-      return apiError(401, "INVALID_TOTP_CODE", "The code is not correct.");
+      return lockedNow ?? apiError(401, "INVALID_TOTP_CODE", "The code is not correct.");
     }
     db.mfaTokens = db.mfaTokens.filter((t) => t !== pending);
+    recordSuccessfulLogin(user);
     return completeLogin(user);
   }),
 

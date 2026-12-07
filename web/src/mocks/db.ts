@@ -33,7 +33,7 @@ export interface MockDb {
   users: MockUser[];
   accessTokens: MockSession[];
   refreshSessions: MockSession[];
-  mfaTokens: (MockSession & { attempts: number })[];
+  mfaTokens: MockSession[];
   passwordTokens: MockPasswordToken[];
   emails: MockEmail[];
   settings: MockSettings;
