@@ -3,6 +3,7 @@ import { devHandlers } from "./dev";
 import { homeownerHandlers } from "./homeowners";
 import { meHandlers } from "./me";
 import { passwordHandlers } from "./password";
+import { propertyHandlers } from "./properties";
 import { settingsHandlers } from "./settings";
 import { systemHandlers } from "./system";
 
@@ -14,5 +15,6 @@ export const handlers = [
   ...meHandlers,
   ...homeownerHandlers,
   ...settingsHandlers,
+  ...propertyHandlers,
   ...devHandlers,
 ];

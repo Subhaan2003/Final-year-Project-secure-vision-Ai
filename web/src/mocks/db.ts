@@ -1,4 +1,4 @@
-import type { AccountStatus, AuditEntry, Homeowner, Role, User } from "@/lib/api/types";
+import type { AccountStatus, AuditEntry, Homeowner, Property, Role, User } from "@/lib/api/types";
 import { clock } from "./clock";
 
 /**
@@ -39,7 +39,18 @@ export interface MockDb {
   passwordTokens: MockPasswordToken[];
   emails: MockEmail[];
   audit: AuditEntry[];
+  properties: MockProperty[];
   settings: MockSettings;
+}
+
+export interface MockProperty {
+  id: string;
+  owner_id: string;
+  name: string;
+  address: string;
+  city: string;
+  created_at: number;
+  updated_at: number;
 }
 
 /** Single-use link token for "reset password" and "set your password" emails. */
@@ -139,6 +150,35 @@ function seed(): MockDb {
     passwordTokens: [],
     emails: [],
     audit: [],
+    properties: [
+      {
+        id: "prp_ayesha_home",
+        owner_id: "usr_ayesha",
+        name: "Home",
+        address: "House 12, Street 4, DHA Phase 5",
+        city: "Lahore",
+        created_at: t,
+        updated_at: t,
+      },
+      {
+        id: "prp_ayesha_parents",
+        owner_id: "usr_ayesha",
+        name: "Parents' house",
+        address: "45-B, Block C, Model Town",
+        city: "Lahore",
+        created_at: t,
+        updated_at: t,
+      },
+      {
+        id: "prp_bilal_home",
+        owner_id: "usr_bilal",
+        name: "Home",
+        address: "House 7, Street 22, F-8/3",
+        city: "Islamabad",
+        created_at: t,
+        updated_at: t,
+      },
+    ],
     settings: {
       retention_days: 30,
       session_idle_timeout_minutes: 30,
@@ -207,5 +247,16 @@ export function toHomeowner(u: MockUser): Homeowner {
       u.locked_until !== null && u.locked_until > clock.now()
         ? new Date(u.locked_until).toISOString()
         : null,
+  };
+}
+
+export function toProperty(p: MockProperty): Property {
+  return {
+    id: p.id,
+    name: p.name,
+    address: p.address,
+    city: p.city,
+    created_at: new Date(p.created_at).toISOString(),
+    updated_at: new Date(p.updated_at).toISOString(),
   };
 }
