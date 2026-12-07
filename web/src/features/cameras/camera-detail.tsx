@@ -51,8 +51,12 @@ export function CameraDetail() {
   const remove = useMutation({
     mutationFn: () => camerasApi.remove(id),
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ["cameras", id] });
-      await queryClient.invalidateQueries({ queryKey: ["cameras"] });
+      // Refresh camera lists, but not this (now deleted) camera's own query,
+      // which would otherwise be refetched and 404 before we navigate away.
+      await queryClient.invalidateQueries({
+        queryKey: ["cameras"],
+        predicate: (query) => query.queryKey[1] !== id,
+      });
       router.push("/homeowner/cameras?removed=1");
     },
     onError: (error) => {
