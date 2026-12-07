@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   ChangePasswordRequest,
+  DisableTotpRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -9,6 +10,7 @@ import type {
   ResetPasswordRequest,
   TokenResponse,
   TotpLoginRequest,
+  TotpSetupResponse,
   UpdateProfileRequest,
   User,
 } from "@/lib/api/types";
@@ -57,3 +59,10 @@ export function updateProfile(body: UpdateProfileRequest): Promise<MeResponse> {
 export function changePassword(body: ChangePasswordRequest): Promise<void> {
   return api.post<void>("/me/password", body);
 }
+
+/** UP-10: turn authenticator-app 2FA on or off for the signed-in user. */
+export const totpApi = {
+  setup: () => api.post<TotpSetupResponse>("/me/totp/setup"),
+  enable: (code: string) => api.post<MeResponse>("/me/totp/enable", { code }),
+  disable: (body: DisableTotpRequest) => api.post<MeResponse>("/me/totp/disable", body),
+};

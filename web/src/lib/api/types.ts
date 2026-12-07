@@ -153,3 +153,15 @@ export interface ChangePasswordRequest {
   current_password: string;
   new_password: string;
 }
+
+/** POST /me/totp/setup (UP-10): shown once, then confirmed with a code. */
+export interface TotpSetupResponse {
+  secret: string;
+  otpauth_uri: string;
+}
+
+/** POST /me/totp/disable */
+export interface DisableTotpRequest {
+  password: string;
+  code: string;
+}

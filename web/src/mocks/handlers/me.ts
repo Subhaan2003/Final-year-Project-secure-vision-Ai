@@ -1,11 +1,25 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
-import type { ChangePasswordRequest, MeResponse } from "@/lib/api/types";
+import type {
+  ChangePasswordRequest,
+  DisableTotpRequest,
+  MeResponse,
+  TotpSetupResponse,
+} from "@/lib/api/types";
 import { fieldErrors } from "@/lib/validation/fields";
 import { passwordProblem } from "@/lib/validation/password";
 import { profileSchema } from "@/lib/validation/profile";
+import { clock } from "../clock";
 import { getDb, saveDb, toUser, type MockUser } from "../db";
-import { apiError, authenticate, readJson, REFRESH_COOKIE, revokeAllSessions, validationError } from "../http";
+import {
+  apiError,
+  authenticate,
+  readJson,
+  REFRESH_COOKIE,
+  revokeAllSessions,
+  validationError,
+} from "../http";
+import { generateTotpSecret, otpauthUri, verifyTotp } from "../totp";
 
 export function meResponse(user: MockUser): MeResponse {
   return {
@@ -59,5 +73,58 @@ export const meHandlers = [
     revokeAllSessions(user.id, { accessToken: bearer(request), refreshToken: cookies[REFRESH_COOKIE] });
     saveDb();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(apiUrl("/me/totp/setup"), ({ request }) => {
+    const user = authenticate(request);
+    if (user instanceof Response) return user;
+    if (user.totp_enabled) return apiError(409, "CONFLICT", "Two-factor authentication is already on.");
+    user.totp_pending_secret = generateTotpSecret();
+    saveDb();
+    return HttpResponse.json<TotpSetupResponse>({
+      secret: user.totp_pending_secret,
+      otpauth_uri: otpauthUri(user.totp_pending_secret, user.email),
+    });
+  }),
+
+  http.post(apiUrl("/me/totp/enable"), async ({ request }) => {
+    const user = authenticate(request);
+    if (user instanceof Response) return user;
+    if (user.totp_enabled) return apiError(409, "CONFLICT", "Two-factor authentication is already on.");
+    if (!user.totp_pending_secret) {
+      return apiError(409, "CONFLICT", "Start the setup again to get a new QR code.");
+    }
+    const { code } = await readJson<{ code: string }>(request);
+    if (!(await verifyTotp(user.totp_pending_secret, String(code ?? "").trim(), clock.now()))) {
+      return apiError(400, "INVALID_TOTP_CODE", "The code is not correct.", {
+        fields: { code: "The code is not correct. Check the time on your phone and try again." },
+      });
+    }
+    user.totp_secret = user.totp_pending_secret;
+    user.totp_pending_secret = null;
+    user.totp_enabled = true;
+    saveDb();
+    return HttpResponse.json<MeResponse>(meResponse(user));
+  }),
+
+  http.post(apiUrl("/me/totp/disable"), async ({ request }) => {
+    const user = authenticate(request);
+    if (user instanceof Response) return user;
+    if (!user.totp_enabled || !user.totp_secret) {
+      return apiError(409, "CONFLICT", "Two-factor authentication is already off.");
+    }
+    const body = await readJson<DisableTotpRequest>(request);
+    const fields: Record<string, string> = {};
+    if (body.password !== user.password) fields.password = "Your password is not correct.";
+    if (!(await verifyTotp(user.totp_secret, String(body.code ?? "").trim(), clock.now()))) {
+      fields.code = "The code is not correct.";
+    }
+    if (Object.keys(fields).length) {
+      return apiError(400, "VALIDATION_ERROR", "Check your password and code.", { fields });
+    }
+    user.totp_enabled = false;
+    user.totp_secret = null;
+    saveDb();
+    return HttpResponse.json<MeResponse>(meResponse(user));
   }),
 ];

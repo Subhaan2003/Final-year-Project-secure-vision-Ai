@@ -69,6 +69,7 @@ export const homeownerHandlers = [
       locked_until: null,
       totp_enabled: false,
       totp_secret: null,
+      totp_pending_secret: null,
       created_at: clock.now(),
     };
     getDb().users.push(user);
