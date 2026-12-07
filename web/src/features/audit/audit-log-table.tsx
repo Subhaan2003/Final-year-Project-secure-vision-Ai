@@ -15,6 +15,7 @@ const actionLabels: Record<AuditAction, string> = {
   "homeowner.deactivated": "Deactivated account",
   "homeowner.reactivated": "Reactivated account",
   "homeowner.password_link_sent": "Sent set-password link",
+  "homeowner.2fa_reset": "Reset two-factor authentication",
   "settings.updated": "Changed platform settings",
 };
 

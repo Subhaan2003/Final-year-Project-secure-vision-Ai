@@ -21,6 +21,8 @@ export const homeownersApi = {
     api.post<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}/deactivate`),
   reactivate: (id: string) =>
     api.post<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}/reactivate`),
+  resetTwoFactor: (id: string) =>
+    api.post<Homeowner>(`/admin/homeowners/${encodeURIComponent(id)}/reset-2fa`),
   sendPasswordLink: (id: string) =>
     api.post<void>(`/admin/homeowners/${encodeURIComponent(id)}/send-password-link`),
 };

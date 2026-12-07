@@ -25,7 +25,7 @@ export function HomeownerDetail() {
   const created = useSearchParams().get("created") === "1";
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState<"deactivate" | "reactivate" | null>(null);
+  const [confirm, setConfirm] = useState<"deactivate" | "reactivate" | "reset2fa" | null>(null);
   const [notice, setNotice] = useState<Notice>(
     created ? { tone: "success", text: "Homeowner created. A set-password email has been sent." } : null,
   );
@@ -63,6 +63,22 @@ export function HomeownerDetail() {
           updated.status === "invited"
             ? "Account reactivated. The Homeowner still needs to set a password; resend the link if needed."
             : "Account reactivated. The Homeowner can sign in again.",
+      });
+      await refresh(updated);
+    },
+    onError: (error) => {
+      setConfirm(null);
+      setNotice({ tone: "error", text: errorMessage(error) });
+    },
+  });
+
+  const reset2fa = useMutation({
+    mutationFn: () => homeownersApi.resetTwoFactor(id),
+    onSuccess: async (updated) => {
+      setConfirm(null);
+      setNotice({
+        tone: "success",
+        text: "Two-factor authentication has been reset. The Homeowner can sign in with their password and set it up again.",
       });
       await refresh(updated);
     },
@@ -180,6 +196,17 @@ export function HomeownerDetail() {
                 </Button>
               </div>
             )}
+            {h.totp_enabled && (
+              <div>
+                <p className="text-muted">
+                  Two-factor authentication is on. If the Homeowner lost their phone, reset it so
+                  they can sign in with their password.
+                </p>
+                <Button variant="secondary" className="mt-2" onClick={() => setConfirm("reset2fa")}>
+                  Reset two-factor authentication
+                </Button>
+              </div>
+            )}
             {h.status !== "deactivated" && (
               <div>
                 <p className="text-muted">
@@ -231,6 +258,19 @@ export function HomeownerDetail() {
         onCancel={() => setConfirm(null)}
       >
         They will be able to sign in again with their existing password.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "reset2fa"}
+        title={`Reset two-factor authentication for ${h.full_name}?`}
+        confirmLabel="Reset 2FA"
+        tone="danger"
+        loading={reset2fa.isPending}
+        onConfirm={() => reset2fa.mutate()}
+        onCancel={() => setConfirm(null)}
+      >
+        Only do this after confirming the Homeowner&apos;s identity. They will be able to sign in
+        with just their password until they set up two-factor authentication again. This is written
+        to the audit log.
       </ConfirmDialog>
     </>
   );

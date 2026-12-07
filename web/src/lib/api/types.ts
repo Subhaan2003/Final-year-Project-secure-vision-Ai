@@ -109,6 +109,7 @@ export type AuditAction =
   | "homeowner.deactivated"
   | "homeowner.reactivated"
   | "homeowner.password_link_sent"
+  | "homeowner.2fa_reset"
   | "settings.updated";
 
 export interface AuditEntry {

@@ -141,6 +141,25 @@ export const homeownerHandlers = [
     return HttpResponse.json<Homeowner>(toHomeowner(user));
   }),
 
+  http.post(apiUrl("/admin/homeowners/:id/reset-2fa"), ({ request, params }) => {
+    const admin = authenticate(request, "Administrator");
+    if (admin instanceof Response) return admin;
+    const user = findHomeowner(params.id);
+    if (!user) return notFound();
+    if (!user.totp_enabled) {
+      return apiError(409, "CONFLICT", "Two-factor authentication is already off for this account.");
+    }
+    // Recovery for a lost phone (UP-10): the Homeowner signs in with their
+    // password only, and can set up 2FA again from their account.
+    user.totp_enabled = false;
+    user.totp_secret = null;
+    user.totp_pending_secret = null;
+    getDb().mfaTokens = getDb().mfaTokens.filter((t) => t.user_id !== user.id);
+    addAudit(admin, "homeowner.2fa_reset", target(user));
+    saveDb();
+    return HttpResponse.json<Homeowner>(toHomeowner(user));
+  }),
+
   http.post(apiUrl("/admin/homeowners/:id/send-password-link"), ({ request, params }) => {
     const admin = authenticate(request, "Administrator");
     if (admin instanceof Response) return admin;
