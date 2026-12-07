@@ -111,6 +111,30 @@ accident prediction, offices or factories.
   | Session idle timeout | 30 minutes | 15–120 minutes |
   | Alert cooldown | 5 minutes | 1–30 minutes |
 - **CI:** GitHub Actions runs on every PR.
+- **Password policy:** 8–128 characters, at least one letter and one number.
+- **Lockout:** wrong 2FA codes count toward the same 5-attempt lockout as wrong passwords.
+- **2FA recovery:** an Administrator can reset (turn off) a user's 2FA from the Homeowner detail
+  page, with confirmation, written to the audit log. No backup codes.
+- **Properties:** no delete (UP-04 is registration and editing only).
+- **Idle timeout setting:** a change applies to signed-in users on their next page load.
+- **Order of work:** web frontend against the mock API first. Do not start the FastAPI backend
+  or the Expo app without asking.
+
+### Web design system (all tokens in `web/src/app/globals.css`)
+- Calm, professional, dark UI. No purple, violet, indigo, neon blue, rainbow or pink/purple
+  gradients. No emoji, sparkles, "AI-powered" badges or decorative gradients.
+- Background #0F1419, surface #182028, raised #212B35, border #2C3843; text #E6EAED / #9AA6B1;
+  accent teal #14958F (hover #17A9A2); warning/privacy amber #E0A33B; danger #D2504A;
+  success/online #3FA66A; offline/disabled #6B7783.
+- Glass (rgba(24,32,40,0.6), blur 14px, 1px rgba(255,255,255,0.08) border) ONLY on the login
+  card, the top bar and modals. Tables, forms and lists stay solid.
+- IBM Plex Sans (next/font), tabular numbers in tables. Radius 8px cards/inputs, 6px buttons.
+- Icons: lucide-react only.
+- Status badges identical everywhere: Online green, Offline grey, Error red, Privacy mode amber,
+  Reconnecting amber, Locked / Deactivated red outline. Never colour alone (icon + text).
+- WCAG AA contrast, visible labels and focus rings. Responsive at 1280px and 768px.
+- Figma (`docs/figma/`): follow layout and structure of PID01, PID03, PID04, PID06 (AI switches
+  only) and PID10. Do NOT build PID02, PID05, PID07, PID08, PID09 (later sprints).
 
 ### Jira keys
 | Story | Jira | Story | Jira | Story | Jira |
@@ -120,6 +144,10 @@ accident prediction, offices or factories.
 | UP-03 | KAN-32 | UP-08 | KAN-37 | CM-03 | KAN-42 |
 | UP-04 | KAN-33 | UP-09 | KAN-38 | NFR-03 | KAN-43 |
 | UP-05 | KAN-34 | UP-10 | KAN-39 | NFR-06 | KAN-44 |
+
+Sprint 2: CM-04=KAN-45, CM-05=KAN-46, CM-06=KAN-47, CM-07=KAN-48, CM-08=KAN-49, CM-09=KAN-50,
+CM-10=KAN-51, LM-01=KAN-52, LM-02=KAN-53, LM-03=KAN-54 (mobile), LM-04=KAN-55, LM-05=KAN-56,
+LM-06=KAN-57, LM-07=KAN-58, LM-08=KAN-59.
 
 ## Working rules
 - Real, working, tested code only. No placeholder or "fake" features. Never claim something
