@@ -1,5 +1,6 @@
 import type { AccountStatus, AuditEntry, Homeowner, Property, Role, User } from "@/lib/api/types";
 import { clock } from "./clock";
+import type { PreviewData } from "./preview/store";
 
 /**
  * In-memory "database" behind the mock API. It plays the role of the FastAPI
@@ -45,6 +46,8 @@ export interface MockDb {
   /** LM-01: short-lived live-view tokens (5 minutes). */
   streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
   settings: MockSettings;
+  /** UI prototype data (Sprints 3–6), created on first use; see mocks/preview/store.ts. */
+  preview?: PreviewData;
 }
 
 /**

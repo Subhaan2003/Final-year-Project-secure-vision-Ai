@@ -31,7 +31,7 @@ export type StatusKind =
   | "testing"
   | "untested";
 
-type Tone = "success" | "warning" | "danger" | "neutral" | "accent";
+export type Tone = "success" | "warning" | "danger" | "neutral" | "accent";
 
 const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; dot?: boolean; spin?: boolean }> = {
   online: { label: "Online", Icon: Circle, tone: "success", dot: true },
@@ -60,6 +60,19 @@ export function StatusBadge({ kind, label }: { kind: StatusKind; label?: string 
         aria-hidden="true"
       />
       {label ?? s.label}
+    </span>
+  );
+}
+
+/** Same badge for other statuses (events, incidents, health): tone + icon + word. */
+export function ToneBadge({ tone, Icon, label }: { tone: Tone; Icon: LucideIcon; label: string }) {
+  return (
+    <span
+      className="status-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+      style={{ "--badge-color": `var(--color-${tone})` } as CSSProperties}
+    >
+      <Icon className="size-3 shrink-0" aria-hidden="true" />
+      {label}
     </span>
   );
 }
