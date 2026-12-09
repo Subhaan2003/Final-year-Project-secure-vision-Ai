@@ -2,36 +2,42 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { useCallback, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/errors";
+import { markApiReady } from "@/lib/api/ready";
 import { AuthProvider } from "@/lib/auth/auth-context";
 import { config } from "@/lib/config";
 
 // Browser-only: msw/browser cannot be bundled for server rendering.
 const MockWorkerStarter = dynamic(() => import("@/mocks/mock-worker-starter"), { ssr: false });
 
-/** In mock mode, holds rendering until the mock API is ready to answer. */
-function MockApiGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<"starting" | "ready" | "failed">(
-    config.apiMode === "mock" ? "starting" : "ready",
-  );
-  const onReady = useCallback(() => setState("ready"), []);
+/**
+ * In mock mode, starts the Mock Service Worker beside the page. Pages render
+ * immediately (also on the server); API requests wait for the worker (see
+ * lib/api/ready.ts).
+ */
+function MockApiStarter({ children }: { children: ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  const onReady = useCallback(() => markApiReady(), []);
   const onError = useCallback((error: unknown) => {
     console.error("Mock API failed to start", error);
-    setState("failed");
+    setFailed(true);
+    markApiReady(); // let requests fail visibly instead of waiting forever
   }, []);
 
-  if (state === "ready") return <>{children}</>;
   return (
     <>
-      <MockWorkerStarter onReady={onReady} onError={onError} />
-      {state === "failed" ? (
-        <p role="alert" className="p-6">
+      {config.apiMode === "mock" && (
+        <Suspense fallback={null}>
+          <MockWorkerStarter onReady={onReady} onError={onError} />
+        </Suspense>
+      )}
+      {failed && (
+        <p role="alert" className="p-4 text-sm">
           The mock API could not start. See the browser console.
         </p>
-      ) : (
-        <p className="p-6 text-sm text-muted">Starting mock API…</p>
       )}
+      {children}
     </>
   );
 }
@@ -54,9 +60,9 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <MockApiGate>
+      <MockApiStarter>
         <AuthProvider>{children}</AuthProvider>
-      </MockApiGate>
+      </MockApiStarter>
     </QueryClientProvider>
   );
 }

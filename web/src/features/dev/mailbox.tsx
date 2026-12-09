@@ -1,5 +1,6 @@
 "use client";
 
+import { readyFetch } from "@/lib/api/ready";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +23,7 @@ interface CapturedEmail {
 }
 
 async function fetchEmails(): Promise<CapturedEmail[]> {
-  const res = await fetch(apiUrl("/__mock/emails"));
+  const res = await readyFetch(apiUrl("/__mock/emails"));
   if (!res.ok) throw new Error(`Mailbox request failed (${res.status})`);
   return ((await res.json()) as { items: CapturedEmail[] }).items;
 }
@@ -44,7 +45,7 @@ export function Mailbox() {
     if (!window.confirm("Reset all mock data to the seed accounts? You will be signed out.")) return;
     setResetting(true);
     await logout();
-    await fetch(apiUrl("/__mock/reset"), { method: "POST" });
+    await readyFetch(apiUrl("/__mock/reset"), { method: "POST" });
     router.push("/login");
   }
 

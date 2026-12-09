@@ -1,6 +1,7 @@
 import { config } from "@/lib/config";
 import { tokenStore } from "@/lib/auth/token-store";
 import { createApiClient } from "./client";
+import { readyFetch } from "./ready";
 import type { TokenResponse } from "./types";
 
 /**
@@ -9,7 +10,7 @@ import type { TokenResponse } from "./types";
  */
 export async function refreshAccessToken(): Promise<string | null> {
   try {
-    const response = await fetch(`${config.apiBaseUrl}/auth/refresh`, {
+    const response = await readyFetch(`${config.apiBaseUrl}/auth/refresh`, {
       method: "POST",
       headers: { Accept: "application/json" },
       credentials: "include",
@@ -29,6 +30,7 @@ export const api = createApiClient({
   getAccessToken: tokenStore.get,
   refreshAccessToken,
   onAuthFailure: tokenStore.clear,
+  fetchImpl: readyFetch,
 });
 
 export { ApiError } from "./errors";

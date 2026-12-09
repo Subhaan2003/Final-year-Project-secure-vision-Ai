@@ -1,3 +1,4 @@
+import { readyFetch } from "@/lib/api/ready";
 import type { GatewayState, StreamSession } from "@/lib/api/types";
 import { startTestPattern } from "./test-pattern";
 
@@ -77,7 +78,7 @@ export function startMockSource(
 
   const check = async () => {
     try {
-      const res = await fetch(`${session.gateway_url}/session`, {
+      const res = await readyFetch(`${session.gateway_url}/session`, {
         headers: { Authorization: `Bearer ${session.token}` },
       });
       if (stopped) return;
@@ -140,7 +141,7 @@ export function startWhepSource(
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      const res = await fetch(session.gateway_url, {
+      const res = await readyFetch(session.gateway_url, {
         method: "POST",
         headers: { "Content-Type": "application/sdp", Authorization: `Bearer ${session.token}` },
         body: offer.sdp,

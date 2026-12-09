@@ -1,5 +1,6 @@
 "use client";
 
+import { readyFetch } from "@/lib/api/ready";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ interface SimCamera {
 }
 
 async function fetchSimCameras(): Promise<SimCamera[]> {
-  const res = await fetch(apiUrl("/__mock/cameras"));
+  const res = await readyFetch(apiUrl("/__mock/cameras"));
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return ((await res.json()) as { items: SimCamera[] }).items;
 }
@@ -29,7 +30,7 @@ export function CameraSimulation() {
   const cameras = useQuery({ queryKey: ["mock-cameras"], queryFn: fetchSimCameras });
 
   async function simulate(id: string, value: string) {
-    await fetch(apiUrl(`/__mock/cameras/${id}/simulate`), {
+    await readyFetch(apiUrl(`/__mock/cameras/${id}/simulate`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ health: value === "auto" ? null : value }),
@@ -39,7 +40,7 @@ export function CameraSimulation() {
   }
 
   async function interrupt(id: string) {
-    await fetch(apiUrl(`/__mock/cameras/${id}/interrupt`), {
+    await readyFetch(apiUrl(`/__mock/cameras/${id}/interrupt`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ seconds: 6 }),
