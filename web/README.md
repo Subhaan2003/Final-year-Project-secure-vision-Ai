@@ -2,6 +2,26 @@
 
 Next.js (App Router, TypeScript, Tailwind) web app for Administrators and Homeowners.
 
+## How to run
+
+You need Node.js 24.15 or newer. In a terminal:
+
+```bash
+cd web
+npm install          # first time only
+npm run dev
+```
+
+Open **http://localhost:3000** and sign in with a mock account (no backend needed):
+
+| Role | Email | Password |
+|---|---|---|
+| Administrator | `admin@securevision.test` | `Admin@12345` |
+| Homeowner | `ayesha@example.com` | `Homeowner@123` |
+
+Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**.
+Run the tests with `npm test`.
+
 ## Commands
 
 | Command | What it does |

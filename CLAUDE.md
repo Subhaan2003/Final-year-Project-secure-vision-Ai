@@ -57,7 +57,7 @@ accident prediction, offices or factories.
 
 ## Sprint scope
 
-### Sprint 1 (current)
+### Sprint 1 (done, merged into main)
 - UP-01 secure login and logout with session expiry
 - UP-02 Administrator manages Homeowner accounts (create/view/update/deactivate, audit log)
 - UP-03 role-based access
@@ -74,7 +74,7 @@ accident prediction, offices or factories.
 - NFR-03 security baseline (HTTPS, input validation, secrets kept server-side)
 - NFR-06 modular code, API documentation (Swagger) and pull-request reviews
 
-### Sprint 2 (next — do not start until Sprint 1 is done)
+### Sprint 2 (current, branch `sprint-2`)
 - CM-04 to CM-10: camera status, per-camera AI switches, update connection details,
   location labels, duplicate check, privacy mode, last-seen time and error reason
 - LM-01 to LM-08: web and mobile live view through MediaMTX, multi-camera grid
@@ -150,17 +150,19 @@ CM-10=KAN-51, LM-01=KAN-52, LM-02=KAN-53, LM-03=KAN-54 (mobile), LM-04=KAN-55, L
 LM-06=KAN-57, LM-07=KAN-58, LM-08=KAN-59.
 
 ## Working rules
+- **Only write, run and test code.** Do not create or update Jira items, Word documents,
+  meeting minutes or sprint reports — those are handled outside VS Code.
 - Real, working, tested code only. No placeholder or "fake" features. Never claim something
   works unless it was actually run.
-- Write tests for each story (pytest for the backend). Run them and report results honestly,
-  including failures.
-- One feature branch and one focused commit set per story. Mention the Jira key in commit
-  messages.
+- Write tests for new behaviour (pytest for the backend). Run them and report results
+  honestly, including failures.
 - Never commit secrets. Use `.env` files (git-ignored) plus a committed `.env.example`.
 - If something is unclear or not listed in this file, **ask** instead of assuming.
+- **After each task, explain in short, beginner-friendly words:** what changed, which files,
+  and how to see it running (commands + URL).
 
 ## Git workflow
-- `main` is protected: no direct pushes; changes land via reviewed pull requests.
-- Feature branches are named after Jira keys: `KAN-<n>-<short-slug>` (e.g. `KAN-18-login`).
-- Commit messages start with the Jira key, e.g. `KAN-18: add login endpoint`.
-- Each PR covers one story, links the Jira issue, and needs at least one teammate review.
+- **One branch per sprint** (e.g. `sprint-2`), created from `main`. No per-story branches.
+- Commit messages are short, plain English, e.g. "Add camera privacy mode". Jira keys are
+  not required.
+- At the end of a sprint the sprint branch is merged into `main`.

@@ -30,7 +30,7 @@ create Homeowner accounts.
 
 | Folder | Contents | Status |
 |---|---|---|
-| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | in progress |
+| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1 done, Sprint 2 in progress |
 | `mobile/` | Expo app for Homeowners | planned |
 | `backend/` | FastAPI API + PostgreSQL migrations | planned |
 | `ai-pipeline/` | On-premises AI processing | planned |
@@ -52,9 +52,8 @@ See [web/README.md](web/README.md) for mock vs live API mode.
 
 ## Workflow
 
-- `main` is protected: changes land only through pull requests with at least one
-  teammate review and green CI.
-- One branch per Jira story, named `KAN-<n>-<slug>` (e.g. `KAN-30-login`).
-- Commit messages start with the Jira key: `KAN-30: add login form`.
+- One branch per sprint (e.g. `sprint-2`), created from `main` and merged back at the end
+  of the sprint.
+- Short, plain-English commit messages, e.g. "Add camera privacy mode".
 - Never commit secrets. Use `.env` files locally and keep `.env.example` up to date.
 - Project rules for contributors and AI assistants are in [CLAUDE.md](CLAUDE.md).
