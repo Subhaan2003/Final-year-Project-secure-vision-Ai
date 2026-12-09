@@ -15,6 +15,8 @@ export interface SourceEvents {
   onState(state: FeedState): void;
   /** The gateway refused the token (expired or invalid). */
   onUnauthorized(): void;
+  /** The gateway says privacy mode was switched on. */
+  onPrivacy?(): void;
 }
 
 export interface StreamHandle {
@@ -64,6 +66,10 @@ export function startMockSource(
       });
       if (stopped) return;
       if (res.status === 401) return events.onUnauthorized();
+      if (res.status === 403) {
+        show("privacy");
+        return events.onPrivacy?.();
+      }
       if (!res.ok) return show(lastState === "live" ? "reconnecting" : "error");
       const body = (await res.json()) as GatewayState;
       if (!stopped) show(body.state);

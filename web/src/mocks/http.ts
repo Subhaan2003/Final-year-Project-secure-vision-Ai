@@ -94,4 +94,6 @@ export function revokeAllSessions(
     (s) => s.user_id !== userId || s.token === keep.refreshToken,
   );
   db.mfaTokens = db.mfaTokens.filter((s) => s.user_id !== userId);
+  // Live-view tokens end with the sessions (LM-04).
+  db.streamTokens = db.streamTokens.filter((t) => t.user_id !== userId);
 }
