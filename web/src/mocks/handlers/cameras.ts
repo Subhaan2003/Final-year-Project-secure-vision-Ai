@@ -7,6 +7,7 @@ import {
   normalizeRtspUrl,
   updateCameraSchema,
 } from "@/lib/validation/camera";
+import { aiFeaturesSchema, DEFAULT_AI_FEATURES } from "@/lib/validation/ai";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
@@ -29,6 +30,7 @@ export function toCamera(c: MockCamera): Camera {
     property_name: property?.name ?? "",
     name: c.name,
     location_label: c.location_label,
+    ai_features: { ...c.ai_features },
     has_credentials: Boolean(c.rtsp_url && c.username && c.password),
     status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
     // While streaming the camera is seen continuously; otherwise it was last
@@ -172,6 +174,7 @@ export const cameraHandlers = [
       owner_id: owner.id,
       ...parsed.data,
       location_label: parsed.data.location_label || null,
+      ai_features: { ...DEFAULT_AI_FEATURES },
       health: probeCamera(parsed.data),
       health_changed_at: now,
       sim_override: null,
@@ -272,5 +275,19 @@ export const cameraHandlers = [
     };
     saveDb();
     return HttpResponse.json<Camera>(toCamera(camera), { status: 202 });
+  }),
+
+  /** CM-05: switch the four AI features on or off for one camera. */
+  http.put(apiUrl("/cameras/:id/ai-features"), async ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    const parsed = aiFeaturesSchema.safeParse(await readJson(request));
+    if (!parsed.success) return validationError(fieldErrors(parsed.error));
+    camera.ai_features = parsed.data;
+    camera.updated_at = clock.now();
+    saveDb();
+    return HttpResponse.json<Camera>(toCamera(camera));
   }),
 ];

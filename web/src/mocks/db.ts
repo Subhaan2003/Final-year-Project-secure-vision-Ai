@@ -57,6 +57,7 @@ export interface MockCamera {
   property_id: string;
   name: string;
   location_label: string | null;
+  ai_features: { person_tracking: boolean; unauthorized_entry: boolean; suspicious_activity: boolean; fire_smoke: boolean };
   rtsp_url: string;
   username: string;
   password: string;
@@ -235,6 +236,7 @@ function seed(): MockDb {
         property_id: "prp_ayesha_home",
         name: "Front gate",
         location_label: "Gate",
+        ai_features: { person_tracking: true, unauthorized_entry: true, suspicious_activity: true, fire_smoke: true },
         rtsp_url: "rtsp://192.168.1.20:554/stream1",
         username: "viewer",
         password: "cam-pass-1",
@@ -252,6 +254,7 @@ function seed(): MockDb {
         property_id: "prp_ayesha_home",
         name: "Backyard",
         location_label: "Lawn",
+        ai_features: { person_tracking: true, unauthorized_entry: false, suspicious_activity: false, fire_smoke: true },
         rtsp_url: "rtsp://192.168.1.21:554/stream1",
         username: "viewer",
         password: "cam-pass-2",

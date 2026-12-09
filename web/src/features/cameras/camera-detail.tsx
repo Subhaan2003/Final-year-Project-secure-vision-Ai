@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { secondaryLink } from "@/components/ui/link-styles";
 import { LoadingState } from "@/components/ui/spinner";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { ApiError } from "@/lib/api/errors";
@@ -98,6 +99,9 @@ export function CameraDetail() {
                 <Button variant="secondary" onClick={() => setMode("edit")}>
                   Edit camera
                 </Button>
+                <Link href={`/homeowner/cameras/${id}/ai`} className={secondaryLink}>
+                  AI settings
+                </Link>
                 <Button variant="secondary" onClick={() => setMode("credentials")}>
                   Update connection details
                 </Button>
@@ -187,6 +191,13 @@ export function CameraDetail() {
                   </dd>
                 </>
               )}
+              <dt className="text-muted">AI features</dt>
+              <dd>
+                {Object.values(c.ai_features).filter(Boolean).length} of 4 on ·{" "}
+                <Link href={`/homeowner/cameras/${id}/ai`} className="text-link hover:underline">
+                  Change
+                </Link>
+              </dd>
               <dt className="text-muted">Connection details</dt>
               <dd>{c.has_credentials ? "Saved securely (hidden)" : "Missing"}</dd>
               <dt className="text-muted">Connection test</dt>

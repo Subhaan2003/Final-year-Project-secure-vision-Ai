@@ -196,6 +196,14 @@ export interface CameraTestResult {
  * username or password fields: those are write-only (project security rule).
  */
 export type CameraStatus = "online" | "offline" | "error";
+
+/** CM-05: the four AI features, switchable per camera. */
+export interface CameraAiFeatures {
+  person_tracking: boolean;
+  unauthorized_entry: boolean;
+  suspicious_activity: boolean;
+  fire_smoke: boolean;
+}
 export type CameraErrorReason = "no_response" | "wrong_password";
 
 export interface Camera {
@@ -213,6 +221,8 @@ export interface Camera {
   /** Simple reason when the camera is not online (CM-10). */
   error_reason: CameraErrorReason | null;
   last_test: CameraTestResult | null;
+  /** CM-05: which AI features are switched on for this camera. */
+  ai_features: CameraAiFeatures;
   /** Latest request to change the connection details (CM-06). */
   connection_change: ConnectionChange | null;
   created_at: string;

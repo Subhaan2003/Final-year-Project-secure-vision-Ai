@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   Camera,
+  CameraAiFeatures,
   ConnectionChangeRequest,
   CreateCameraRequest,
   UpdateCameraRequest,
@@ -22,6 +23,9 @@ export const camerasApi = {
   /** CM-06: new details are applied only after a successful test. */
   changeConnection: (id: string, body: ConnectionChangeRequest) =>
     api.post<Camera>(`/cameras/${encodeURIComponent(id)}/connection-change`, body),
+  /** CM-05: per-camera AI feature switches. */
+  setAiFeatures: (id: string, body: CameraAiFeatures) =>
+    api.put<Camera>(`/cameras/${encodeURIComponent(id)}/ai-features`, body),
   remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
   /** CM-03: asks the on-premises machine to test the camera; poll get() for the result. */
   test: (id: string) => api.post<Camera>(`/cameras/${encodeURIComponent(id)}/test`),
