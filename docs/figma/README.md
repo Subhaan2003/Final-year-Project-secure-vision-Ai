@@ -3,9 +3,9 @@
 Exported screens from the team's Figma file. The files are named by screen, not by PID, so
 the PID column below maps them by name. Please correct any row that is wrong.
 
-The designs are light-themed with a blue accent. The web app follows their **layout and
-structure**, but uses the dark design system in `web/src/app/globals.css` (teal accent) for
-colour and style.
+The web app follows these designs for **layout and structure**. Colours, fonts, icons and
+themes come from [`docs/design/DESIGN.md`](../design/DESIGN.md), which is the single source of
+truth for design.
 
 ## Web (`web/`)
 
@@ -23,15 +23,21 @@ colour and style.
 | PID08 | `incident history.jpeg` | Incident history | Later | Not built |
 | PID09 | `analytics.jpeg` | Analytics | Later | Not built |
 | PID10 | `admin.jpeg` | Admin user management | 1 | Used for Homeowners list/detail, platform settings, audit log |
-| — | `camera list.jpeg` | Cameras (phone layout) | Later | A mobile-size design stored in the web folder; belongs to the Expo app |
 
 Screens with no web design (profile, password, two-factor settings, properties) are styled to
 match PID10.
 
 ## Mobile (`mobile/`)
 
-PID11–PID17 are meant for the later Expo app. **This folder does not exist yet**; add the
-exported images here.
+Phone designs for the later Expo app (PID11–PID17). Not used by the web app.
+
+| PID | File | Screen | Status |
+|---|---|---|---|
+| PID11–PID17 (exact PID not named) | `camera list.jpeg` | Cameras: list with status and location | Expo app, later |
+
+Only this one phone design is in the folder so far. DESIGN.md section 10.8 lists the mobile
+screens still to come: Login, Homeowner Dashboard, Camera list and live feed, Notifications,
+Event details, Incident history, Profile and settings.
 
 ## Out of scope in the designs
 
