@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { LoadingState } from "@/components/ui/spinner";
 import { AuditLogTable } from "@/features/audit/audit-log-table";
 import { homeownersApi } from "@/lib/api/endpoints/homeowners";
@@ -112,7 +113,7 @@ export function HomeownerDetail() {
 
   return (
     <>
-      <Link href="/admin/homeowners" className="text-sm font-medium text-link hover:underline">
+      <Link href="/admin/homeowners" className="text-sm font-medium text-accent hover:underline">
         ← Homeowners
       </Link>
       <div className="mt-2">
@@ -155,24 +156,26 @@ export function HomeownerDetail() {
             />
           ) : (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
-              <dt className="text-muted">Full name</dt>
+              <dt className="text-text-muted">Full name</dt>
               <dd>{h.full_name}</dd>
-              <dt className="text-muted">Email</dt>
+              <dt className="text-text-muted">Email</dt>
               <dd>{h.email}</dd>
-              <dt className="text-muted">Phone</dt>
+              <dt className="text-text-muted">Phone</dt>
               <dd>{h.phone}</dd>
-              <dt className="text-muted">Status</dt>
+              <dt className="text-text-muted">Status</dt>
               <dd>
                 <HomeownerStatusBadges homeowner={h} />
               </dd>
               {h.locked_until && (
                 <>
-                  <dt className="text-muted">Locked until</dt>
-                  <dd>{formatDateTime(h.locked_until)}</dd>
+                  <dt className="text-text-muted">Locked until</dt>
+                  <dd className="font-mono tabular-nums">{formatDateTime(h.locked_until)}</dd>
                 </>
               )}
-              <dt className="text-muted">Created</dt>
-              <dd>{formatDateTime(h.created_at)}</dd>
+              <dt className="text-text-muted">Created</dt>
+              <dd>
+                <RelativeTime iso={h.created_at} />
+              </dd>
             </dl>
           )}
         </Card>
@@ -182,7 +185,7 @@ export function HomeownerDetail() {
           <div className="space-y-4 text-sm">
             {h.status === "invited" && (
               <div>
-                <p className="text-muted">
+                <p className="text-text-muted">
                   This Homeowner has not set a password yet. Set-password links expire after 15
                   minutes.
                 </p>
@@ -198,7 +201,7 @@ export function HomeownerDetail() {
             )}
             {h.totp_enabled && (
               <div>
-                <p className="text-muted">
+                <p className="text-text-muted">
                   Two-factor authentication is on. If the Homeowner lost their phone, reset it so
                   they can sign in with their password.
                 </p>
@@ -209,7 +212,7 @@ export function HomeownerDetail() {
             )}
             {h.status !== "deactivated" && (
               <div>
-                <p className="text-muted">
+                <p className="text-text-muted">
                   Deactivating signs the Homeowner out and blocks sign-in. You can reactivate the
                   account later.
                 </p>
@@ -220,7 +223,7 @@ export function HomeownerDetail() {
             )}
             {h.status === "deactivated" && (
               <div>
-                <p className="text-muted">
+                <p className="text-text-muted">
                   This account is deactivated. The Homeowner cannot sign in.
                 </p>
                 <Button className="mt-2" onClick={() => setConfirm("reactivate")}>

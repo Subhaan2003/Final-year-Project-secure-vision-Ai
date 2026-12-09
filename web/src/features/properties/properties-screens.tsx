@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { primaryLink, secondaryLink } from "@/components/ui/link-styles";
-import { LoadingState } from "@/components/ui/spinner";
+import { LoadingState, Skeleton } from "@/components/ui/spinner";
 import { propertiesApi } from "@/lib/api/endpoints/properties";
 import { ApiError } from "@/lib/api/errors";
 import { errorMessage } from "@/lib/format";
@@ -31,12 +31,22 @@ export function PropertiesList() {
           </Link>
         }
       />
-      {properties.isPending && <LoadingState />}
+      {properties.isPending && (
+        <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <span className="sr-only">Loading…</span>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-[var(--radius-card)]" />
+          ))}
+        </div>
+      )}
       {properties.isError && <Alert tone="error">{errorMessage(properties.error)}</Alert>}
       {properties.data?.length === 0 && (
         <Card className="text-center">
           <p className="font-medium">No properties yet</p>
-          <p className="mt-1 text-sm text-muted">Register your home to start adding cameras.</p>
+          <p className="mt-1 text-sm text-text-muted">Register your home to start adding cameras.</p>
+          <Link href="/homeowner/properties/new" className={`${primaryLink} mt-4`}>
+            Add your first property
+          </Link>
         </Card>
       )}
       {properties.data && properties.data.length > 0 && (
@@ -45,11 +55,11 @@ export function PropertiesList() {
             <li key={p.id}>
               <Link
                 href={`/homeowner/properties/${p.id}`}
-                className="block rounded-lg border border-line bg-surface p-5 shadow-xs hover:border-link"
+                className="block rounded-lg border border-border bg-surface p-5 shadow-xs hover:border-border-strong"
               >
                 <p className="font-semibold">{p.name}</p>
-                <p className="mt-1 text-sm text-muted">{p.address}</p>
-                <p className="text-sm text-muted">{p.city}</p>
+                <p className="mt-1 text-sm text-text-muted">{p.address}</p>
+                <p className="text-sm text-text-muted">{p.city}</p>
               </Link>
             </li>
           ))}
@@ -108,7 +118,7 @@ export function PropertyDetail() {
 
   return (
     <>
-      <Link href="/homeowner/properties" className="text-sm font-medium text-link hover:underline">
+      <Link href="/homeowner/properties" className="text-sm font-medium text-accent hover:underline">
         ← Properties
       </Link>
       <div className="mt-2">

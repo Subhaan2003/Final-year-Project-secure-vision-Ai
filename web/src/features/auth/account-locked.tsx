@@ -40,7 +40,7 @@ export function AccountLocked() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-ink">Account temporarily locked</h1>
+      <h1 className="text-xl font-semibold text-text">Account temporarily locked</h1>
       {unlocked ? (
         <Alert tone="success" className="mt-4">
           The lock has ended. You can try signing in again.
@@ -57,15 +57,15 @@ export function AccountLocked() {
           </p>
         </Alert>
       )}
-      <p className="mt-4 text-sm text-muted">
+      <p className="mt-4 text-sm text-text-muted">
         If you have forgotten your password, you can reset it now. Resetting your password also
         unlocks the account.
       </p>
       <div className="mt-6 flex flex-wrap gap-4 text-sm font-medium">
-        <Link href="/login" className="text-link hover:underline">
+        <Link href="/login" className="text-accent hover:underline">
           Back to sign in
         </Link>
-        <Link href="/forgot-password" className="text-link hover:underline">
+        <Link href="/forgot-password" className="text-accent hover:underline">
           Reset password
         </Link>
       </div>

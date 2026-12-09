@@ -12,7 +12,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-subtle)] ${flush ? "" : "p-6"} ${className}`}
+      className={`overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-[var(--shadow-card)] ${flush ? "" : "p-6"} ${className}`}
     >
       {children}
     </section>
@@ -31,8 +31,8 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-text">{title}</h1>
+        {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -42,7 +42,7 @@ export function PageHeader({
 /** Small neutral label (e.g. role chips). Status uses <StatusBadge>. */
 export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-[var(--radius-button)] border border-line bg-raised px-2 py-0.5 text-xs font-medium text-ink">
+    <span className="inline-flex items-center rounded-full border border-border bg-surface-raised px-2 py-0.5 text-xs font-medium text-text">
       {children}
     </span>
   );
@@ -50,7 +50,7 @@ export function Chip({ children }: { children: ReactNode }) {
 
 /** Table styling shared by every list (solid, not glass). */
 export const tableClass = "w-full text-left text-sm tabular-nums";
-export const theadClass = "bg-raised text-xs tracking-wide text-muted uppercase";
+export const theadClass = "border-b border-border bg-surface-raised text-xs font-medium tracking-wide text-text-muted uppercase";
 export const thClass = "px-4 py-3 font-medium";
 export const tdClass = "px-4 py-3";
-export const tbodyClass = "divide-y divide-line";
+export const tbodyClass = "divide-y divide-border";

@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Card, PageHeader, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { primaryLink, textLink } from "@/components/ui/link-styles";
-import { LoadingState } from "@/components/ui/spinner";
+import { SkeletonRows } from "@/components/ui/spinner";
 import { propertiesQuery } from "@/features/properties/queries";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import type { Camera, CameraStatus } from "@/lib/api/types";
@@ -33,14 +33,14 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
         </thead>
         <tbody className={tbodyClass}>
           {cameras.map((c) => (
-            <tr key={c.id} className="hover:bg-raised/60">
+            <tr key={c.id} className="hover:bg-surface-raised">
               <td className={tdClass}>
-                <Link href={`/homeowner/cameras/${c.id}`} className="font-medium text-ink hover:text-link hover:underline">
+                <Link href={`/homeowner/cameras/${c.id}`} className="font-medium text-text hover:text-accent hover:underline">
                   {c.name}
                 </Link>
               </td>
-              <td className={tdClass}>{c.location_label ?? <span className="text-muted">Not set</span>}</td>
-              {showProperty && <td className={`${tdClass} text-muted`}>{c.property_name}</td>}
+              <td className={tdClass}>{c.location_label ?? <span className="text-text-muted">Not set</span>}</td>
+              {showProperty && <td className={`${tdClass} text-text-muted`}>{c.property_name}</td>}
               <td className={tdClass}>
                 <CameraStatusBadge camera={c} />
               </td>
@@ -116,7 +116,7 @@ export function CamerasList() {
       {noProperties ? (
         <Card className="text-center">
           <p className="font-medium">Add a property first</p>
-          <p className="mt-1 text-sm text-muted">Every camera belongs to one of your properties.</p>
+          <p className="mt-1 text-sm text-text-muted">Every camera belongs to one of your properties.</p>
           <Link href="/homeowner/properties/new" className={`${primaryLink} mt-4`}>
             Add property
           </Link>
@@ -124,7 +124,7 @@ export function CamerasList() {
       ) : (
         <>
           <Card flush>
-            <div className="flex flex-wrap gap-4 border-b border-line p-4">
+            <div className="flex flex-wrap gap-4 border-b border-border p-4">
               <SelectField
                 label="Property"
                 className="w-56"
@@ -151,20 +151,31 @@ export function CamerasList() {
                 <option value="privacy">Privacy mode</option>
               </SelectField>
             </div>
-            {cameras.isPending && <LoadingState />}
+            {cameras.isPending && <SkeletonRows />}
             {cameras.isError && (
               <Alert tone="error" className="m-4">
                 {errorMessage(cameras.error)}
               </Alert>
             )}
             {cameras.data && shown.length === 0 && (
-              <p className="p-8 text-center text-sm text-muted">
-                {cameras.data.length === 0 ? "No cameras yet." : "No cameras match your filters."}
+              <p className="p-8 text-center text-sm text-text-muted">
+                {cameras.data.length === 0 ? (
+                  <>
+                    <span className="block font-medium text-text">No cameras yet</span>
+                    <span className="mt-1 block">Connect an IP or RTSP camera to start monitoring.</span>
+                    <Link href={addHref} className={`${primaryLink} mt-4`}>
+                      <Plus className="size-[18px]" aria-hidden="true" />
+                      Add your first camera
+                    </Link>
+                  </>
+                ) : (
+                  "No cameras match your filters."
+                )}
               </p>
             )}
             {shown.length > 0 && <CameraTable cameras={shown} />}
             {cameras.data && cameras.data.length > 0 && (
-              <p className="flex flex-wrap justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted tabular-nums">
+              <p className="flex flex-wrap justify-between gap-2 border-t border-border px-4 py-3 text-xs text-text-muted tabular-nums">
                 <span>
                   {cameras.data.length} {cameras.data.length === 1 ? "camera" : "cameras"} · {online} online
                 </span>
@@ -188,7 +199,7 @@ export function PropertyCameras({ propertyId }: { propertyId: string }) {
   });
   return (
     <Card flush>
-      <div className="flex items-center justify-between border-b border-line p-4">
+      <div className="flex items-center justify-between border-b border-border p-4">
         <h2 className="text-lg font-semibold">Cameras at this property</h2>
         <Link
           href={`/homeowner/cameras/new?property_id=${encodeURIComponent(propertyId)}`}
@@ -198,14 +209,22 @@ export function PropertyCameras({ propertyId }: { propertyId: string }) {
           Add camera
         </Link>
       </div>
-      {cameras.isPending && <LoadingState />}
+      {cameras.isPending && <SkeletonRows rows={2} />}
       {cameras.isError && (
         <Alert tone="error" className="m-4">
           {errorMessage(cameras.error)}
         </Alert>
       )}
       {cameras.data?.length === 0 && (
-        <p className="p-6 text-center text-sm text-muted">No cameras at this property yet.</p>
+        <div className="p-8 text-center text-sm text-text-muted">
+          <p className="font-medium text-text">No cameras at this property yet</p>
+          <Link
+            href={`/homeowner/cameras/new?property_id=${encodeURIComponent(propertyId)}`}
+            className={`${primaryLink} mt-4`}
+          >
+            Add your first camera
+          </Link>
+        </div>
       )}
       {cameras.data && cameras.data.length > 0 && (
         <CameraTable cameras={cameras.data} showProperty={false} />

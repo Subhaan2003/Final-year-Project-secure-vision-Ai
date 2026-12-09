@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 
 type Tone = "error" | "success" | "info" | "warning";
 
-// Tone is shown by icon + tinted border; text stays in AA-contrast ink.
+// Tone is shown by a coloured icon and a soft tint; text stays in --color-text (AA in both themes).
 const tones: Record<Tone, { box: string; icon: string; Icon: typeof Info }> = {
-  error: { box: "border-danger/60 bg-danger/10", icon: "text-danger", Icon: CircleAlert },
-  success: { box: "border-success/60 bg-success/10", icon: "text-success", Icon: CircleCheck },
-  info: { box: "border-link/50 bg-accent/10", icon: "text-link", Icon: Info },
-  warning: { box: "border-warning/60 bg-warning/10", icon: "text-warning", Icon: TriangleAlert },
+  error: { box: "border-danger/40 bg-danger/8", icon: "text-danger", Icon: CircleAlert },
+  success: { box: "border-success/40 bg-success/8", icon: "text-success", Icon: CircleCheck },
+  info: { box: "border-border bg-surface-raised", icon: "text-accent", Icon: Info },
+  warning: { box: "border-warning/40 bg-warning/8", icon: "text-warning", Icon: TriangleAlert },
 };
 
 export function Alert({
@@ -26,12 +26,12 @@ export function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex gap-3 rounded-[var(--radius-card)] border px-4 py-3 text-sm text-ink ${box} ${className}`}
+      className={`flex gap-3 rounded-[var(--radius-button)] border px-4 py-3 text-sm text-text ${box} ${className}`}
     >
-      <Icon className={`mt-0.5 size-4 shrink-0 ${icon}`} aria-hidden="true" />
+      <Icon className={`mt-0.5 size-[18px] shrink-0 ${icon}`} aria-hidden="true" />
       <div className="min-w-0">
-        {title && <p className="font-semibold">{title}</p>}
-        {children && <div className={title ? "mt-1" : ""}>{children}</div>}
+        {title && <p className="font-medium">{title}</p>}
+        {children && <div className={title ? "mt-1 text-text-muted" : ""}>{children}</div>}
       </div>
     </div>
   );

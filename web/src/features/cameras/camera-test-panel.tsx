@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import type { Camera } from "@/lib/api/types";
-import { errorMessage, formatDateTime } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { errorMessage } from "@/lib/format";
 import { CameraTestBadge } from "./camera-parts";
 
 /**
@@ -33,21 +34,26 @@ export function CameraTestPanel({ camera }: { camera: Camera }) {
   return (
     <Card>
       <h2 className="text-lg font-semibold">Connection test</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-1 text-sm text-text-muted">
         The machine at your home tries to open the camera stream and reports back. Video is not
         sent to the cloud.
       </p>
       <div className="mt-4 space-y-3 text-sm" aria-live="polite">
         <div className="flex items-center gap-2">
-          <span className="text-muted">Status:</span>
+          <span className="text-text-muted">Status:</span>
           <CameraTestBadge test={test} />
         </div>
         {test && (
           <>
             <p>{test.message}</p>
-            <p className="text-xs text-muted">
-              Requested {formatDateTime(test.requested_at)}
-              {test.completed_at && ` · finished ${formatDateTime(test.completed_at)}`}
+            <p className="text-xs text-text-muted">
+              Requested <RelativeTime iso={test.requested_at} />
+              {test.completed_at && (
+                <>
+                  {" "}
+                  · finished <RelativeTime iso={test.completed_at} />
+                </>
+              )}
             </p>
           </>
         )}

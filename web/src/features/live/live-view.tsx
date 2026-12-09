@@ -31,7 +31,7 @@ export function LiveView() {
 
   return (
     <>
-      <Link href={`/homeowner/cameras/${id}`} className="text-sm font-medium text-link hover:underline">
+      <Link href={`/homeowner/cameras/${id}`} className="text-sm font-medium text-accent hover:underline">
         ← {c.name}
       </Link>
       <div className="mt-2">
@@ -42,7 +42,7 @@ export function LiveView() {
       </div>
       <div className="max-w-5xl">
         <LivePlayer key={c.id} cameraId={c.id} name={c.name} location={c.location_label} privacy={c.privacy_mode} />
-        <p className="mt-3 text-xs text-muted">
+        <p className="mt-3 text-xs text-text-muted">
           Video comes through the gateway at your home with a 5-minute access token. Your browser never
           receives the camera&apos;s address or password. Audio is off.
         </p>

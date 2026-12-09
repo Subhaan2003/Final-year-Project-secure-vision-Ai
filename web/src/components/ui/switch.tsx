@@ -25,11 +25,11 @@ export function Switch({
   return (
     <div className="flex items-start justify-between gap-4 py-4">
       <div className="min-w-0">
-        <p id={`${id}-label`} className="text-sm font-medium text-ink">
+        <p id={`${id}-label`} className="text-sm font-medium text-text">
           {label}
         </p>
         {description && (
-          <p id={`${id}-desc`} className="mt-1 text-xs text-muted">
+          <p id={`${id}-desc`} className="mt-1 text-xs text-text-muted">
             {description}
           </p>
         )}
@@ -45,14 +45,14 @@ export function Switch({
         onClick={() => onChange(!checked)}
         className="flex shrink-0 items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="w-7 text-right text-xs text-muted">{checked ? "On" : "Off"}</span>
+        <span className="w-7 text-right text-xs text-text-muted">{checked ? "On" : "Off"}</span>
         <span
           className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
-            checked ? "border-accent bg-accent" : "border-control bg-raised"
+            checked ? "border-primary bg-primary" : "border-border-strong bg-surface-sunken"
           }`}
         >
           <span
-            className={`inline-block size-4 rounded-full bg-ink transition-transform ${
+            className={`inline-block size-4 rounded-full shadow-sm transition-transform ${checked ? "bg-on-primary" : "bg-text-muted"} ${
               checked ? "translate-x-6" : "translate-x-1"
             }`}
           />

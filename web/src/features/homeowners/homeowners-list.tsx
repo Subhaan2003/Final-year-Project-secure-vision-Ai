@@ -9,10 +9,11 @@ import { primaryLink, textLink } from "@/components/ui/link-styles";
 import { Plus } from "lucide-react";
 import { SelectField, TextField } from "@/components/ui/field";
 import { Pagination } from "@/components/ui/pagination";
-import { LoadingState } from "@/components/ui/spinner";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { SkeletonRows } from "@/components/ui/spinner";
 import { homeownersApi } from "@/lib/api/endpoints/homeowners";
 import type { AccountStatus } from "@/lib/api/types";
-import { errorMessage, formatDate } from "@/lib/format";
+import { errorMessage } from "@/lib/format";
 import { HomeownerStatusBadges } from "./status-badge";
 
 /** UP-02: list of Homeowner accounts with search and status filter. */
@@ -46,7 +47,7 @@ export function HomeownersList() {
         }
       />
       <Card flush>
-        <div className="flex flex-wrap gap-4 border-b border-line p-4">
+        <div className="flex flex-wrap gap-4 border-b border-border p-4">
           <TextField
             label="Search"
             type="search"
@@ -73,15 +74,26 @@ export function HomeownersList() {
           </SelectField>
         </div>
 
-        {query.isPending && <LoadingState />}
+        {query.isPending && <SkeletonRows />}
         {query.isError && (
           <Alert tone="error" className="m-4">
             {errorMessage(query.error)}
           </Alert>
         )}
         {query.data && query.data.items.length === 0 && (
-          <p className="p-8 text-center text-sm text-muted">
-            {deferredSearch || status ? "No Homeowners match your filters." : "No Homeowners yet."}
+          <p className="p-8 text-center text-sm text-text-muted">
+            {deferredSearch || status ? (
+              "No Homeowners match your filters."
+            ) : (
+              <>
+                <span className="block font-medium text-text">No Homeowners yet</span>
+                <span className="mt-1 block">New Homeowners get an email to set their password.</span>
+                <Link href="/admin/homeowners/new" className={`${primaryLink} mt-4`}>
+                  <Plus className="size-[18px]" aria-hidden="true" />
+                  Add your first Homeowner
+                </Link>
+              </>
+            )}
           </p>
         )}
         {query.data && query.data.items.length > 0 && (
@@ -100,18 +112,18 @@ export function HomeownersList() {
               </thead>
               <tbody className={tbodyClass}>
                 {query.data.items.map((h) => (
-                  <tr key={h.id} className="hover:bg-raised/60">
+                  <tr key={h.id} className="hover:bg-surface-raised">
                     <td className={tdClass}>
-                      <Link href={`/admin/homeowners/${h.id}`} className="font-medium text-ink hover:text-link hover:underline">
+                      <Link href={`/admin/homeowners/${h.id}`} className="font-medium text-text hover:text-accent hover:underline">
                         {h.full_name}
                       </Link>
-                      <p className="text-xs text-muted">{h.email}</p>
+                      <p className="text-xs text-text-muted">{h.email}</p>
                     </td>
-                    <td className={`${tdClass} whitespace-nowrap text-muted`}>{h.phone}</td>
+                    <td className={`${tdClass} whitespace-nowrap text-text-muted`}>{h.phone}</td>
                     <td className={tdClass}>
                       <HomeownerStatusBadges homeowner={h} />
                     </td>
-                    <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDate(h.created_at)}</td>
+                    <td className={`${tdClass} whitespace-nowrap text-text-muted`}><RelativeTime iso={h.created_at} /></td>
                     <td className={`${tdClass} text-right`}>
                       <Link
                         href={`/admin/homeowners/${h.id}`}

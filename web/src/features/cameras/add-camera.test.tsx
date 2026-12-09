@@ -116,7 +116,11 @@ describe("Cameras screens (CM-01)", () => {
     const { user } = await renderSignedIn("usr_ayesha", <CamerasList />);
     await screen.findByText("Front gate");
     await user.selectOptions(screen.getByLabelText("Property"), "prp_ayesha_parents");
-    expect(await screen.findByText("No cameras yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No cameras yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add your first camera" })).toHaveAttribute(
+      "href",
+      "/homeowner/cameras/new?property_id=prp_ayesha_parents",
+    );
     expect(screen.getByRole("link", { name: "Add camera" })).toHaveAttribute(
       "href",
       "/homeowner/cameras/new?property_id=prp_ayesha_parents",

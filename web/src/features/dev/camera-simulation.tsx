@@ -50,15 +50,15 @@ export function CameraSimulation() {
   return (
     <Card>
       <h2 className="text-lg font-semibold">Camera simulation</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-1 text-sm text-text-muted">
         Stands in for the on-premises machine. Camera screens pick up a change within 10 seconds; live feeds within 2 seconds. &ldquo;Interrupt&rdquo; drops a live stream briefly to show reconnection.
       </p>
-      <ul className="mt-4 divide-y divide-line">
+      <ul className="mt-4 divide-y divide-border">
         {cameras.data?.map((c) => (
           <li key={c.id} className="flex flex-wrap items-end justify-between gap-3 py-3">
             <div className="text-sm">
               <p className="font-medium">{c.name}</p>
-              <p className="text-xs text-muted">{c.owner}</p>
+              <p className="text-xs text-text-muted">{c.owner}</p>
             </div>
             <div className="flex flex-wrap items-end gap-2">
             <Button variant="secondary" onClick={() => interrupt(c.id)} aria-label={`Interrupt the stream of ${c.name} for 6 seconds`}>

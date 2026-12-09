@@ -73,17 +73,17 @@ export function Mailbox() {
           <h2 className="pt-2 text-lg font-semibold">Captured emails</h2>
           {emails.isPending && <LoadingState />}
           {emails.isError && <Alert tone="error">{emails.error.message}</Alert>}
-          {emails.data?.length === 0 && <p className="text-sm text-muted">No emails yet.</p>}
+          {emails.data?.length === 0 && <p className="text-sm text-text-muted">No emails yet.</p>}
           {emails.data?.map((email) => (
             <Card key={email.id}>
-              <p className="text-xs text-muted">
+              <p className="text-xs text-text-muted">
                 To {email.to} · {new Date(email.sent_at).toLocaleString()}
               </p>
               <h2 className="mt-1 font-semibold">{email.subject}</h2>
               <p className="mt-2 text-sm whitespace-pre-line">{email.body}</p>
               <a
                 href={email.link}
-                className="mt-3 inline-block text-sm font-medium break-all text-link hover:underline"
+                className="mt-3 inline-block text-sm font-medium break-all text-accent hover:underline"
               >
                 {email.link}
               </a>

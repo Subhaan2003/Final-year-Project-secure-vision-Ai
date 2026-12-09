@@ -12,7 +12,8 @@ import { TextField } from "@/components/ui/field";
 import { LoadingState } from "@/components/ui/spinner";
 import { settingsApi } from "@/lib/api/endpoints/settings";
 import type { PlatformSettings } from "@/lib/api/types";
-import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { apiFieldErrors, errorMessage } from "@/lib/format";
 import {
   SETTINGS_LIMITS,
   settingsSchema,
@@ -123,11 +124,11 @@ export function PlatformSettingsPage() {
         {settings.isError && <Alert tone="error">{errorMessage(settings.error)}</Alert>}
         {settings.data && (
           <>
-            <p className="mb-6 text-sm text-muted">
-              Last changed {formatDateTime(settings.data.updated_at)}
+            <p className="mb-6 text-sm text-text-muted">
+              Last changed <RelativeTime iso={settings.data.updated_at} />
               {settings.data.updated_by_name ? ` by ${settings.data.updated_by_name}` : " (defaults)"}
               . See the{" "}
-              <Link href="/admin/audit-log" className="font-medium text-link hover:underline">
+              <Link href="/admin/audit-log" className="font-medium text-accent hover:underline">
                 audit log
               </Link>{" "}
               for history.

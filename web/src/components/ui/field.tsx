@@ -18,12 +18,12 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 // Inputs are solid (no glass). The control border meets the 3:1 UI-contrast rule.
 export const inputClass =
-  "block min-h-10 w-full rounded-[var(--radius-control)] border bg-raised px-3 py-2 text-sm text-ink placeholder:text-muted/80 focus:border-link focus:outline-2 focus:outline-offset-0 focus:outline-link disabled:cursor-not-allowed disabled:opacity-70";
+  "block min-h-10 w-full rounded-[var(--radius-control)] border bg-surface-raised px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong focus:outline-2 focus:outline-offset-2 focus:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-70";
 
 function FieldError({ id, message }: { id: string; message: string }) {
   return (
-    <p id={id} className="mt-1 flex items-start gap-1 text-xs text-ink">
-      <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" aria-hidden="true" />
+    <p id={id} className="mt-1 flex items-start gap-1 text-xs text-danger">
+      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
       {message}
     </p>
   );
@@ -37,7 +37,7 @@ export function TextField({ label, error, hint, id, className = "", ref, ...prop
     .join(" ");
   return (
     <div className={className}>
-      <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-ink">
+      <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-text">
         {label}
       </label>
       <input
@@ -45,11 +45,11 @@ export function TextField({ label, error, hint, id, className = "", ref, ...prop
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`${inputClass} ${error ? "border-danger" : "border-control"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-border"}`}
         {...props}
       />
       {hint && !error && (
-        <p id={`${inputId}-hint`} className="mt-1 text-xs text-muted">
+        <p id={`${inputId}-hint`} className="mt-1 text-xs text-text-muted">
           {hint}
         </p>
       )}
@@ -67,7 +67,7 @@ export function PasswordField(props: Omit<TextFieldProps, "type">) {
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute top-7 right-1.5 rounded-[var(--radius-button)] px-2 py-1.5 text-xs font-medium text-link hover:bg-accent/15"
+        className="absolute top-7 right-1.5 rounded-[var(--radius-button)] px-2 py-1.5 text-xs font-medium text-accent hover:bg-surface"
         aria-label={visible ? `Hide ${props.label.toLowerCase()}` : `Show ${props.label.toLowerCase()}`}
       >
         {visible ? "Hide" : "Show"}
@@ -87,7 +87,7 @@ export function SelectField({ label, error, id, className = "", children, ref, .
   const selectId = id ?? autoId;
   return (
     <div className={className}>
-      <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-ink">
+      <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-text">
         {label}
       </label>
       <select
@@ -95,7 +95,7 @@ export function SelectField({ label, error, id, className = "", children, ref, .
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}
-        className={`${inputClass} ${error ? "border-danger" : "border-control"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-border"}`}
         {...props}
       >
         {children}

@@ -19,6 +19,7 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 | Administrator | `admin@securevision.test` | `Admin@12345` |
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 
+Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
 Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**.
 Run the tests with `npm test`.
 

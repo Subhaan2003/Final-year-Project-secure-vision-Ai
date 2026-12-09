@@ -18,7 +18,7 @@ import { PasswordRules } from "./password-rules";
 
 type FormValues = z.infer<typeof newPasswordWithConfirmSchema>;
 
-const linkClass = "mt-6 inline-block text-sm font-medium text-link hover:underline";
+const linkClass = "mt-6 inline-block text-sm font-medium text-accent hover:underline";
 
 /**
  * Handles both "reset password" (UP-07) and "set your password" links sent
@@ -68,7 +68,7 @@ export function ResetPasswordForm() {
       linkExpired || (info.error instanceof ApiError && info.error.code === "TOKEN_EXPIRED");
     return (
       <>
-        <h1 className="text-xl font-semibold text-ink">Link not valid</h1>
+        <h1 className="text-xl font-semibold text-text">Link not valid</h1>
         <Alert tone="error" className="mt-4">
           {expired
             ? "This link has expired or has already been used. Links work once and expire after 15 minutes."
@@ -86,7 +86,7 @@ export function ResetPasswordForm() {
   if (done) {
     return (
       <>
-        <h1 className="text-xl font-semibold text-ink">
+        <h1 className="text-xl font-semibold text-text">
           {isSet ? "Your password is set" : "Your password has been reset"}
         </h1>
         <Alert tone="success" className="mt-4">
@@ -102,8 +102,8 @@ export function ResetPasswordForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-ink">{title}</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold text-text">{title}</h1>
+      <p className="mt-1 text-sm text-text-muted">
         Choose a new password for <strong>{info.data.email}</strong>.
       </p>
       {formError && (

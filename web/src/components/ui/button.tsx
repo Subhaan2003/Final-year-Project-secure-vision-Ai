@@ -1,14 +1,15 @@
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { Spinner } from "./spinner";
 
-type Variant = "primary" | "secondary" | "danger" | "ghost";
+type Variant = "primary" | "secondary" | "danger" | "danger-solid" | "ghost";
 
-// Danger is an outline: red fills cannot carry AA-contrast text on this palette.
+// DESIGN.md section 6: danger is text + border; filled only in the confirm dialog.
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-ink hover:bg-accent-hover disabled:bg-accent/50",
-  secondary: "border border-control bg-raised text-ink hover:border-muted disabled:text-muted",
-  danger: "border border-danger bg-danger/10 text-ink hover:bg-danger/20 disabled:opacity-60",
-  ghost: "text-link hover:bg-accent/15 disabled:text-muted",
+  primary: "bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50",
+  secondary: "border border-border bg-surface text-text hover:bg-surface-raised disabled:text-text-subtle",
+  danger: "border border-danger bg-surface text-danger hover:bg-danger/10 disabled:opacity-50",
+  "danger-solid": "bg-danger text-on-primary hover:opacity-90 disabled:opacity-50",
+  ghost: "text-accent hover:bg-surface-raised disabled:text-text-subtle",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

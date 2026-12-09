@@ -1,71 +1,200 @@
 @import "tailwindcss";
 
 /*
- * Secure Vision AI design system (dark). Every colour used by the app is a
- * token here; components only use these names. Contrast (WCAG AA) is checked
- * by src/app/design-tokens.test.ts.
+ * Design tokens from docs/design/DESIGN.md (single source of truth).
+ * Layer 1: primitive colours. Layer 2: semantic tokens (--color-*), which
+ * are the ONLY colours components use. The theme is set on <html> as
+ * data-theme="light" | "dark" before first paint (see ThemeScript).
+ * Contrast is checked by src/app/design-tokens.test.ts.
  */
-@theme inline {
-  --font-sans: var(--font-plex-sans);
-  --font-mono: var(--font-plex-mono);
+
+/* Layer 1: primitives */
+:root {
+  --gray-0: #ffffff;
+  --gray-25: #f9fafb;
+  --gray-50: #f4f5f7;
+  --gray-100: #eceef1;
+  --gray-150: #e3e6ea;
+  --gray-200: #cdd2d8;
+  --gray-400: #8a929c;
+  --gray-500: #5e6670;
+  --gray-800: #2a2f36;
+  --gray-900: #111418;
+
+  --night-950: #08090a;
+  --night-900: #0b0c0e;
+  --night-850: #141518;
+  --night-800: #1c1d21;
+  --night-700: #26282d;
+  --night-600: #383b42;
+  --night-400: #6e747c;
+  --night-300: #9ba1a9;
+  --night-100: #edeef0;
+
+  --teal-700: #0f766e;
+  --teal-300: #2dd4bf;
+  --green-700: #15803d;
+  --green-400: #4ade80;
+  --amber-700: #b45309;
+  --amber-400: #fbbf24;
+  --red-700: #b91c1c;
+  --red-400: #f87171;
+  --slate-500: #6b7280;
+  --slate-400: #9ca3af;
 }
 
+/* Layer 2: semantic tokens, light theme (also the default). */
 @theme {
-  /* Surfaces */
-  --color-canvas: #0f1419; /* page background */
-  --color-surface: #182028; /* cards, tables, forms */
-  --color-raised: #212b35; /* inputs, table headers, hover rows */
-  --color-line: #2c3843; /* decorative borders and dividers */
-  --color-control: #6b7783; /* input/control outlines (3:1 against surfaces) */
+  --color-bg: var(--gray-50);
+  --color-surface: var(--gray-0);
+  --color-surface-raised: var(--gray-25);
+  --color-surface-sunken: var(--gray-100);
+  --color-border: var(--gray-150);
+  --color-border-strong: var(--gray-200);
+  --color-text: var(--gray-900);
+  --color-text-muted: var(--gray-500);
+  --color-text-subtle: var(--gray-400);
+  --color-primary: var(--gray-900);
+  --color-primary-hover: var(--gray-800);
+  --color-on-primary: var(--gray-0);
+  --color-accent: var(--teal-700);
+  --color-focus-ring: var(--teal-700);
 
-  /* Text */
-  --color-ink: #e6eaed; /* primary text */
-  --color-muted: #9aa6b1; /* secondary text */
+  --color-success: var(--green-700);
+  --color-warning: var(--amber-700);
+  --color-danger: var(--red-700);
+  --color-neutral: var(--slate-500);
 
-  /* Accent (teal) */
-  --color-accent: #14958f; /* primary buttons, selected states */
-  --color-accent-hover: #17a9a2;
-  --color-accent-ink: #0f1419; /* text on accent fills */
-  --color-link: #17a9a2; /* accent text, links, focus rings (AA on all surfaces) */
+  /* Over video (always dark), the same in both themes. */
+  --color-on-media: var(--gray-0);
+  --color-media-scrim: rgb(0 0 0 / 0.72);
 
-  /* Status */
-  --color-warning: #e0a33b; /* warning, privacy mode, reconnecting */
-  --color-danger: #d2504a;
-  --color-success: #3fa66a; /* success, online */
-  --color-offline: #6b7783; /* offline, disabled */
-
-  /* Shape */
-  --radius-card: 8px;
+  /* Shape (section 5) */
+  --radius-card: 12px;
   --radius-control: 8px;
-  --radius-button: 6px;
-  --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.2);
-  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.45);
+  --radius-button: 8px;
+  --shadow-card: 0 1px 2px rgba(17, 20, 24, 0.06);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+}
+
+/* Dark theme: surfaces get lighter as they rise; no shadows. */
+:root[data-theme="dark"] {
+  --color-bg: var(--night-900);
+  --color-surface: var(--night-850);
+  --color-surface-raised: var(--night-800);
+  --color-surface-sunken: var(--night-950);
+  --color-border: var(--night-700);
+  --color-border-strong: var(--night-600);
+  --color-text: var(--night-100);
+  --color-text-muted: var(--night-300);
+  --color-text-subtle: var(--night-400);
+  --color-primary: var(--night-100);
+  --color-primary-hover: var(--gray-0);
+  --color-on-primary: var(--night-900);
+  --color-accent: var(--teal-300);
+  --color-focus-ring: var(--teal-300);
+
+  --color-success: var(--green-400);
+  --color-warning: var(--amber-400);
+  --color-danger: var(--red-400);
+  --color-neutral: var(--slate-400);
+
+  --shadow-card: none;
+  --glass-bg: rgba(20, 21, 24, 0.72);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 html {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
   color-scheme: dark;
 }
 
 body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-/* Glass: ONLY the login card, the top bar and modals. */
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+/* Icons (section 4): lucide outline icons at stroke 1.5 everywhere. */
+svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Glass: ONLY the top bar and modals (section 5). */
 @utility glass {
-  background: rgb(24 32 40 / 0.6);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgb(255 255 255 / 0.08);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border);
 }
 
-/* Visible keyboard focus everywhere. */
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-link);
+/* Visible keyboard focus everywhere (2px, offset 2px). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
+/* Numbers, timestamps and IDs: Geist Mono with tabular figures. */
 table {
   font-variant-numeric: tabular-nums;
+}
+
+/* Reduced motion (section 7 / 8): no pulsing or animated transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Status badges (DESIGN.md 2.2): soft tint (12%) of the status colour plus a
+ * dot/icon in that colour. Text uses the status colour in dark mode; in light
+ * mode the status colours on a tint stay below 4.5:1, so text uses
+ * --color-text there (the icon/dot still carries the colour, the word the meaning).
+ */
+.status-badge {
+  background: color-mix(in srgb, var(--badge-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--badge-color) 35%, transparent);
+  color: var(--color-text);
+}
+:root[data-theme="dark"] .status-badge {
+  color: var(--badge-color);
+}
+.status-badge > svg {
+  color: var(--badge-color);
+}
+
+/*
+ * Video tile actions (DESIGN.md 7.4): shown on hover or keyboard focus on
+ * devices that can hover; always shown on touch screens and in full screen.
+ */
+@media (hover: hover) {
+  .tile-actions {
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .group:hover .tile-actions,
+  .group:focus-within .tile-actions,
+  :fullscreen .tile-actions {
+    opacity: 1;
+  }
 }

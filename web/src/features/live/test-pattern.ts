@@ -10,29 +10,31 @@ export function drawTestPattern(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  label: string,
+  _label: string,
   timeMs: number,
 ): void {
-  // Flat grey bars (no colour bars, no gradients).
+  // Flat grey bars (no colour bars, no gradients) over the full frame.
   const barWidth = width / SHADES.length;
   SHADES.forEach((shade, i) => {
     ctx.fillStyle = shade;
-    ctx.fillRect(i * barWidth, 0, barWidth + 1, height * 0.7);
+    ctx.fillRect(i * barWidth, 0, barWidth + 1, height);
   });
-  ctx.fillStyle = "#0f1419";
-  ctx.fillRect(0, height * 0.7, width, height * 0.3);
 
   // Moving teal line shows the feed is updating.
   const x = ((timeMs / 20) % (width + 40)) - 20;
   ctx.fillStyle = "#14958f";
-  ctx.fillRect(x, 0, 6, height * 0.7);
+  ctx.fillRect(x, 0, 6, height);
 
-  ctx.fillStyle = "#e6eaed";
-  ctx.font = `600 ${Math.round(height * 0.06)}px sans-serif`;
-  ctx.fillText("MOCK TEST PATTERN — not a camera feed", width * 0.04, height * 0.8);
-  ctx.font = `${Math.round(height * 0.05)}px monospace`;
-  ctx.fillStyle = "#9aa6b1";
-  ctx.fillText(`${label} · ${new Date(timeMs).toLocaleTimeString()}`, width * 0.04, height * 0.9);
+  // Centred label; the tile's own caption shows the camera name and time.
+  const text = "MOCK TEST PATTERN — not a camera feed";
+  ctx.font = `600 ${Math.round(height * 0.055)}px sans-serif`;
+  const w = ctx.measureText(text).width;
+  const boxH = height * 0.12;
+  ctx.fillStyle = "rgba(11, 12, 14, 0.85)";
+  ctx.fillRect((width - w) / 2 - 16, height * 0.4, w + 32, boxH);
+  ctx.fillStyle = "#edeef0";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, (width - w) / 2, height * 0.4 + boxH / 2);
 }
 
 /** Starts drawing into a canvas and returns its stream, or null if unsupported (e.g. tests). */
