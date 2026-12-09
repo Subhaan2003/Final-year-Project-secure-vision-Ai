@@ -50,6 +50,7 @@
   --color-surface-raised: var(--gray-25);
   --color-surface-sunken: var(--gray-100);
   --color-border: var(--gray-150);
+  --color-border-input: var(--gray-400);
   --color-border-strong: var(--gray-200);
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-500);
@@ -66,8 +67,8 @@
   --color-neutral: var(--slate-500);
 
   /* Over video (always dark), the same in both themes. */
-  --color-on-media: var(--gray-0);
-  --color-media-scrim: rgb(0 0 0 / 0.72);
+  --color-on-video: var(--gray-0);
+  --color-video-scrim: rgb(0 0 0 / 0.55);
 
   /* Shape (section 5) */
   --radius-card: 12px;
@@ -84,6 +85,7 @@
   --color-surface-raised: var(--night-800);
   --color-surface-sunken: var(--night-950);
   --color-border: var(--night-700);
+  --color-border-input: var(--night-400);
   --color-border-strong: var(--night-600);
   --color-text: var(--night-100);
   --color-text-muted: var(--night-300);

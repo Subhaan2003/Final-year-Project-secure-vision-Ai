@@ -6,7 +6,7 @@ type Variant = "primary" | "secondary" | "danger" | "danger-solid" | "ghost";
 // DESIGN.md section 6: danger is text + border; filled only in the confirm dialog.
 const variants: Record<Variant, string> = {
   primary: "bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50",
-  secondary: "border border-border bg-surface text-text hover:bg-surface-raised disabled:text-text-subtle",
+  secondary: "border border-border-input bg-surface text-text hover:bg-surface-raised disabled:text-text-subtle",
   danger: "border border-danger bg-surface text-danger hover:bg-danger/10 disabled:opacity-50",
   "danger-solid": "bg-danger text-on-primary hover:opacity-90 disabled:opacity-50",
   ghost: "text-accent hover:bg-surface-raised disabled:text-text-subtle",

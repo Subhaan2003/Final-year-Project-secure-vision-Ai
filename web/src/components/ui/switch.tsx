@@ -48,7 +48,7 @@ export function Switch({
         <span className="w-7 text-right text-xs text-text-muted">{checked ? "On" : "Off"}</span>
         <span
           className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
-            checked ? "border-primary bg-primary" : "border-border-strong bg-surface-sunken"
+            checked ? "border-primary bg-primary" : "border-border-input bg-surface-sunken"
           }`}
         >
           <span

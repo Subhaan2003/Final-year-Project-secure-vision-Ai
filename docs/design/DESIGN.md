@@ -49,16 +49,19 @@ Rules:
 | `--color-surface` | `#FFFFFF` | `#141518` | Cards, tables, sidebar |
 | `--color-surface-raised` | `#F9FAFB` | `#1C1D21` | Hover rows, menus, inputs |
 | `--color-surface-sunken` | `#ECEEF1` | `#08090A` | Video tile background, wells |
-| `--color-border` | `#E3E6EA` | `#26282D` | Card and input borders |
+| `--color-border` | `#E3E6EA` | `#26282D` | Card borders and dividers (decorative only) |
+| `--color-border-input` | `#8A929C` | `#6E747C` | Input, select and checkbox outlines (at least 3:1) |
 | `--color-border-strong` | `#CDD2D8` | `#383B42` | Dividers, focused input border |
 | `--color-text` | `#111418` | `#EDEEF0` | Main text (no pure white in dark) |
-| `--color-text-muted` | `#5E6670` | `#9BA1A9` | Secondary text, labels |
-| `--color-text-subtle` | `#8A929C` | `#6E747C` | Timestamps, placeholders |
+| `--color-text-muted` | `#5E6670` | `#9BA1A9` | Secondary text, labels, timestamps |
+| `--color-text-subtle` | `#8A929C` | `#6E747C` | Placeholders only (never real information) |
 | `--color-primary` | `#111418` | `#EDEEF0` | Primary buttons, active tab pill |
 | `--color-primary-hover` | `#2A2F36` | `#FFFFFF` | Primary hover |
 | `--color-on-primary` | `#FFFFFF` | `#0B0C0E` | Text on primary buttons |
 | `--color-accent` | `#0F766E` | `#2DD4BF` | Links, focus ring, small highlights only |
 | `--color-focus-ring` | `#0F766E` | `#2DD4BF` | Keyboard focus outline (2px) |
+| `--color-on-video` | `#FFFFFF` | `#FFFFFF` | Text and icons on top of video (same in both themes) |
+| `--color-video-scrim` | `rgba(0,0,0,0.55)` | `rgba(0,0,0,0.55)` | Dark gradient behind text on video |
 
 ### 2.2 Status colours (same meaning everywhere)
 
@@ -69,9 +72,13 @@ Rules:
 | `--color-danger` | `#B91C1C` | `#F87171` | Error, Offline alert, Locked, Deactivated |
 | `--color-neutral` | `#6B7280` | `#9CA3AF` | Offline, Disabled |
 
-Badges use a soft background (status colour at about 12% opacity) with the status
-colour as text and a small dot or icon. Never use colour alone: always add a word
-(e.g. "Online", "Offline").
+Badges use a soft background (status colour at about 12% opacity) and a small dot
+or icon in the status colour.
+- Light mode: badge TEXT is `--color-text` (near-black). The status colour is used
+  only for the dot or icon and the soft background. (Status-coloured text is below
+  4.5:1 on light backgrounds.)
+- Dark mode: badge text may use the status colour.
+Never use colour alone: always add a word (e.g. "Online", "Offline").
 
 ---
 
@@ -127,7 +134,7 @@ colour as text and a small dot or icon. Never use colour alone: always add a wor
 
 ### Buttons
 - Primary: `--color-primary` background, `--color-on-primary` text.
-- Secondary: `--color-surface` background, `--color-border` border.
+- Secondary: `--color-surface` background, `--color-border-input` border.
 - Danger: `--color-danger` text and border, filled only in the confirm dialog.
 - Every button has a visible focus ring (`--color-focus-ring`, 2px, offset 2px).
 
@@ -138,13 +145,15 @@ colour as text and a small dot or icon. Never use colour alone: always add a wor
 ### Video tiles (live monitoring)
 - `--color-surface-sunken` background, 12px radius.
 - Overlay at the top-left: status badge (Live / Offline / Reconnecting / Privacy).
-- Overlay at the bottom: camera name, location label and time (Geist Mono), on a
-  dark gradient that fades from the bottom of the tile, for readability only.
+- Overlay at the bottom: camera name, location label and time (Geist Mono) in
+  `--color-on-video`, on a `--color-video-scrim` gradient that fades from the bottom
+  of the tile. Video tiles stay dark in BOTH themes.
 - Full-screen button: icon-only, bottom-right.
 - The "Mock feed" label stays visible in mock mode.
 
 ### Forms
-- Labels above inputs. Inputs use `--color-surface-raised` and `--color-border`.
+- Labels above inputs. Inputs use `--color-surface-raised` with a `--color-border-input`
+  outline, which turns into `--color-focus-ring` on focus.
 - Errors in `--color-danger`, below the field, with an icon.
 
 ### Mock API banner
@@ -184,6 +193,8 @@ stories.
 - Visible keyboard focus on every interactive element.
 - All inputs have labels; all icon buttons have `aria-label`.
 - Status never shown by colour alone.
+- Input outlines and icons at least 3:1 against their background.
+- Real information (times, labels) never uses `--color-text-subtle`.
 - Respect `prefers-reduced-motion`.
 
 ---

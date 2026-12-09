@@ -144,7 +144,7 @@ export function LivePlayer({
         {/* Bottom: name, location and time; on a scrim only while video shows (readability only). */}
         <figcaption
           className={`absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pt-8 pb-3 ${
-            showsVideo ? "bg-gradient-to-t from-media-scrim to-transparent text-on-media" : "text-text"
+            showsVideo ? "bg-gradient-to-t from-video-scrim to-transparent text-on-video" : "text-text"
           }`}
         >
           <span className="min-w-0">

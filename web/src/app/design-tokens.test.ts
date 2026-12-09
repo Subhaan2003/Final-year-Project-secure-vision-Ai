@@ -48,14 +48,14 @@ function tint(hex: string, over: string, pct: number): string {
 const expected = {
   light: {
     bg: "#f4f5f7", surface: "#ffffff", "surface-raised": "#f9fafb", "surface-sunken": "#eceef1",
-    border: "#e3e6ea", "border-strong": "#cdd2d8", text: "#111418", "text-muted": "#5e6670",
+    border: "#e3e6ea", "border-input": "#8a929c", "border-strong": "#cdd2d8", text: "#111418", "text-muted": "#5e6670",
     "text-subtle": "#8a929c", primary: "#111418", "primary-hover": "#2a2f36", "on-primary": "#ffffff",
     accent: "#0f766e", "focus-ring": "#0f766e", success: "#15803d", warning: "#b45309",
     danger: "#b91c1c", neutral: "#6b7280",
   },
   dark: {
     bg: "#0b0c0e", surface: "#141518", "surface-raised": "#1c1d21", "surface-sunken": "#08090a",
-    border: "#26282d", "border-strong": "#383b42", text: "#edeef0", "text-muted": "#9ba1a9",
+    border: "#26282d", "border-input": "#6e747c", "border-strong": "#383b42", text: "#edeef0", "text-muted": "#9ba1a9",
     "text-subtle": "#6e747c", primary: "#edeef0", "primary-hover": "#ffffff", "on-primary": "#0b0c0e",
     accent: "#2dd4bf", "focus-ring": "#2dd4bf", success: "#4ade80", warning: "#fbbf24",
     danger: "#f87171", neutral: "#9ca3af",
@@ -114,6 +114,12 @@ describe.each([
 
   it.each(["success", "warning", "danger", "neutral"])("status %s icons/dots on surface are at least 3:1", (s) => {
     expect(contrast(t[s], t.surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("input outlines are at least 3:1 against the surfaces inputs sit on", () => {
+    for (const bg of ["surface", "surface-raised"]) {
+      expect(contrast(t["border-input"], t[bg]), `border-input on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("focus ring is visible (3:1) on every surface", () => {

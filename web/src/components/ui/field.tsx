@@ -16,9 +16,9 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   ref?: Ref<HTMLInputElement>;
 }
 
-// Inputs are solid (no glass). The control border meets the 3:1 UI-contrast rule.
+// Inputs are solid (no glass), outlined in --color-border-input (at least 3:1, DESIGN.md 2.1).
 export const inputClass =
-  "block min-h-10 w-full rounded-[var(--radius-control)] border bg-surface-raised px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong focus:outline-2 focus:outline-offset-2 focus:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-70";
+  "block min-h-10 w-full rounded-[var(--radius-control)] border bg-surface-raised px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-focus-ring focus:outline-2 focus:outline-offset-2 focus:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-70";
 
 function FieldError({ id, message }: { id: string; message: string }) {
   return (
@@ -45,7 +45,7 @@ export function TextField({ label, error, hint, id, className = "", ref, ...prop
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`${inputClass} ${error ? "border-danger" : "border-border"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-border-input"}`}
         {...props}
       />
       {hint && !error && (
@@ -95,7 +95,7 @@ export function SelectField({ label, error, id, className = "", children, ref, .
         ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}
-        className={`${inputClass} ${error ? "border-danger" : "border-border"}`}
+        className={`${inputClass} ${error ? "border-danger" : "border-border-input"}`}
         {...props}
       >
         {children}
