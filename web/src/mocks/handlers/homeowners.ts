@@ -70,6 +70,7 @@ export const homeownerHandlers = [
       totp_enabled: false,
       totp_secret: null,
       totp_pending_secret: null,
+      preferences: { live_layout: "2x2" },
       created_at: clock.now(),
     };
     getDb().users.push(user);

@@ -56,7 +56,7 @@ implements the same contract.
 | bilal@example.com | `Homeowner@123` | Homeowner | 2FA on: add the secret `JBSWY3DPEHPK3PXP` to an authenticator app |
 | sara@example.com | `Homeowner@123` | Homeowner | deactivated (sign-in is refused) |
 
-Mock data is stored in the browser's localStorage (`sv-mock-db-v1`), so it survives reloads.
+Mock data is stored in the browser's localStorage (`sv-mock-db-v2`), so it survives reloads.
 Use **Reset mock data** on `/dev/mailbox` (or clear site data) to start from the seed data again.
 
 Mock-only behaviour to know about:

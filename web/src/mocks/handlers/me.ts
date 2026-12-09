@@ -24,6 +24,7 @@ import { generateTotpSecret, otpauthUri, verifyTotp } from "../totp";
 export function meResponse(user: MockUser): MeResponse {
   return {
     user: toUser(user),
+    preferences: { ...user.preferences },
     session_idle_timeout_minutes: getDb().settings.session_idle_timeout_minutes,
   };
 }
@@ -124,6 +125,19 @@ export const meHandlers = [
     }
     user.totp_enabled = false;
     user.totp_secret = null;
+    saveDb();
+    return HttpResponse.json<MeResponse>(meResponse(user));
+  }),
+
+  /** LM-06: remember the live layout for the next login. */
+  http.patch(apiUrl("/me/preferences"), async ({ request }) => {
+    const user = authenticate(request);
+    if (user instanceof Response) return user;
+    const body = await readJson<{ live_layout: string }>(request);
+    if (body.live_layout !== "1x1" && body.live_layout !== "2x2") {
+      return validationError({ live_layout: "Choose 1x1 or 2x2." });
+    }
+    user.preferences.live_layout = body.live_layout;
     saveDb();
     return HttpResponse.json<MeResponse>(meResponse(user));
   }),

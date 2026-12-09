@@ -13,6 +13,7 @@ import type {
   TotpSetupResponse,
   UpdateProfileRequest,
   User,
+  UserPreferences,
 } from "@/lib/api/types";
 
 /** POST /auth/login — email + password. May ask for a TOTP code next. */
@@ -66,3 +67,8 @@ export const totpApi = {
   enable: (code: string) => api.post<MeResponse>("/me/totp/enable", { code }),
   disable: (body: DisableTotpRequest) => api.post<MeResponse>("/me/totp/disable", body),
 };
+
+/** PATCH /me/preferences — e.g. the live layout (LM-06). */
+export function updatePreferences(body: Partial<UserPreferences>): Promise<MeResponse> {
+  return api.patch<MeResponse>("/me/preferences", body);
+}

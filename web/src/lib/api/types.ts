@@ -33,9 +33,16 @@ export interface User {
   created_at: string;
 }
 
+/** Per-user settings that follow the user across logins and devices. */
+export interface UserPreferences {
+  /** LM-06: last chosen live-monitoring layout. */
+  live_layout: "1x1" | "2x2";
+}
+
 /** GET /me */
 export interface MeResponse {
   user: User;
+  preferences: UserPreferences;
   /** Web idle timeout from the platform settings (UP-06). */
   session_idle_timeout_minutes: number;
 }

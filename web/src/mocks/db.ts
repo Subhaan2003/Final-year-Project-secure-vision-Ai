@@ -22,6 +22,7 @@ export interface MockUser {
   totp_secret: string | null;
   /** Secret shown during 2FA setup, active only after a code confirms it. */
   totp_pending_secret: string | null;
+  preferences: { live_layout: "1x1" | "2x2" };
   created_at: number;
 }
 
@@ -150,6 +151,7 @@ function seed(): MockDb {
     totp_enabled: false,
     totp_secret: null,
     totp_pending_secret: null,
+    preferences: { live_layout: "2x2" as const },
     created_at: t,
   };
   return {
