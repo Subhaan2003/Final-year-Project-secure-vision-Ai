@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { apiUrl } from "@/lib/config";
 
@@ -37,11 +38,19 @@ export function CameraSimulation() {
     await queryClient.invalidateQueries({ queryKey: ["cameras"] });
   }
 
+  async function interrupt(id: string) {
+    await fetch(apiUrl(`/__mock/cameras/${id}/interrupt`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seconds: 6 }),
+    });
+  }
+
   return (
     <Card>
       <h2 className="text-lg font-semibold">Camera simulation</h2>
       <p className="mt-1 text-sm text-muted">
-        Stands in for the on-premises machine. Camera screens pick up a change within 10 seconds.
+        Stands in for the on-premises machine. Camera screens pick up a change within 10 seconds; live feeds within 2 seconds. &ldquo;Interrupt&rdquo; drops a live stream briefly to show reconnection.
       </p>
       <ul className="mt-4 divide-y divide-line">
         {cameras.data?.map((c) => (
@@ -50,6 +59,10 @@ export function CameraSimulation() {
               <p className="font-medium">{c.name}</p>
               <p className="text-xs text-muted">{c.owner}</p>
             </div>
+            <div className="flex flex-wrap items-end gap-2">
+            <Button variant="secondary" onClick={() => interrupt(c.id)} aria-label={`Interrupt the stream of ${c.name} for 6 seconds`}>
+              Interrupt 6 s
+            </Button>
             <SelectField
               label={`Simulated state for ${c.name}`}
               className="w-64 [&_label]:sr-only"
@@ -61,6 +74,7 @@ export function CameraSimulation() {
               <option value="no_response">Offline: no response</option>
               <option value="auth_failed">Error: wrong password</option>
             </SelectField>
+            </div>
           </li>
         ))}
       </ul>

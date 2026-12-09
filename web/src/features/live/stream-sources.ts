@@ -25,6 +25,8 @@ export interface StreamHandle {
 
 /** How often the player checks the feed with the gateway. */
 export const HEARTBEAT_MS = 2000;
+/** After this long without the feed, "Reconnecting" becomes "Feed unavailable" (still retrying). */
+export const RECONNECT_GIVE_UP_MS = 30_000;
 
 /**
  * Mock gateway source: checks the token and feed state with the mock
@@ -39,6 +41,7 @@ export function startMockSource(
   let stopped = false;
   let pattern: ReturnType<typeof startTestPattern> = null;
   let lastState: FeedState | null = null;
+  let lostSince: number | null = null;
 
   const show = (state: FeedState) => {
     if (state === "live" && !pattern) {
@@ -59,6 +62,19 @@ export function startMockSource(
     }
   };
 
+  /**
+   * LM-08: a feed that was playing and drops out shows "Reconnecting" and
+   * keeps retrying every heartbeat; it resumes by itself when the gateway
+   * answers again. After RECONNECT_GIVE_UP_MS it says "Feed unavailable"
+   * but still retries.
+   */
+  const lost = () => {
+    const wasPlaying = lastState === "live" || lastState === "reconnecting" || lostSince !== null;
+    if (!wasPlaying) return show("error");
+    lostSince ??= Date.now();
+    show(Date.now() - lostSince >= RECONNECT_GIVE_UP_MS ? "error" : "reconnecting");
+  };
+
   const check = async () => {
     try {
       const res = await fetch(`${session.gateway_url}/session`, {
@@ -70,12 +86,14 @@ export function startMockSource(
         show("privacy");
         return events.onPrivacy?.();
       }
-      if (!res.ok) return show(lastState === "live" ? "reconnecting" : "error");
+      if (!res.ok) return lost();
       const body = (await res.json()) as GatewayState;
-      if (!stopped) show(body.state);
+      if (stopped) return;
+      if (body.state === "live") lostSince = null;
+      show(body.state);
     } catch {
       // Network blip between the browser and the gateway.
-      if (!stopped) show(lastState === "live" || lastState === "reconnecting" ? "reconnecting" : "error");
+      if (!stopped) lost();
     }
   };
 

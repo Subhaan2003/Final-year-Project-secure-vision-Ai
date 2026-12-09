@@ -56,6 +56,10 @@ export const liveHandlers = [
     if (camera.privacy_mode) {
       return apiError(403, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.");
     }
+    // A short network interruption (simulated from the mock tools page).
+    if (camera.interrupted_until !== null && camera.interrupted_until > clock.now()) {
+      return apiError(503, "STREAM_INTERRUPTED", "The stream was interrupted.");
+    }
     const state: GatewayState["state"] =
       camera.health === "ok" ? "live" : camera.health === "no_response" ? "offline" : "error";
     return HttpResponse.json<GatewayState>({ state });
