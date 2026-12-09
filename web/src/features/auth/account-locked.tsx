@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Alert } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api/errors";
 
@@ -12,6 +12,16 @@ export function accountLockedPath(error: ApiError): string {
   return typeof until === "string"
     ? `/account-locked?until=${encodeURIComponent(until)}`
     : "/account-locked";
+}
+
+const noSubscribe = () => () => {};
+
+/**
+ * True only in the browser after hydration. The unlock time depends on the
+ * clock, time zone and locale, which differ between the server and the browser.
+ */
+function useInBrowser(): boolean {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
 }
 
 function minutesLeft(untilMs: number, nowMs: number): number {
@@ -24,6 +34,7 @@ export function AccountLocked() {
   const parsed = untilParam ? Date.parse(untilParam) : NaN;
   const untilMs = Number.isNaN(parsed) ? null : parsed;
   const [now, setNow] = useState(() => Date.now());
+  const inBrowser = useInBrowser();
 
   useEffect(() => {
     if (untilMs === null) return;
@@ -31,7 +42,7 @@ export function AccountLocked() {
     return () => clearInterval(id);
   }, [untilMs]);
 
-  const unlocked = untilMs !== null && now >= untilMs;
+  const unlocked = inBrowser && untilMs !== null && now >= untilMs;
   const left = untilMs === null ? null : minutesLeft(untilMs, now);
   const at =
     untilMs === null
@@ -51,7 +62,7 @@ export function AccountLocked() {
             For your security, this account was locked after 5 failed sign-in attempts.
           </p>
           <p className="mt-2 font-medium">
-            {left === null
+            {left === null || !inBrowser
               ? "Please try again in 15 minutes."
               : `Try again in ${left} ${left === 1 ? "minute" : "minutes"} (at ${at}).`}
           </p>
