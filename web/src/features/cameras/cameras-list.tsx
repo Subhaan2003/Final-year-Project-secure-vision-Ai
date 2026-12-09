@@ -59,7 +59,8 @@ export function CameraTable({ cameras, showProperty = true }: { cameras: Camera[
 
 /** Cameras that need the Homeowner's attention (PID04 footer notice). */
 function AttentionNotice({ cameras }: { cameras: Camera[] }) {
-  const down = cameras.filter((c) => c.status !== "online");
+  // Cameras in privacy mode are off on purpose, so they do not need attention.
+  const down = cameras.filter((c) => c.status !== "online" && !c.privacy_mode);
   if (down.length === 0) return null;
   return (
     <Alert tone="warning" title="Needs attention" className="mt-4">
@@ -73,7 +74,7 @@ function AttentionNotice({ cameras }: { cameras: Camera[] }) {
 export function CamerasList() {
   const params = useSearchParams();
   const [propertyId, setPropertyId] = useState(params.get("property_id") ?? "");
-  const [status, setStatus] = useState<CameraStatus | "">("");
+  const [status, setStatus] = useState<CameraStatus | "privacy" | "">("");
   const notice = params.get("removed") === "1" ? "Camera removed." : null;
   const properties = useQuery(propertiesQuery);
   const cameras = useQuery({
@@ -87,8 +88,11 @@ export function CamerasList() {
   const addHref = propertyId
     ? `/homeowner/cameras/new?property_id=${encodeURIComponent(propertyId)}`
     : "/homeowner/cameras/new";
-  const shown = cameras.data?.filter((c) => !status || c.status === status) ?? [];
-  const online = cameras.data?.filter((c) => c.status === "online").length ?? 0;
+  const shown =
+    cameras.data?.filter((c) =>
+      !status ? true : status === "privacy" ? c.privacy_mode : !c.privacy_mode && c.status === status,
+    ) ?? [];
+  const online = cameras.data?.filter((c) => c.status === "online" && !c.privacy_mode).length ?? 0;
 
   return (
     <>
@@ -138,12 +142,13 @@ export function CamerasList() {
                 label="Status"
                 className="w-44"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as CameraStatus | "")}
+                onChange={(e) => setStatus(e.target.value as CameraStatus | "privacy" | "")}
               >
                 <option value="">All statuses</option>
                 <option value="online">Online</option>
                 <option value="offline">Offline</option>
                 <option value="error">Error</option>
+                <option value="privacy">Privacy mode</option>
               </SelectField>
             </div>
             {cameras.isPending && <LoadingState />}

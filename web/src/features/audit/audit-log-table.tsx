@@ -18,6 +18,8 @@ const actionLabels: Record<AuditAction, string> = {
   "homeowner.password_link_sent": "Sent set-password link",
   "homeowner.2fa_reset": "Reset two-factor authentication",
   "settings.updated": "Changed platform settings",
+  "camera.privacy_on": "Turned privacy mode on",
+  "camera.privacy_off": "Turned privacy mode off",
 };
 
 const fieldLabels: Record<string, string> = {

@@ -110,6 +110,8 @@ export type AuditAction =
   | "homeowner.reactivated"
   | "homeowner.password_link_sent"
   | "homeowner.2fa_reset"
+  | "camera.privacy_on"
+  | "camera.privacy_off"
   | "settings.updated";
 
 export interface AuditEntry {
@@ -118,7 +120,7 @@ export interface AuditEntry {
   actor_id: string;
   actor_name: string;
   action: AuditAction;
-  target_type: "user" | "settings";
+  target_type: "user" | "settings" | "camera";
   target_id: string | null;
   target_label: string;
   /** For updates: { field: { from, to } }. */
@@ -223,6 +225,10 @@ export interface Camera {
   last_test: CameraTestResult | null;
   /** CM-05: which AI features are switched on for this camera. */
   ai_features: CameraAiFeatures;
+  /** CM-09: live view and AI processing are stopped while this is on. */
+  privacy_mode: boolean;
+  /** Whether AI processing is running (off in privacy mode or when not online). */
+  ai_active: boolean;
   /** Latest request to change the connection details (CM-06). */
   connection_change: ConnectionChange | null;
   created_at: string;

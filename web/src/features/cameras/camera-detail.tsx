@@ -17,6 +17,7 @@ import { errorMessage, formatDateTime, formatRelative } from "@/lib/format";
 import { CameraDetailsForm, UpdateConnectionForm } from "./camera-edit";
 import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge, errorReasonText } from "./camera-parts";
 import { CameraTestPanel } from "./camera-test-panel";
+import { PrivacyCard } from "./privacy-card";
 
 type Mode = "view" | "edit" | "credentials";
 type Notice = { tone: "success" | "error"; text: string } | null;
@@ -213,6 +214,8 @@ export function CameraDetail() {
         </Card>
 
         <CameraTestPanel camera={c} />
+
+        <PrivacyCard camera={c} />
 
         <Card>
           <h2 className="text-lg font-semibold">Remove camera</h2>

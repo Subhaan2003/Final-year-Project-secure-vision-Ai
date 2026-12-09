@@ -88,6 +88,12 @@ export function AiSettings() {
         Every detection starts as a potential event for you to review. Accuracy varies with lighting,
         placement and scene conditions.
       </Alert>
+      {c.privacy_mode && (
+        <Alert tone="warning" title="Privacy mode is on" className="mb-6">
+          AI processing is stopped for this camera. Your choices below apply again when you turn
+          privacy mode off.
+        </Alert>
+      )}
       {notice && (
         <Alert tone={notice.tone} className="mb-6">
           {notice.text}

@@ -8,7 +8,9 @@ import { LOCATION_SUGGESTIONS, type CameraCredentialsValues } from "@/lib/valida
 import type { TextFieldProps } from "@/components/ui/field";
 
 /** CM-04: live status reported by the on-premises machine. */
-export function CameraStatusBadge({ camera }: { camera: Pick<Camera, "status"> }) {
+export function CameraStatusBadge({ camera }: { camera: Pick<Camera, "status" | "privacy_mode"> }) {
+  // Privacy mode wins: the camera is deliberately not streaming (CM-09).
+  if (camera.privacy_mode) return <StatusBadge kind="privacy" />;
   if (camera.status === "online") return <StatusBadge kind="online" />;
   if (camera.status === "offline") return <StatusBadge kind="offline" />;
   return <StatusBadge kind="error" />;

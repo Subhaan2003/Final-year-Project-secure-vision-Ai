@@ -11,6 +11,7 @@ import { aiFeaturesSchema, DEFAULT_AI_FEATURES } from "@/lib/validation/ai";
 import { fieldErrors } from "@/lib/validation/fields";
 import { clock } from "../clock";
 import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
+import { addAudit } from "../audit";
 import { apiError, authenticate, notFound, readJson, validationError } from "../http";
 import { findOwnProperty } from "./properties";
 
@@ -31,6 +32,8 @@ export function toCamera(c: MockCamera): Camera {
     name: c.name,
     location_label: c.location_label,
     ai_features: { ...c.ai_features },
+    privacy_mode: c.privacy_mode,
+    ai_active: !c.privacy_mode && c.health === "ok" && Object.values(c.ai_features).some(Boolean),
     has_credentials: Boolean(c.rtsp_url && c.username && c.password),
     status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
     // While streaming the camera is seen continuously; otherwise it was last
@@ -175,6 +178,7 @@ export const cameraHandlers = [
       ...parsed.data,
       location_label: parsed.data.location_label || null,
       ai_features: { ...DEFAULT_AI_FEATURES },
+      privacy_mode: false,
       health: probeCamera(parsed.data),
       health_changed_at: now,
       sim_override: null,
@@ -288,6 +292,28 @@ export const cameraHandlers = [
     camera.ai_features = parsed.data;
     camera.updated_at = clock.now();
     saveDb();
+    return HttpResponse.json<Camera>(toCamera(camera));
+  }),
+
+  /** CM-09: privacy mode stops live view and AI processing; audited. */
+  http.post(apiUrl("/cameras/:id/privacy"), async ({ request, params }) => {
+    const owner = authenticate(request, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const camera = findOwnCamera(owner, params.id);
+    if (!camera) return notFound();
+    const { enabled } = await readJson<{ enabled: boolean }>(request);
+    if (typeof enabled !== "boolean") return validationError({ enabled: "Send true or false." });
+    if (camera.privacy_mode !== enabled) {
+      camera.privacy_mode = enabled;
+      camera.updated_at = clock.now();
+      const property = getDb().properties.find((p) => p.id === camera.property_id);
+      addAudit(owner, enabled ? "camera.privacy_on" : "camera.privacy_off", {
+        type: "camera",
+        id: camera.id,
+        label: `${camera.name} (${property?.name ?? "property"})`,
+      });
+      saveDb();
+    }
     return HttpResponse.json<Camera>(toCamera(camera));
   }),
 ];

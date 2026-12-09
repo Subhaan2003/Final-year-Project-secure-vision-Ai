@@ -26,6 +26,9 @@ export const camerasApi = {
   /** CM-05: per-camera AI feature switches. */
   setAiFeatures: (id: string, body: CameraAiFeatures) =>
     api.put<Camera>(`/cameras/${encodeURIComponent(id)}/ai-features`, body),
+  /** CM-09: privacy mode on/off (audited). */
+  setPrivacy: (id: string, enabled: boolean) =>
+    api.post<Camera>(`/cameras/${encodeURIComponent(id)}/privacy`, { enabled }),
   remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
   /** CM-03: asks the on-premises machine to test the camera; poll get() for the result. */
   test: (id: string) => api.post<Camera>(`/cameras/${encodeURIComponent(id)}/test`),
