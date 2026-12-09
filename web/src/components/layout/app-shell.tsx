@@ -6,6 +6,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  MonitorPlay,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -36,6 +37,7 @@ export const navByRole: Record<Role, NavItem[]> = {
     { href: "/admin/audit-log", label: "Audit log", icon: ScrollText },
   ],
   Homeowner: [
+    { href: "/homeowner/live", label: "Live monitoring", icon: MonitorPlay },
     { href: "/homeowner/cameras", label: "Cameras", icon: Video },
     { href: "/homeowner/properties", label: "Properties", icon: House },
   ],
