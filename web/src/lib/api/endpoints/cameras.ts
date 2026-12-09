@@ -3,6 +3,7 @@ import type {
   Camera,
   CameraAiFeatures,
   ConnectionChangeRequest,
+  StreamSession,
   CreateCameraRequest,
   UpdateCameraRequest,
 } from "@/lib/api/types";
@@ -29,6 +30,9 @@ export const camerasApi = {
   /** CM-09: privacy mode on/off (audited). */
   setPrivacy: (id: string, enabled: boolean) =>
     api.post<Camera>(`/cameras/${encodeURIComponent(id)}/privacy`, { enabled }),
+  /** LM-01: a 5-minute live-view session. Never contains the RTSP URL or credentials. */
+  streamSession: (id: string) =>
+    api.post<StreamSession>(`/cameras/${encodeURIComponent(id)}/stream-session`),
   remove: (id: string) => api.delete<void>(`/cameras/${encodeURIComponent(id)}`),
   /** CM-03: asks the on-premises machine to test the camera; poll get() for the result. */
   test: (id: string) => api.post<Camera>(`/cameras/${encodeURIComponent(id)}/test`),

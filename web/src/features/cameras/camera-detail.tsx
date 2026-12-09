@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { secondaryLink } from "@/components/ui/link-styles";
+import { primaryLink, secondaryLink } from "@/components/ui/link-styles";
 import { LoadingState } from "@/components/ui/spinner";
 import { camerasApi } from "@/lib/api/endpoints/cameras";
 import { ApiError } from "@/lib/api/errors";
@@ -103,6 +103,11 @@ export function CameraDetail() {
                 <Link href={`/homeowner/cameras/${id}/ai`} className={secondaryLink}>
                   AI settings
                 </Link>
+                {!c.privacy_mode && (
+                  <Link href={`/homeowner/live/${id}`} className={primaryLink}>
+                    Open live view
+                  </Link>
+                )}
                 <Button variant="secondary" onClick={() => setMode("credentials")}>
                   Update connection details
                 </Button>

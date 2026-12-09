@@ -268,3 +268,22 @@ export interface ConnectionChange {
   requested_at: string;
   completed_at: string | null;
 }
+
+/**
+ * POST /cameras/{id}/stream-session (LM-01). The browser gets ONLY a
+ * short-lived token and the gateway URL, never the RTSP URL or credentials.
+ */
+export interface StreamSession {
+  token: string;
+  /** Lifetime in seconds (5 minutes = 300). */
+  expires_in: number;
+  expires_at: string;
+  /** MediaMTX endpoint (WHEP for WebRTC); a mock gateway in mock mode. */
+  gateway_url: string;
+  protocol: "webrtc" | "mock";
+}
+
+/** What the gateway reports for a running stream (mock gateway contract). */
+export interface GatewayState {
+  state: "live" | "offline" | "error";
+}

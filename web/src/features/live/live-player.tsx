@@ -1,0 +1,107 @@
+"use client";
+
+import { CircleX, EyeOff, Lock, VideoOff } from "lucide-react";
+import type { ReactNode } from "react";
+import { Spinner } from "@/components/ui/spinner";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { FeedState } from "./stream-sources";
+import { useLiveStream } from "./use-live-stream";
+
+const overlays: Partial<Record<FeedState, { icon: ReactNode; title: string; text: string }>> = {
+  offline: {
+    icon: <VideoOff className="size-8 text-offline" aria-hidden="true" />,
+    title: "Camera offline",
+    text: "The camera is not responding. Other cameras are not affected.",
+  },
+  error: {
+    icon: <CircleX className="size-8 text-danger" aria-hidden="true" />,
+    title: "Feed unavailable",
+    text: "The camera could not be streamed. Open the camera page to see why.",
+  },
+  privacy: {
+    icon: <EyeOff className="size-8 text-warning" aria-hidden="true" />,
+    title: "Privacy mode is on",
+    text: "Live view is off for this camera until privacy mode is turned off.",
+  },
+  denied: {
+    icon: <Lock className="size-8 text-danger" aria-hidden="true" />,
+    title: "Not allowed",
+    text: "You cannot open this feed.",
+  },
+};
+
+/**
+ * One camera feed (PID03 tile). Plays the gateway stream in a <video>; in
+ * mock mode the same element shows a labelled local test pattern.
+ */
+export function LivePlayer({
+  cameraId,
+  name,
+  location,
+  privacy = false,
+}: {
+  cameraId: string;
+  name: string;
+  location?: string | null;
+  privacy?: boolean;
+}) {
+  // Privacy-mode cameras never request a stream at all (CM-09).
+  const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
+  const state: FeedState = privacy ? "privacy" : streamState;
+  const overlay = overlays[state];
+
+  return (
+    <figure
+      className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface"
+      aria-label={`Live feed: ${name}`}
+      data-feed-state={state}
+    >
+      <div className="relative aspect-video bg-canvas">
+        <video
+          ref={videoRef}
+          className="size-full object-cover"
+          muted
+          playsInline
+          aria-hidden={state !== "live"}
+        />
+        <div className="absolute top-3 left-3 flex gap-2">
+          {state === "live" && <StatusBadge kind="online" label="Live" />}
+          {state === "reconnecting" && <StatusBadge kind="reconnecting" />}
+        </div>
+        {protocol === "mock" && state === "live" && (
+          <span className="absolute top-3 right-3 rounded-[var(--radius-button)] border border-warning/60 bg-canvas/80 px-2 py-0.5 text-xs font-medium text-ink">
+            Mock feed
+          </span>
+        )}
+        {state === "connecting" && (
+          <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted">
+            <Spinner />
+            Connecting…
+          </div>
+        )}
+        {state === "reconnecting" && (
+          <div role="status" className="absolute inset-x-0 bottom-3 flex justify-center">
+            <span className="flex items-center gap-2 rounded-[var(--radius-button)] bg-canvas/85 px-3 py-1.5 text-sm text-ink">
+              <Spinner className="size-4" />
+              Reconnecting…
+            </span>
+          </div>
+        )}
+        {overlay && (
+          <div
+            role="status"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-canvas/90 px-6 text-center"
+          >
+            {overlay.icon}
+            <p className="font-medium text-ink">{overlay.title}</p>
+            <p className="text-sm text-muted">{overlay.text}</p>
+          </div>
+        )}
+      </div>
+      <figcaption className="flex items-center justify-between gap-2 bg-canvas px-4 py-2.5 text-sm">
+        <span className="font-medium text-ink">{name}</span>
+        {location && <span className="text-xs text-muted">{location}</span>}
+      </figcaption>
+    </figure>
+  );
+}

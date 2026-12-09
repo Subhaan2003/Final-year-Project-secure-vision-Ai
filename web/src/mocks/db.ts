@@ -41,6 +41,8 @@ export interface MockDb {
   audit: AuditEntry[];
   properties: MockProperty[];
   cameras: MockCamera[];
+  /** LM-01: short-lived live-view tokens (5 minutes). */
+  streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
   settings: MockSettings;
 }
 
@@ -270,6 +272,7 @@ function seed(): MockDb {
         updated_at: t,
       },
     ],
+    streamTokens: [],
     settings: {
       retention_days: 30,
       session_idle_timeout_minutes: 30,

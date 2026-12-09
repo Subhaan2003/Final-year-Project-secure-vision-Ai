@@ -1,0 +1,140 @@
+import type { GatewayState, StreamSession } from "@/lib/api/types";
+import { startTestPattern } from "./test-pattern";
+
+/** Everything the player can show (LM-01, LM-05, LM-08). */
+export type FeedState =
+  | "connecting"
+  | "live"
+  | "offline"
+  | "error"
+  | "reconnecting"
+  | "privacy"
+  | "denied";
+
+export interface SourceEvents {
+  onState(state: FeedState): void;
+  /** The gateway refused the token (expired or invalid). */
+  onUnauthorized(): void;
+}
+
+export interface StreamHandle {
+  stop(): void;
+}
+
+/** How often the player checks the feed with the gateway. */
+export const HEARTBEAT_MS = 2000;
+
+/**
+ * Mock gateway source: checks the token and feed state with the mock
+ * gateway every HEARTBEAT_MS and plays a local test pattern while "live".
+ */
+export function startMockSource(
+  video: HTMLVideoElement | null,
+  session: StreamSession,
+  label: string,
+  events: SourceEvents,
+): StreamHandle {
+  let stopped = false;
+  let pattern: ReturnType<typeof startTestPattern> = null;
+  let lastState: FeedState | null = null;
+
+  const show = (state: FeedState) => {
+    if (state === "live" && !pattern) {
+      pattern = startTestPattern(label);
+      if (pattern && video) {
+        video.srcObject = pattern.stream;
+        void video.play().catch(() => undefined);
+      }
+    }
+    if (state !== "live" && pattern) {
+      pattern.stop();
+      pattern = null;
+      if (video) video.srcObject = null;
+    }
+    if (state !== lastState) {
+      lastState = state;
+      events.onState(state);
+    }
+  };
+
+  const check = async () => {
+    try {
+      const res = await fetch(`${session.gateway_url}/session`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      if (stopped) return;
+      if (res.status === 401) return events.onUnauthorized();
+      if (!res.ok) return show(lastState === "live" ? "reconnecting" : "error");
+      const body = (await res.json()) as GatewayState;
+      if (!stopped) show(body.state);
+    } catch {
+      // Network blip between the browser and the gateway.
+      if (!stopped) show(lastState === "live" || lastState === "reconnecting" ? "reconnecting" : "error");
+    }
+  };
+
+  void check();
+  const timer = setInterval(check, HEARTBEAT_MS);
+  return {
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+      pattern?.stop();
+      if (video) video.srcObject = null;
+    },
+  };
+}
+
+/**
+ * WebRTC via WHEP (the protocol MediaMTX serves). NOT YET TESTED against
+ * MediaMTX — there is no gateway yet. The token is sent as a Bearer header;
+ * the browser never sees the camera's RTSP address or credentials.
+ */
+export function startWhepSource(
+  video: HTMLVideoElement | null,
+  session: StreamSession,
+  events: SourceEvents,
+): StreamHandle {
+  let stopped = false;
+  const pc = new RTCPeerConnection();
+  pc.addTransceiver("video", { direction: "recvonly" });
+  pc.addTransceiver("audio", { direction: "recvonly" });
+  pc.ontrack = (e) => {
+    if (video && e.streams[0]) {
+      video.srcObject = e.streams[0];
+      void video.play().catch(() => undefined);
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (stopped) return;
+    if (pc.connectionState === "connected") events.onState("live");
+    else if (pc.connectionState === "disconnected") events.onState("reconnecting");
+    else if (pc.connectionState === "failed") events.onState("error");
+  };
+
+  (async () => {
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const res = await fetch(session.gateway_url, {
+        method: "POST",
+        headers: { "Content-Type": "application/sdp", Authorization: `Bearer ${session.token}` },
+        body: offer.sdp,
+      });
+      if (stopped) return;
+      if (res.status === 401 || res.status === 403) return events.onUnauthorized();
+      if (!res.ok) return events.onState(res.status === 404 ? "offline" : "error");
+      await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+    } catch {
+      if (!stopped) events.onState("error");
+    }
+  })();
+
+  return {
+    stop() {
+      stopped = true;
+      pc.close();
+      if (video) video.srcObject = null;
+    },
+  };
+}
