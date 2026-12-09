@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleX, EyeOff, Lock, VideoOff } from "lucide-react";
-import type { ReactNode } from "react";
+import { CircleX, EyeOff, Lock, Maximize, Minimize, VideoOff } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { FeedState } from "./stream-sources";
@@ -49,17 +49,32 @@ export function LivePlayer({
   const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
   const state: FeedState = privacy ? "privacy" : streamState;
   const overlay = overlays[state];
+  const frameRef = useRef<HTMLElement>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+
+  // LM-07: the browser handles Esc; we follow its full-screen state.
+  useEffect(() => {
+    const onChange = () => setFullScreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  function toggleFullScreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frameRef.current?.requestFullscreen?.();
+  }
 
   return (
     <figure
-      className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface"
+      ref={frameRef}
+      className="flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface"
       aria-label={`Live feed: ${name}`}
       data-feed-state={state}
     >
-      <div className="relative aspect-video bg-canvas">
+      <div className={`relative bg-canvas ${fullScreen ? "min-h-0 flex-1" : "aspect-video"}`}>
         <video
           ref={videoRef}
-          className="size-full object-cover"
+          className={`size-full ${fullScreen ? "object-contain" : "object-cover"}`}
           muted
           playsInline
           aria-hidden={state !== "live"}
@@ -99,8 +114,19 @@ export function LivePlayer({
         )}
       </div>
       <figcaption className="flex items-center justify-between gap-2 bg-canvas px-4 py-2.5 text-sm">
-        <span className="font-medium text-ink">{name}</span>
-        {location && <span className="text-xs text-muted">{location}</span>}
+        <span className="min-w-0 truncate font-medium text-ink">
+          {name}
+          {location && <span className="ml-2 text-xs font-normal text-muted">{location}</span>}
+        </span>
+        <button
+          type="button"
+          onClick={toggleFullScreen}
+          className="rounded-[var(--radius-button)] p-1.5 text-muted hover:bg-raised hover:text-ink"
+          aria-label={fullScreen ? `Exit full screen: ${name}` : `Full screen: ${name}`}
+          title={fullScreen ? "Exit full screen (Esc)" : "Full screen"}
+        >
+          {fullScreen ? <Minimize className="size-4" aria-hidden="true" /> : <Maximize className="size-4" aria-hidden="true" />}
+        </button>
       </figcaption>
     </figure>
   );
