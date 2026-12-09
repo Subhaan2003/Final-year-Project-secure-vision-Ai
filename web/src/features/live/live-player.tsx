@@ -79,12 +79,21 @@ export function LivePlayer({
           playsInline
           aria-hidden={state !== "live"}
         />
+        {/* Solid backing keeps badge text readable over bright video. */}
         <div className="absolute top-3 left-3 flex gap-2">
-          {state === "live" && <StatusBadge kind="online" label="Live" />}
-          {state === "reconnecting" && <StatusBadge kind="reconnecting" />}
+          {state === "live" && (
+            <span className="rounded-full bg-canvas">
+              <StatusBadge kind="online" label="Live" />
+            </span>
+          )}
+          {state === "reconnecting" && (
+            <span className="rounded-full bg-canvas">
+              <StatusBadge kind="reconnecting" />
+            </span>
+          )}
         </div>
         {protocol === "mock" && state === "live" && (
-          <span className="absolute top-3 right-3 rounded-[var(--radius-button)] border border-warning/60 bg-canvas/80 px-2 py-0.5 text-xs font-medium text-ink">
+          <span className="absolute top-3 right-3 rounded-[var(--radius-button)] border border-warning/60 bg-canvas px-2 py-0.5 text-xs font-medium text-ink">
             Mock feed
           </span>
         )}

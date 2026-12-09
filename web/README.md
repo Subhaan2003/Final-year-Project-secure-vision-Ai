@@ -62,6 +62,10 @@ Use **Reset mock data** on `/dev/mailbox` (or clear site data) to start from the
 Mock-only behaviour to know about:
 
 - **Emails** (password reset, set-password links) are captured at `/dev/mailbox`.
+- **Camera simulation** on `/dev/mailbox`: make a camera offline, give it a wrong password,
+  or interrupt its live stream for 6 seconds to see status changes and reconnection.
+- **Live video**: there is no MediaMTX yet, so feeds show a labelled grey test pattern
+  ("MOCK TEST PATTERN — not a camera feed") through the same player that will play WebRTC.
 - **Camera connection test (CM-03)**: the mock imitates the on-premises machine and answers
   after about 2 seconds. A host containing `unreachable` or ending in `.invalid` times out,
   the camera password `wrong` is rejected, and anything else connects. These results are
@@ -83,7 +87,9 @@ Mock-only behaviour to know about:
 | `/admin/homeowners`, `/admin/homeowners/new`, `/admin/homeowners/[id]` | Administrator | UP-02, UP-09 |
 | `/admin/settings`, `/admin/audit-log` | Administrator | UP-06, UP-02 |
 | `/homeowner/properties`, `/homeowner/properties/new`, `/homeowner/properties/[id]` | Homeowner | UP-04 |
-| `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01, CM-02, CM-03 |
+| `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01–04, CM-06–10 |
+| `/homeowner/cameras/[id]/ai` | Homeowner | CM-05 |
+| `/homeowner/live`, `/homeowner/live/[id]` | Homeowner | LM-01, LM-02, LM-04–08 |
 | `/dev/mailbox` | mock mode only | dev aid |
 
 ## Code layout
