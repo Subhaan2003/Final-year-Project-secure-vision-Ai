@@ -1,5 +1,6 @@
 import type { AccountStatus, AuditEntry, Homeowner, Property, Role, User } from "@/lib/api/types";
 import { clock } from "./clock";
+import type { SceneKind } from "@/lib/preview-scene";
 import type { PreviewData } from "./preview/store";
 
 /**
@@ -48,6 +49,8 @@ export interface MockDb {
   settings: MockSettings;
   /** UI prototype data (Sprints 3–6), created on first use; see mocks/preview/store.ts. */
   preview?: PreviewData;
+  /** Live mode only: fingerprint of the real cameras the preview data was made from. */
+  live_cameras?: string;
 }
 
 /**
@@ -98,6 +101,11 @@ export interface MockCamera {
     message: string;
     settled: boolean;
   } | null;
+  /**
+   * Preview only: which demo scene and starter zones a camera gets. Set for
+   * the real cameras mirrored into the in-browser preview data in live mode.
+   */
+  scene?: SceneKind;
   created_at: number;
   updated_at: number;
 }

@@ -29,15 +29,19 @@ import {
 } from "@/lib/api/preview-types";
 
 /**
- * "Preview – planned for Sprint X": shown on every prototype page so nobody
- * mistakes a clickable preview (mock data only) for a finished feature.
+ * "Preview – planned for Sprint X" plus a demo-data note: shown on every
+ * prototype page so nobody mistakes a clickable preview (demo data kept in
+ * the browser) for a finished feature.
  */
 export function PreviewLabel({ sprint }: { sprint: string }) {
   return (
-    <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-text">
-      <FlaskConical className="size-3.5 text-accent" aria-hidden="true" />
-      Preview – planned for Sprint {sprint}
-    </p>
+    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-text">
+        <FlaskConical className="size-3.5 text-accent" aria-hidden="true" />
+        Preview – planned for Sprint {sprint}
+      </p>
+      <p className="text-xs text-text-muted">Demo data – not connected to the backend yet</p>
+    </div>
   );
 }
 

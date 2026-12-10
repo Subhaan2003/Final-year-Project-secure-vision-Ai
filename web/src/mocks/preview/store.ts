@@ -113,13 +113,21 @@ const SEED_ZONES: Record<string, { name: string; kind: ZoneKind; points: Point[]
   ],
 };
 
+/** Starter zones: by seeded camera id, or by the camera's scene (live-mode mirrors of real cameras). */
+function zoneTemplatesFor(camera: MockCamera) {
+  if (SEED_ZONES[camera.id]) return SEED_ZONES[camera.id];
+  if (camera.scene === "gate") return SEED_ZONES.cam_front_gate;
+  if (camera.scene === "lawn") return SEED_ZONES.cam_backyard;
+  return [];
+}
+
 function seedPreview(db: MockDb): PreviewData {
   const now = clock.now();
   const random = rng(20261209);
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
   const zones: MockZone[] = [];
   for (const camera of db.cameras) {
-    for (const [i, z] of (SEED_ZONES[camera.id] ?? []).entries()) {
+    for (const [i, z] of zoneTemplatesFor(camera).entries()) {
       zones.push({
         id: `zon_${camera.id.replace("cam_", "")}_${i + 1}`,
         owner_id: camera.owner_id,

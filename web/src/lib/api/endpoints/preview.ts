@@ -1,4 +1,6 @@
-import { api } from "@/lib/api";
+import { api as appApi } from "@/lib/api";
+import { createApiClient, type ApiClient } from "@/lib/api/client";
+import { config } from "@/lib/config";
 import type { Page } from "@/lib/api/types";
 import type {
   Analytics,
@@ -21,7 +23,26 @@ import type {
 
 const enc = encodeURIComponent;
 
-/** PROTOTYPE (Sprints 3–6): endpoints behind the preview screens (mock API only for now). */
+/**
+ * PROTOTYPE: the backend for these screens is not built yet. In mock mode
+ * they use the normal client (answered by the Mock Service Worker). In live
+ * mode they are answered inside the browser (see ../preview-live.ts) and
+ * never reach the real backend; the demo data uses the real camera names.
+ */
+function createPreviewClient(): ApiClient {
+  if (config.apiMode === "mock") return appApi;
+  return createApiClient({
+    baseUrl: config.apiBaseUrl,
+    // Replaced by a demo token inside previewFetch; the real token is never needed here.
+    getAccessToken: () => "preview",
+    refreshAccessToken: async () => null,
+    fetchImpl: async (input, init) => (await import("../preview-live")).previewFetch(input, init),
+  });
+}
+
+const api = createPreviewClient();
+
+/** PROTOTYPE (Sprints 3–6): endpoints behind the preview screens (no backend yet). */
 export const zonesApi = {
   list: (cameraId?: string) =>
     api.get<{ items: Zone[] }>("/zones", { query: { camera_id: cameraId } }).then((r) => r.items),

@@ -33,7 +33,7 @@ create Homeowner accounts.
 
 | Folder | Contents | Status |
 |---|---|---|
-| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1–2 screens done |
+| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1–2 screens done; Sprint 3–6 clickable preview on demo data |
 | `mobile/` | Expo app for Homeowners | planned |
 | [`backend/`](backend/) | FastAPI API, Alembic migrations, Supabase Auth/Storage | Sprint 1–2 stories |
 | `ai-pipeline/` | On-premises AI processing | planned |
