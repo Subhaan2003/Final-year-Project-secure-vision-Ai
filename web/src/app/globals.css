@@ -69,6 +69,11 @@
   /* Over video (always dark), the same in both themes. */
   --color-on-video: var(--gray-0);
   --color-video-scrim: rgb(0 0 0 / 0.55);
+  /* Zone outlines drawn over video: the dark-theme status colours in both themes. */
+  --color-on-video-danger: var(--red-400);
+  --color-on-video-warning: var(--amber-400);
+  --color-on-video-accent: var(--teal-300);
+  --color-on-video-neutral: var(--slate-400);
 
   /* Shape (section 5) */
   --radius-card: 12px;

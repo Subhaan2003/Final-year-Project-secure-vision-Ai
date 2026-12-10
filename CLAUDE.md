@@ -140,7 +140,11 @@ accident prediction, offices or factories.
 - **Always follow `docs/design/DESIGN.md` for colours, fonts, icons and themes. Keep the
   existing page layouts.**
 - Figma (`docs/figma/`): follow layout and structure of PID01, PID03, PID04, PID06 (AI switches
-  only) and PID10. Do NOT build PID02, PID05, PID07, PID08, PID09 (later sprints).
+  only) and PID10 for working features.
+- **UI prototype (branch `ui-prototype`):** PID02, PID05, PID06 (extended), PID07, PID08 and
+  PID09 exist as a clickable prototype on mock data. Every prototype page shows
+  "Preview – planned for Sprint X". Build only backlog stories; do not change how the
+  Sprint 1–2 screens work.
 
 ### Jira keys
 | Story | Jira | Story | Jira | Story | Jira |

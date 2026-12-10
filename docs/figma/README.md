@@ -12,16 +12,16 @@ truth for design.
 | PID | File | Screen | Sprint | Status in the web app |
 |---|---|---|---|---|
 | PID01 | `login.jpeg` | Login | 1 | Used for login, 2FA code, forgot password, reset/set password, account locked |
-| PID02 | `Dashboard.jpeg` | Dashboard | Later | Not built |
+| PID02 | `Dashboard.jpeg` | Dashboard | 6 | Clickable prototype (`ui-prototype` branch) |
 | PID03 | `live monitoring.jpeg` | Live monitoring | 2 | Used for single live view, 1x1 / 2x2 grid, full screen |
 | PID04 | `camera management 1.jpeg` | Cameras (list) | 1 + 2 | Used for the cameras list |
 | PID04 | `camera management.jpeg` | Camera setup (add / edit) | 1 + 2 | Used for add, edit, test, remove, status, location label, privacy mode, last seen |
-| PID05 | `zone configuration.jpeg` | Zone configuration | Later | Not built |
-| PID06 | `Ai setting.jpeg` | AI configuration | 2 | Only the per-camera AI feature switches (CM-05) |
-| PID07 | `event.jpeg` | Events | Later | Not built |
-| PID08 | `incident.jpeg` | Incident | Later | Not built |
-| PID08 | `incident history.jpeg` | Incident history | Later | Not built |
-| PID09 | `analytics.jpeg` | Analytics | Later | Not built |
+| PID05 | `zone configuration.jpeg` | Zone configuration | 3 | Clickable prototype (`ui-prototype` branch) |
+| PID06 | `Ai setting.jpeg` | AI configuration | 2 + 3–4 | Per-camera AI switches (CM-05); sensitivity, pipeline status, face-obscured switch as a prototype |
+| PID07 | `event.jpeg` | Events | 5 | Clickable prototype (`ui-prototype` branch) |
+| PID08 | `incident.jpeg` | Incident | 5 | Clickable prototype (`ui-prototype` branch) |
+| PID08 | `incident history.jpeg` | Incident history | 5 | Mobile-style layout; the web prototype uses `incident.jpeg` |
+| PID09 | `analytics.jpeg` | Analytics | 6 | Clickable prototype (`ui-prototype` branch) |
 | PID10 | `admin.jpeg` | Admin user management | 1 | Used for Homeowners list/detail, platform settings, audit log |
 
 Screens with no web design (profile, password, two-factor settings, properties) are styled to
@@ -52,3 +52,7 @@ Some design details are not part of the agreed scope and are intentionally not b
 - PID10 "Viewer" role and "Invite user" for other roles (the app has exactly two roles:
   Administrator and Homeowner).
 - Notifications bell and help icon in the top bar.
+- Prototype pages leave out design details that are not in a backlog story: PID02 "System
+  availability" and live tiles, PID05 "Event priority", PID06 confidence slider, loitering
+  seconds and camera scope, PID08 "Assignee" (one Homeowner per home), PID09 hourly activity
+  and priority distribution.
