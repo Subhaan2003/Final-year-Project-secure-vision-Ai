@@ -22,8 +22,9 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
 Menu items under **Security · preview**, **AI setup · preview** and **Reports · preview** (and
 **System · preview** for the Administrator) are a clickable prototype of later sprints. Each page
-says "Preview – planned for Sprint X" and "Demo data – not connected to the backend yet".
-Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**.
+shows a small **Preview** chip next to its title.
+Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**
+(mock mode only; open it by URL, no page links to it).
 Run the tests with `npm test`.
 
 ## Commands
@@ -53,11 +54,11 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 
 - sign in with the accounts made by `python -m app.cli seed-demo` (same emails and
   passwords as the mock accounts below);
-- emails are not shown at `/dev/mailbox` (mock only); read them with
+- `/dev/mailbox` does not exist (page not found); read emails with
   `python -m app.cli outbox` in the backend folder;
 - camera status comes from the simulated on-premises machine
-  (`python scripts/onprem_simulator.py`), and live view shows a test pattern until
-  MediaMTX is set up;
+  (`python scripts/onprem_simulator.py`), and live view shows a demo picture
+  (tagged "Demo video") until MediaMTX is set up;
 - the preview pages (Sprints 3–6) have no backend yet. Their requests are answered inside
   the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
   uses the signed-in Homeowner's real camera names (read from `GET /cameras`) and is kept
@@ -83,8 +84,8 @@ Mock-only behaviour to know about:
 - **Emails** (password reset, set-password links) are captured at `/dev/mailbox`.
 - **Camera simulation** on `/dev/mailbox`: make a camera offline, give it a wrong password,
   or interrupt its live stream for 6 seconds to see status changes and reconnection.
-- **Live video**: there is no MediaMTX yet, so feeds show a labelled grey test pattern
-  ("MOCK TEST PATTERN — not a camera feed") through the same player that will play WebRTC.
+- **Live video**: there is no MediaMTX yet, so feeds show a moving grey demo picture with a
+  small "Demo video" tag, through the same player that will play WebRTC.
 - **Camera connection test (CM-03)**: the mock imitates the on-premises machine and answers
   after about 2 seconds. A host containing `unreachable` or ending in `.invalid` times out,
   the camera password `wrong` is rejected, and anything else connects. These results are
@@ -113,8 +114,7 @@ Mock-only behaviour to know about:
 
 ### Clickable prototype (Sprints 3–6, demo data only)
 
-These pages show "Preview – planned for Sprint X" and "Demo data – not connected to the
-backend yet". Their data is generated in the browser (`src/mocks/preview/`), in both mock
+These pages show a small **Preview** chip next to the title. Their data is generated in the browser (`src/mocks/preview/`), in both mock
 and live mode; images are drawn placeholders, not real footage.
 
 | Route | Who | Sprint | Stories |

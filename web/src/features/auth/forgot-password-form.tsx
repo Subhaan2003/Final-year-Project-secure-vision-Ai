@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { requestPasswordReset } from "@/lib/api/endpoints/auth";
 import { ApiError } from "@/lib/api/errors";
-import { config } from "@/lib/config";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Enter your email.").pipe(z.email("Enter a valid email address.")),
@@ -44,15 +43,6 @@ export function ForgotPasswordForm() {
           If an account exists for <strong>{sentTo}</strong>, we have sent a link to reset the
           password. The link works once and expires in 15 minutes.
         </Alert>
-        {config.apiMode === "mock" && (
-          <p className="mt-4 text-sm text-text-muted">
-            Mock mode: emails are captured in the{" "}
-            <Link href="/dev/mailbox" className="font-medium text-accent hover:underline">
-              mock mailbox
-            </Link>
-            .
-          </p>
-        )}
         <Link
           href="/login"
           className="mt-6 inline-block text-sm font-medium text-accent hover:underline"

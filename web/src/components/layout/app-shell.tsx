@@ -19,7 +19,6 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
-  TriangleAlert,
   UserRound,
   Users,
   Video,
@@ -31,7 +30,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Role } from "@/lib/api/types";
 import { homePathFor, useAuth } from "@/lib/auth/auth-context";
-import { config } from "@/lib/config";
 import { ThemeSwitch } from "@/lib/theme/theme-switch";
 
 interface NavItem {
@@ -282,20 +280,6 @@ function UserMenu() {
   );
 }
 
-/** Mock-mode notice: thin warning-tinted bar (DESIGN.md section 6). */
-export function MockBanner() {
-  if (config.apiMode !== "mock") return null;
-  return (
-    <p className="flex items-center justify-center gap-2 border-b border-warning/25 bg-warning/12 px-4 py-1 text-center text-xs text-text">
-      <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
-      Mock API mode: data and results are simulated in this browser.
-      <Link href="/dev/mailbox" className="font-medium text-accent underline">
-        Mock tools
-      </Link>
-    </p>
-  );
-}
-
 /** Signed-in layout: sidebar, glass top bar, content. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
@@ -343,7 +327,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <MockBanner />
         <header className="glass sticky top-0 z-30 flex h-16 items-center gap-3 border-x-0 border-t-0 px-4 lg:px-8">
           <button
             type="button"

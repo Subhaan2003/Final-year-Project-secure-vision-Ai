@@ -124,7 +124,7 @@ export function AiSettingsScreen() {
 
   return (
     <>
-      <PreviewHeader sprint="3–4" title="AI settings" description="Choose how each camera detects. You stay in control." />
+      <PreviewHeader title="AI settings" description="Choose how each camera detects. You stay in control." />
       <Alert tone="info" title="AI assists. People decide." className="mb-6">
         Every detection starts as potential and waits for your review. Accuracy depends on lighting, placement and the scene.
       </Alert>

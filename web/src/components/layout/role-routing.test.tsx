@@ -59,6 +59,9 @@ describe("role-based routing (UP-03)", () => {
       "Audit log",
     ]);
     expect(within(nav).getByRole("link", { name: "Homeowners" })).toHaveAttribute("aria-current", "page");
+    // No developer banner or links to the mock tools, even in mock mode.
+    expect(document.body.textContent).not.toMatch(/mock|simulat/i);
+    expect(document.querySelector('a[href^="/dev/"]')).toBeNull();
   });
 
   it("blocks a Homeowner from the Administrator area", async () => {

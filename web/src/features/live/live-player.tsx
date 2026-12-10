@@ -60,7 +60,7 @@ const iconButton = "rounded-[var(--radius-button)] p-1.5 text-current hover:bg-c
 
 /**
  * One camera feed (DESIGN.md video tile). Plays the gateway stream in a
- * <video>; in mock mode the same element shows a labelled local test pattern.
+ * <video>; until MediaMTX is set up the same element shows a local demo picture.
  */
 export function LivePlayer({
   cameraId,
@@ -136,8 +136,8 @@ export function LivePlayer({
         {/* Top-left: status badge on a solid backing so it stays readable over video. */}
         {badgeFor[state] && <div className="absolute top-3 left-3 rounded-full bg-surface">{badgeFor[state]}</div>}
         {protocol === "mock" && state === "live" && (
-          <span className="absolute top-3 right-3 rounded-full border border-warning/50 bg-surface px-2 py-0.5 text-xs font-medium text-text">
-            Mock feed
+          <span className="absolute top-3 right-3 rounded-full bg-video-scrim px-2 py-0.5 text-[11px] font-medium text-on-video">
+            Demo video
           </span>
         )}
 

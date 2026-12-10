@@ -23,25 +23,27 @@ const homeowner = (ui: ReactElement) => renderSignedIn("usr_ayesha", ui);
 
 describe("prototype pages", () => {
   it.each([
-    ["Dashboard", <Dashboard key="d" />, "6"],
-    ["Events", <EventsList key="e" />, "5"],
-    ["Daily timeline", <DailyTimeline key="t" />, "5"],
-    ["Notifications", <NotificationsList key="n" />, "6"],
-    ["Notification settings", <NotificationSettingsScreen key="ns" />, "6"],
-    ["Zones", <ZonesScreen key="z" />, "3"],
-    ["AI settings", <AiSettingsScreen key="a" />, "3–4"],
-    ["Analytics", <AnalyticsScreen key="an" />, "6"],
-    ["Evidence retention", <RetentionScreen key="r" />, "5"],
-  ])("%s shows the preview label", async (title, ui, sprint) => {
+    ["Dashboard", <Dashboard key="d" />],
+    ["Events", <EventsList key="e" />],
+    ["Daily timeline", <DailyTimeline key="t" />],
+    ["Notifications", <NotificationsList key="n" />],
+    ["Notification settings", <NotificationSettingsScreen key="ns" />],
+    ["Zones", <ZonesScreen key="z" />],
+    ["AI settings", <AiSettingsScreen key="a" />],
+    ["Analytics", <AnalyticsScreen key="an" />],
+    ["Evidence retention", <RetentionScreen key="r" />],
+  ])("%s shows only a small Preview chip, no developer notes", async (title, ui) => {
     await homeowner(ui);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText(`Preview – planned for Sprint ${sprint}`)).toBeInTheDocument();
+    expect(screen.getByText("Preview")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/planned for Sprint|Demo data|mock|simulat/i);
   });
 
   it("System health is labelled and shows each machine (DR-04)", async () => {
     await renderSignedIn("usr_admin", <SystemHealthScreen />);
-    expect(screen.getByText("Preview – planned for Sprint 6")).toBeInTheDocument();
+    expect(screen.getByText("Preview")).toBeInTheDocument();
     expect(await screen.findByText("Bilal Ahmed")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/mock|simulat/i);
     expect(screen.getByText("No heartbeat. The machine may be off or offline.")).toBeInTheDocument();
   });
 

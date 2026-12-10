@@ -5,7 +5,6 @@ import {
   CircleX,
   Clock,
   Flame,
-  FlaskConical,
   Hourglass,
   Pentagon,
   PersonStanding,
@@ -29,44 +28,38 @@ import {
 } from "@/lib/api/preview-types";
 
 /**
- * "Preview – planned for Sprint X" plus a demo-data note: shown on every
- * prototype page so nobody mistakes a clickable preview (demo data kept in
- * the browser) for a finished feature.
+ * Small "Preview" chip beside the title of every prototype page, so nobody
+ * mistakes a clickable preview (demo data kept in the browser) for a
+ * finished feature.
  */
-export function PreviewLabel({ sprint }: { sprint: string }) {
+export function PreviewChip() {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-text">
-        <FlaskConical className="size-3.5 text-accent" aria-hidden="true" />
-        Preview – planned for Sprint {sprint}
-      </p>
-      <p className="text-xs text-text-muted">Demo data – not connected to the backend yet</p>
-    </div>
+    <span className="inline-flex shrink-0 items-center rounded-full border border-border px-2 py-0.5 align-middle text-[11px] font-medium text-text-muted">
+      Preview
+    </span>
   );
 }
 
-/** Page header for a preview page: the preview label above the usual title row. */
+/** Page header for a preview page: title with the Preview chip, description and actions. */
 export function PreviewHeader({
-  sprint,
   title,
   description,
   actions,
 }: {
-  sprint: string;
   title: string;
   description?: string;
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6">
-      <PreviewLabel sprint={sprint} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight text-text">{title}</h1>
-          {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
+          <PreviewChip />
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
       </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }

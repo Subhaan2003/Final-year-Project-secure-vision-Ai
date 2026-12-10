@@ -101,7 +101,6 @@ export function EventsList() {
   return (
     <>
       <PreviewHeader
-        sprint="5"
         title="Events"
         description="Everything the AI flagged as potential. You decide what is real."
         actions={

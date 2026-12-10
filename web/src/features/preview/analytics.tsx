@@ -74,7 +74,6 @@ export function AnalyticsScreen() {
   return (
     <>
       <PreviewHeader
-        sprint="6"
         title="Analytics"
         description="Patterns across your property."
         actions={

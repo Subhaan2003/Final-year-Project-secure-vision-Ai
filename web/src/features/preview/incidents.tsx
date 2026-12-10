@@ -125,7 +125,7 @@ export function IncidentsLayout({ children }: { children: ReactNode }) {
   const showingDetail = pathname !== "/homeowner/incidents";
   return (
     <>
-      <PreviewHeader sprint="5" title="Incidents" description="Keep every follow-up organised and accountable." />
+      <PreviewHeader title="Incidents" description="Keep every follow-up organised and accountable." />
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <div className={showingDetail ? "hidden lg:block" : ""}>
           <IncidentList />

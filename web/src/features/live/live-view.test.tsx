@@ -58,6 +58,9 @@ describe("live view page (LM-01)", () => {
     expect(await screen.findByText("Live")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Live: Front gate" })).toBeInTheDocument();
     expect(container.querySelector("[data-feed-state]")).toHaveAttribute("data-feed-state", "live");
+    // The demo picture is marked with one small tag; no developer wording.
+    expect(screen.getByText("Demo video")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/mock|test pattern|gateway/i);
     server.events.removeAllListeners();
     const all = seen.join("\n") + container.innerHTML;
     expect(all).not.toMatch(/rtsps?:\/\//);

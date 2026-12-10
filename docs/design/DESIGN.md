@@ -156,9 +156,12 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
   outline, which turns into `--color-focus-ring` on focus.
 - Errors in `--color-danger`, below the field, with an icon.
 
-### Mock API banner
-- Thin bar. `--color-warning` at 12% opacity as background, `--color-warning`
-  text and icon. Not a dark brown block.
+### No developer text on screens
+- No mock-mode banner and no links to developer tools on normal pages.
+- Preview (not yet built) pages: one small pill chip "Preview" beside the page title,
+  `--color-border` outline and `--color-text-muted` text. No banner.
+- Demo video (until MediaMTX exists): one small "Demo video" pill at the top-right of the
+  tile, `--color-on-video` text on `--color-video-scrim`. No text drawn over the video.
 
 ---
 

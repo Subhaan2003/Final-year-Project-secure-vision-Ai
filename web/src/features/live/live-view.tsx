@@ -43,8 +43,8 @@ export function LiveView() {
       <div className="max-w-5xl">
         <LivePlayer key={c.id} cameraId={c.id} name={c.name} location={c.location_label} privacy={c.privacy_mode} />
         <p className="mt-3 text-xs text-text-muted">
-          Video comes through the gateway at your home with a 5-minute access token. Your browser never
-          receives the camera&apos;s address or password. Audio is off.
+          Video is streamed securely from your home. Your browser never receives the camera&apos;s address
+          or password. Audio is off.
         </p>
       </div>
     </>

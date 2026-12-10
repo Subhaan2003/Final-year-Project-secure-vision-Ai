@@ -37,7 +37,6 @@ export function Dashboard() {
   return (
     <>
       <PreviewHeader
-        sprint="6"
         title="Dashboard"
         description="Your home, at a glance."
         actions={

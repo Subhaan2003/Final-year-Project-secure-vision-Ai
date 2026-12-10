@@ -41,7 +41,6 @@ export function SystemHealthScreen() {
   return (
     <>
       <PreviewHeader
-        sprint="6"
         title="System health"
         description="Status of the cloud services and the machines in each home. Video never reaches the cloud."
       />
@@ -56,7 +55,7 @@ export function SystemHealthScreen() {
       {h && (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            <ServiceCard icon={<Server className="size-[18px] text-text-muted" aria-hidden="true" />} title="Backend API" state={h.api.state}>
+            <ServiceCard icon={<Server className="size-[18px] text-text-muted" aria-hidden="true" />} title="Application server" state={h.api.state}>
               <Item label="Response time">{h.api.response_ms} ms</Item>
               <Item label="Version">{h.api.version}</Item>
             </ServiceCard>
@@ -115,7 +114,7 @@ export function SystemHealthScreen() {
             )}
           </Card>
           <p className="mt-4 text-xs text-text-muted">
-            Checked <RelativeTime iso={h.checked_at} />. Refreshes every 15 seconds. Values are simulated in mock mode.
+            Checked <RelativeTime iso={h.checked_at} />. Refreshes every 15 seconds.
           </p>
         </>
       )}

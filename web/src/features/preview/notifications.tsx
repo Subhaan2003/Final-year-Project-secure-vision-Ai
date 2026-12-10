@@ -50,7 +50,6 @@ export function NotificationsList() {
   return (
     <>
       <PreviewHeader
-        sprint="6"
         title="Notifications"
         description="Alerts sent to your phone and this browser."
         actions={
@@ -191,7 +190,7 @@ export function NotificationSettingsScreen() {
         Notifications
       </Link>
       <div className="mt-3">
-        <PreviewHeader sprint="6" title="Notification settings" description="Choose which events send you an alert." />
+        <PreviewHeader title="Notification settings" description="Choose which events send you an alert." />
       </div>
       {settings.isPending && <SkeletonRows rows={4} />}
       {settings.isError && <Alert tone="error">{errorMessage(settings.error)}</Alert>}

@@ -60,7 +60,7 @@ export function DailyTimeline() {
         Events
       </Link>
       <div className="mt-3">
-        <PreviewHeader sprint="5" title="Daily timeline" description="What happened when, across all your cameras." />
+        <PreviewHeader title="Daily timeline" description="What happened when, across all your cameras." />
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">

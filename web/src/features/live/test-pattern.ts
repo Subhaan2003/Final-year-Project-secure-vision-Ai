@@ -1,7 +1,7 @@
 /**
- * MOCK ONLY: a locally drawn test pattern that stands in for a camera feed
- * until MediaMTX exists. It is clearly labelled so nobody mistakes it for a
- * real camera. Rendered into a canvas whose stream feeds the same <video>
+ * DEMO ONLY: a locally drawn picture that stands in for a camera feed until
+ * MediaMTX exists. The video tile marks it with a small "Demo video" tag so
+ * nobody mistakes it for a real camera. Rendered into a canvas whose stream feeds the same <video>
  * element the real WebRTC stream will use.
  */
 const SHADES = ["#e6eaed", "#9aa6b1", "#6b7783", "#2c3843", "#212b35", "#182028"];
@@ -25,16 +25,6 @@ export function drawTestPattern(
   ctx.fillStyle = "#14958f";
   ctx.fillRect(x, 0, 6, height);
 
-  // Centred label; the tile's own caption shows the camera name and time.
-  const text = "MOCK TEST PATTERN — not a camera feed";
-  ctx.font = `600 ${Math.round(height * 0.055)}px sans-serif`;
-  const w = ctx.measureText(text).width;
-  const boxH = height * 0.12;
-  ctx.fillStyle = "rgba(11, 12, 14, 0.85)";
-  ctx.fillRect((width - w) / 2 - 16, height * 0.4, w + 32, boxH);
-  ctx.fillStyle = "#edeef0";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, (width - w) / 2, height * 0.4 + boxH / 2);
 }
 
 /** Starts drawing into a canvas and returns its stream, or null if unsupported (e.g. tests). */

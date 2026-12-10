@@ -14,7 +14,7 @@ export function RetentionScreen() {
   const info = useQuery({ queryKey: ["retention"], queryFn: insightsApi.retention });
   return (
     <>
-      <PreviewHeader sprint="5" title="Evidence retention" description="How long snapshots and clips are kept." />
+      <PreviewHeader title="Evidence retention" description="How long snapshots and clips are kept." />
       {info.isPending && <SkeletonRows rows={3} />}
       {info.isError && <Alert tone="error">{errorMessage(info.error)}</Alert>}
       {info.data && (

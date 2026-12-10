@@ -584,7 +584,7 @@ const healthHandlers = [
     });
     return HttpResponse.json<SystemHealth>({
       checked_at: iso(now),
-      api: { state: "healthy", response_ms: 42, version: "0.1.0-mock" },
+      api: { state: "healthy", response_ms: 42, version: "0.1.0" },
       database: { state: "healthy", response_ms: 6, connections: 4, max_connections: 20 },
       machines,
     });

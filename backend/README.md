@@ -18,7 +18,7 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | Sign-in, lockout, sessions, 2FA, password links, roles, profiles, properties, cameras, privacy mode, audit log, settings | **Real** (Supabase Auth + PostgreSQL) |
 | Camera credentials | **Real**: Fernet-encrypted, never returned to web or mobile |
 | Live-view tokens (5 minutes, one camera, owner check) | **Real** |
-| Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a test pattern. |
+| Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a demo picture tagged "Demo video". |
 | Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). |
 | Emails (set-password, reset) | **Outbox table** (team decision: no email provider yet). Read with `python -m app.cli outbox`. |
 | Evidence storage (private bucket, signed URLs, retention cleanup) | **Real**. Events themselves are Sprint 5. |

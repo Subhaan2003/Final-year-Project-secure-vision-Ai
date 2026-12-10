@@ -20,7 +20,7 @@ import {
   type Severity,
 } from "@/lib/api/preview-types";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
-import { PreviewLabel, ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
+import { PreviewChip, ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
 import { zonesQuery } from "./queries";
 import { EventMedia } from "./scene";
 
@@ -230,12 +230,14 @@ export function EventDetail() {
         Events
       </Link>
       <div className="mt-3 mb-6">
-        <PreviewLabel sprint="5" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-text">
-              <span className="font-mono">{e.id}</span> / {EVENT_LABELS[e.type]}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-text">
+                <span className="font-mono">{e.id}</span> / {EVENT_LABELS[e.type]}
+              </h1>
+              <PreviewChip />
+            </div>
             <p className="mt-1 text-sm text-text-muted">Review the evidence before taking action.</p>
           </div>
           <ReviewBadge status={e.review.status} type={e.type} />

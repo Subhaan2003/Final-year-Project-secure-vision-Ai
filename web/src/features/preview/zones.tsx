@@ -422,7 +422,7 @@ export function ZonesScreen() {
 
   return (
     <>
-      <PreviewHeader sprint="3" title="Zones" description="Mark the areas and lines that matter at each camera." />
+      <PreviewHeader title="Zones" description="Mark the areas and lines that matter at each camera." />
       {cameras.isError && <Alert tone="error">{errorMessage(cameras.error)}</Alert>}
       {cameras.isPending && <Skeleton className="aspect-video w-full max-w-4xl rounded-[var(--radius-card)]" />}
       {cameras.data?.length === 0 && (
