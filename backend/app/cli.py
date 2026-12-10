@@ -10,6 +10,7 @@
 
 import argparse
 import getpass
+import logging
 import sys
 import uuid
 from collections.abc import Sequence
@@ -207,6 +208,7 @@ def cmd_outbox(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Secure Vision AI backend tools")
     sub = parser.add_subparsers(dest="command", required=True)
 

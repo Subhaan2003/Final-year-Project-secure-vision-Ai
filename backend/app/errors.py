@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("app")
@@ -89,6 +90,13 @@ def install_error_handlers(app: FastAPI) -> None:
         code = _STATUS_CODES.get(exc.status_code, "UNKNOWN_ERROR")
         message = "Not found." if exc.status_code in (404, 405) else str(exc.detail)
         return JSONResponse(error_body(code, message), status_code=exc.status_code)
+
+    @app.exception_handler(OperationalError)
+    async def _database_down(_: Request, exc: OperationalError) -> JSONResponse:
+        # e.g. the database host cannot be reached. Answered like other errors (with CORS headers).
+        log.warning("Database not reachable: %s", type(exc.orig).__name__ if exc.orig else "unknown")
+        return JSONResponse(error_body("SERVER_ERROR", "The service is not available right now. Please try again."),
+                            503)
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, exc: Exception) -> JSONResponse:

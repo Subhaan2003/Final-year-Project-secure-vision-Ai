@@ -19,6 +19,8 @@ API_PREFIX = "/api/v1"
 def create_app() -> FastAPI:
     settings = get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # httpx logs every Supabase request URL at INFO; keep only problems.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     app = FastAPI(
         title="Secure Vision AI API",
         version="0.2.0",

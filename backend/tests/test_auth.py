@@ -193,3 +193,19 @@ def test_2fa_step_expires_after_5_minutes(client: TestClient, homeowner: Account
     clock.advance(timedelta(minutes=5, seconds=1))
     res = client.post(f"{API}/auth/login/totp", json={"mfa_token": mfa_token, "code": totp_code(supabase, homeowner)})
     assert res.status_code == 401 and res.json()["error"]["code"] == "MFA_EXPIRED"
+
+
+def test_database_outage_is_a_503_with_cors_headers(client: TestClient, homeowner: Account,
+                                                     monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from sqlalchemy.exc import OperationalError
+
+    import app.routers.auth as auth_routes
+
+    def broken(*_: object, **__: object) -> None:
+        raise OperationalError("SELECT 1", {}, Exception("failed to resolve host"))
+
+    monkeypatch.setattr(auth_routes, "_find_by_email", broken)
+    res = client.post(f"{API}/auth/login", json={"email": homeowner.email, "password": "x"},
+                      headers={"Origin": "http://localhost:3000"})
+    assert res.status_code == 503 and res.json()["error"]["code"] == "SERVER_ERROR"
+    assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
