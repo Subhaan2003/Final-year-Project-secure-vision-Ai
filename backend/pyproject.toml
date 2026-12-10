@@ -1,0 +1,66 @@
+[project]
+name = "secure-vision-backend"
+version = "0.2.0"
+description = "Secure Vision AI - FastAPI backend (Sprint 1-2 stories)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy>=2.0.36",
+  "psycopg[binary]>=3.2",
+  "alembic>=1.14",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "email-validator>=2.2",
+  "httpx>=0.28",
+  "cryptography>=44",
+  "pyotp>=2.9",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "mypy>=1.13",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -m 'not smoke'"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
+markers = [
+  "smoke: talks to the REAL Supabase project; run by hand with RUN_SUPABASE_SMOKE=1",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = [
+  "S101",  # assert is fine in tests
+  "B008",  # FastAPI Depends() in defaults
+  "RUF001", "RUF002", "RUF003",  # typographic quotes in user-facing messages are intended
+]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S311", "E501"]
+"alembic/versions/**" = ["E501", "W291", "RUF005"]
+"scripts/**" = ["S311", "S105"]  # demo rule compares with the literal "wrong"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/versions"]
+
+[[tool.mypy.overrides]]
+module = ["pyotp.*"]
+ignore_missing_imports = true

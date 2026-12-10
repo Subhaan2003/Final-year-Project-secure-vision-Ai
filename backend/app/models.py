@@ -1,0 +1,332 @@
+"""Database tables (public schema). Changes go through Alembic migrations.
+
+Users live in Supabase Auth (auth.users); `profiles.id` is the same id.
+Secrets are never stored in plain text:
+- camera RTSP URL / username / password: Fernet-encrypted (CAMERA_CREDENTIALS_KEY);
+- Supabase session tokens kept for 2FA steps: Fernet-encrypted (SESSION_ENCRYPTION_KEY);
+- our own session, link, stream and machine tokens: only their SHA-256 hash.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from app import clock
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _uuid() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _ts(nullable: bool = False) -> Mapped[Any]:
+    return mapped_column(DateTime(timezone=True), nullable=nullable, default=None if nullable else clock.now)
+
+
+class Profile(Base):
+    """One row per Supabase Auth user (same id)."""
+
+    __tablename__ = "profiles"
+    __table_args__ = (
+        CheckConstraint("role in ('Administrator','Homeowner')", name="role_valid"),
+        CheckConstraint("status in ('invited','active','deactivated')", name="status_valid"),
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    full_name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    phone: Mapped[str] = mapped_column(String(25), default="")
+    status: Mapped[str] = mapped_column(String(20), default="invited")
+    password_set_at: Mapped[datetime | None] = _ts(nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Supabase MFA factor ids (verified one, and one waiting for its first code).
+    totp_factor_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    totp_pending_factor_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = _ts(nullable=True)
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    preferences: Mapped["UserPreferences"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan", lazy="joined"
+    )
+
+
+class UserPreferences(Base):
+    """LM-06: settings that follow the user across logins and devices."""
+
+    __tablename__ = "user_preferences"
+    __table_args__ = (CheckConstraint("live_layout in ('1x1','2x2')", name="live_layout_valid"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    live_layout: Mapped[str] = mapped_column(String(3), default="2x2")
+    user: Mapped[Profile] = relationship(back_populates="preferences")
+
+
+class UserSession(Base):
+    """A signed-in browser: 15-minute access token + 7-day refresh token (hashes only)."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    access_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    refresh_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    access_expires_at: Mapped[datetime] = _ts()
+    refresh_expires_at: Mapped[datetime] = _ts()
+    # The matching Supabase session (needed for 2FA setup), encrypted.
+    supabase_access_enc: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    supabase_refresh_enc: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    supabase_expires_at: Mapped[datetime | None] = _ts(nullable=True)
+    created_at: Mapped[datetime] = _ts()
+
+
+class MfaChallenge(Base):
+    """Login step 2 (UP-10): password was right, waiting for the 2FA code. 5 minutes."""
+
+    __tablename__ = "mfa_challenges"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    factor_id: Mapped[str] = mapped_column(String(64))
+    supabase_access_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    supabase_refresh_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = _ts()
+
+
+class PasswordLink(Base):
+    """UP-02 / UP-07 set-password and reset links: single use, 15 minutes."""
+
+    __tablename__ = "password_links"
+    __table_args__ = (CheckConstraint("purpose in ('set','reset')", name="purpose_valid"),)
+
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(10))
+    # Supabase verification type for the token ("invite" or "recovery").
+    supabase_type: Mapped[str] = mapped_column(String(20))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = _ts()
+    used_at: Mapped[datetime | None] = _ts(nullable=True)
+    created_at: Mapped[datetime] = _ts()
+
+
+class OutboxEmail(Base):
+    """Captured outgoing email (team decision: no real provider yet)."""
+
+    __tablename__ = "outbox_emails"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    to_email: Mapped[str] = mapped_column(String(254))
+    subject: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    link: Mapped[str] = mapped_column(Text)
+    sent_at: Mapped[datetime] = _ts()
+
+
+class LoginAttempt(Base):
+    """Every sign-in attempt (UP-08). The lock itself is on the profile."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), default=None, index=True
+    )
+    email: Mapped[str] = mapped_column(String(254))
+    step: Mapped[str] = mapped_column(String(10))  # "password" or "totp"
+    success: Mapped[bool] = mapped_column(Boolean)
+    reason: Mapped[str] = mapped_column(String(40), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    at: Mapped[datetime] = _ts()
+
+
+class AuditEntry(Base):
+    __tablename__ = "audit_log"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    at: Mapped[datetime] = _ts()
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL"), default=None
+    )
+    actor_name: Mapped[str] = mapped_column(String(100))
+    action: Mapped[str] = mapped_column(String(40))
+    target_type: Mapped[str] = mapped_column(String(20))
+    target_id: Mapped[str | None] = mapped_column(String(64), default=None, index=True)
+    target_label: Mapped[str] = mapped_column(String(400))
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class PlatformSettings(Base):
+    """UP-06: a single row (id = 1). Ranges are also enforced by the database."""
+
+    __tablename__ = "platform_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("retention_days between 7 and 90", name="retention_range"),
+        CheckConstraint("session_idle_timeout_minutes between 15 and 120", name="idle_range"),
+        CheckConstraint("alert_cooldown_minutes between 1 and 30", name="cooldown_range"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    retention_days: Mapped[int] = mapped_column(Integer, default=30)
+    session_idle_timeout_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    alert_cooldown_minutes: Mapped[int] = mapped_column(Integer, default=5)
+    updated_at: Mapped[datetime] = _ts()
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL"), default=None
+    )
+
+
+class Property(Base):
+    __tablename__ = "properties"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    address: Mapped[str] = mapped_column(String(200))
+    city: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+
+class Camera(Base):
+    __tablename__ = "cameras"
+    __table_args__ = (
+        CheckConstraint("status in ('online','offline','error')", name="status_valid"),
+        CheckConstraint(
+            "error_reason is null or error_reason in ('no_response','wrong_password')",
+            name="error_reason_valid",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    property_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(60))
+    location_label: Mapped[str | None] = mapped_column(String(40), default=None)
+    # Reported by the on-premises machine (CM-04, CM-10).
+    status: Mapped[str] = mapped_column(String(10), default="offline")
+    last_seen_at: Mapped[datetime | None] = _ts(nullable=True)
+    error_reason: Mapped[str | None] = mapped_column(String(20), default=None)
+    privacy_mode: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    property: Mapped[Property] = relationship(lazy="joined")
+    credentials: Mapped["CameraCredentials | None"] = relationship(
+        cascade="all, delete-orphan", uselist=False, lazy="joined"
+    )
+    ai: Mapped["AiSettings"] = relationship(cascade="all, delete-orphan", uselist=False, lazy="joined")
+
+
+class CameraCredentials(Base):
+    """CM-01: encrypted with Fernet. Never returned by any endpoint for web or mobile."""
+
+    __tablename__ = "camera_credentials"
+
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True)
+    rtsp_url_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    username_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    password_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = _ts()
+
+
+class AiSettings(Base):
+    """CM-05: the four AI switches. Entry and suspicious activity need person tracking."""
+
+    __tablename__ = "ai_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "person_tracking or (not unauthorized_entry and not suspicious_activity)",
+            name="needs_person_tracking",
+        ),
+    )
+
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True)
+    person_tracking: Mapped[bool] = mapped_column(Boolean, default=True)
+    unauthorized_entry: Mapped[bool] = mapped_column(Boolean, default=True)
+    suspicious_activity: Mapped[bool] = mapped_column(Boolean, default=True)
+    fire_smoke: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class CameraJob(Base):
+    """CM-03 connection test or CM-06 connection change, done by the on-premises machine."""
+
+    __tablename__ = "camera_jobs"
+    __table_args__ = (
+        CheckConstraint("kind in ('test','connection_change')", name="kind_valid"),
+        CheckConstraint("status in ('pending','success','failed')", name="status_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    message: Mapped[str] = mapped_column(String(300), default="")
+    # CM-06 only: the new details, encrypted, deleted once the test is done.
+    candidate_rtsp_url_enc: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    candidate_username_enc: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    candidate_password_enc: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    requested_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = _ts(nullable=True)
+
+
+class StreamToken(Base):
+    """LM-04: 5-minute live-view token for one camera and one viewer."""
+
+    __tablename__ = "stream_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = _ts()
+
+
+class OnPremMachine(Base):
+    """The on-premises machine of one property. Signs its calls with a token (hash stored)."""
+
+    __tablename__ = "onprem_machines"
+
+    id: Mapped[uuid.UUID] = _uuid()
+    property_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(60))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    last_seen_at: Mapped[datetime | None] = _ts(nullable=True)
+    created_at: Mapped[datetime] = _ts()
+
+
+class EvidenceFile(Base):
+    """A snapshot or short clip in the private Storage bucket (the events feature is Sprint 5)."""
+
+    __tablename__ = "evidence_files"
+    __table_args__ = (CheckConstraint("kind in ('snapshot','clip')", name="kind_valid"),)
+
+    id: Mapped[uuid.UUID] = _uuid()
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    storage_path: Mapped[str] = mapped_column(String(300), unique=True)
+    content_type: Mapped[str] = mapped_column(String(40))
+    captured_at: Mapped[datetime] = _ts()

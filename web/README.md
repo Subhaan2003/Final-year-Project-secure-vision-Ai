@@ -45,6 +45,17 @@ Copy `.env.example` to `.env.local`. One setting picks the API:
 
 `NEXT_PUBLIC_*` values are baked in at build time, so rebuild after changing them.
 
+To run in live mode, start the backend first (see [backend/README.md](../backend/README.md)),
+set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In live mode:
+
+- sign in with the accounts made by `python -m app.cli seed-demo` (same emails and
+  passwords as the mock accounts below);
+- emails are not shown at `/dev/mailbox` (mock only); read them with
+  `python -m app.cli outbox` in the backend folder;
+- camera status comes from the simulated on-premises machine
+  (`python scripts/onprem_simulator.py`), and live view shows a test pattern until
+  MediaMTX is set up.
+
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
 

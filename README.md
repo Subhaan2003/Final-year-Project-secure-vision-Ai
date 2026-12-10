@@ -18,7 +18,10 @@ the home and raises alerts for:
 
 | Runs on-premises (in the home) | Runs in the cloud |
 |---|---|
-| AI pipeline (OpenCV / PyTorch), raw video processing, MediaMTX streaming gateway | Web app (Next.js), backend API (FastAPI), PostgreSQL |
+| AI pipeline (OpenCV / PyTorch), raw video processing, MediaMTX streaming gateway | Web app (Next.js), backend API (FastAPI), Supabase (PostgreSQL, Auth, Storage) |
+
+The web app talks only to the FastAPI backend. FastAPI uses Supabase for the database,
+sign-in (incl. 2FA) and private file storage; the browser never talks to Supabase directly.
 
 Web and mobile clients never receive RTSP URLs or camera credentials. Camera credentials
 are stored encrypted on the server. Live view uses 5-minute tokens.
@@ -30,9 +33,9 @@ create Homeowner accounts.
 
 | Folder | Contents | Status |
 |---|---|---|
-| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1 done, Sprint 2 in progress |
+| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1–2 screens done |
 | `mobile/` | Expo app for Homeowners | planned |
-| `backend/` | FastAPI API + PostgreSQL migrations | planned |
+| [`backend/`](backend/) | FastAPI API, Alembic migrations, Supabase Auth/Storage | Sprint 1–2 stories |
 | `ai-pipeline/` | On-premises AI processing | planned |
 | `docs/` | Architecture and API notes | planned |
 
@@ -48,7 +51,8 @@ npm run dev                  # http://localhost:3000
 npm test                     # unit/component tests
 ```
 
-See [web/README.md](web/README.md) for mock vs live API mode.
+See [web/README.md](web/README.md) for mock vs live API mode, and
+[backend/README.md](backend/README.md) to run the real backend.
 
 ## Workflow
 

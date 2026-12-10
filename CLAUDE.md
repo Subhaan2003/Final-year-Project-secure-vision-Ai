@@ -40,6 +40,19 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
 | Streaming gateway | MediaMTX (WebRTC/HLS) |
 | Push notifications | Firebase Cloud Messaging |
 
+### Backend architecture (branch `backend`, confirmed by the team)
+- **Supabase** provides PostgreSQL (database), Auth (login, password reset, TOTP 2FA) and
+  Storage (event snapshots and short clips, private bucket `evidence`).
+- **FastAPI (Python 3.12) in `/backend` is the only API the web app talks to.** It keeps the
+  same API contract as the mock, so switching `NEXT_PUBLIC_API_MODE` from `mock` to `live`
+  is the only change in the web app.
+- FastAPI uses the Supabase **secret key (server side only)** for Auth admin actions and
+  Storage, and **SQLAlchemy + Alembic** migrations for the database (`DATABASE_URL`).
+  Never use the Supabase Data API (it is off).
+- The browser never talks to Supabase directly and never sees the secret key.
+- RLS is on for all public tables, with no public policies.
+- Supabase public sign-up is off; email auth and TOTP MFA are on.
+
 ### Security rules
 - Web and mobile clients must **NEVER** receive RTSP URLs or camera credentials
   (not in API responses, logs sent to clients, error messages, or URLs).

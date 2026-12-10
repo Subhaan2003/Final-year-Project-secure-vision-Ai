@@ -1,0 +1,13 @@
+# Local PostgreSQL for the automated tests ONLY (never the real Supabase project).
+#   docker compose -f docker-compose.test.yml up -d
+services:
+  postgres-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: securevision_test
+    ports:
+      - "127.0.0.1:54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
