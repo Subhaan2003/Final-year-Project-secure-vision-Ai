@@ -45,7 +45,9 @@ Copy `.env.example` to `.env.local`. One setting picks the API:
   inside the browser. No backend is needed. The mock follows the same rules as the real
   backend (lockout, token expiry, role checks), so screens can be built and tested first.
 - `NEXT_PUBLIC_API_MODE=live`: calls go to the FastAPI backend at
-  `NEXT_PUBLIC_API_BASE_URL`.
+  `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000/api/v1`).
+
+With no `.env.local` at all the app runs in mock mode and needs no backend.
 
 `NEXT_PUBLIC_*` values are baked in at build time, so rebuild after changing them.
 
@@ -66,6 +68,30 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
+
+## Deploy to Vercel
+
+There is no hosted backend yet, so the Vercel site runs in **mock mode**: all data is
+demo data kept in each visitor's browser, and no secrets or backend are needed.
+
+In Vercel, choose **Add New → Project**, import this GitHub repository and set:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Root Directory | `web` |
+| Framework Preset | Next.js |
+| Build / Install / Output commands | leave the defaults (`npm run build`, `npm install`, `.next`) |
+| Node.js version | 24.x |
+| Environment variable | `NEXT_PUBLIC_API_MODE` = `mock` |
+
+Do not set `NEXT_PUBLIC_API_BASE_URL` and do not add any Supabase values: the web app
+never uses them. Sign in with the mock accounts below.
+
+Live mode needs the FastAPI backend hosted somewhere public (HTTPS) first. Then set
+`NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=https://<backend>/api/v1` in
+Vercel, set the backend's `WEB_ORIGIN` to the Vercel address, and redeploy (these values
+are built in, so a change needs a new deployment).
 
 ## Mock accounts (mock mode only)
 
