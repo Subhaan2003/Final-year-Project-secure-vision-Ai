@@ -152,7 +152,7 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
     Links ("Show", "Forgot password?") use `--color-accent`. Buttons are glass; pressed
     buttons darken slightly.
   - No theme switch on the auth pages (they are always dark); it is in the app after
-    sign-in. The badge above the heading uses `glass-pill`.
+    sign-in. The badge above the heading ("AI-powered home security") uses `glass-pill`.
   - All card text meets WCAG AA even over a white picture (checked at 4.8:1 or more).
   - Mobile: only the logo sits above the card; the card fills the width minus 16px each side.
 - **Hover lift** (`hover-lift`) on cards, banners (alerts), chips, tags and badges:

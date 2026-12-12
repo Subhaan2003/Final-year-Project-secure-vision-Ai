@@ -32,11 +32,12 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
         </Link>
         <div className="hidden max-w-lg lg:my-auto lg:block">
           <p className="glass-pill inline-block rounded-full px-3 py-1 text-xs font-medium tracking-wider text-on-video/85 uppercase">
-            Intelligence. With oversight.
+            AI-powered home security
           </p>
           <h2 className="mt-6 text-4xl leading-tight font-semibold tracking-tight text-on-video">
-            Your home.
-            <br />A clearer perspective.
+            See what matters.
+            <br />
+            Act when it counts.
           </h2>
           <p className="mt-6 text-base text-on-video/75">
             Monitoring for the places that matter. You review the signals. You make the decisions.

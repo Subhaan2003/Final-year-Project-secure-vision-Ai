@@ -35,7 +35,7 @@ describe("sign-in pages", () => {
     const root = shell(LOGIN_BACKGROUND);
     expect(screen.queryByRole("radiogroup", { name: "Theme" })).not.toBeInTheDocument();
     expect(root.querySelector("section")?.className).not.toMatch(/border/);
-    expect(screen.getByText("Intelligence. With oversight.")).toHaveClass("glass-pill");
+    expect(screen.getByText("AI-powered home security")).toHaveClass("glass-pill");
   });
 
   it("checks the one picture file in public/images", () => {
