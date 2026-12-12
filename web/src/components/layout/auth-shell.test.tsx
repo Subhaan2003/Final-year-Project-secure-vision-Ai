@@ -38,6 +38,31 @@ describe("sign-in pages", () => {
     expect(screen.getByText("AI-powered home security")).toHaveClass("glass-pill");
   });
 
+  it("show the badge, the two-line heading and the two-line paragraph", () => {
+    shell(LOGIN_BACKGROUND);
+    expect(screen.getByText("AI-powered home security")).toHaveClass("uppercase");
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading.innerHTML).toMatch(/See what matters\.\s*<br>\s*Act when it counts\./);
+    const paragraph = screen.getByText(/Monitoring for the places that matter\./);
+    expect(paragraph.innerHTML).toMatch(
+      /Monitoring for the places that matter\.\s*<br>\s*You review the signals\. You make the decisions\./,
+    );
+  });
+
+  it("have no numbered list on the left side", () => {
+    const root = shell(LOGIN_BACKGROUND);
+    expect(root.querySelector("section ol, section ul")).toBeNull();
+    expect(screen.queryByText(/Connect compatible IP/)).not.toBeInTheDocument();
+  });
+
+  it("keep the left-side text no wider than the panel", () => {
+    shell(LOGIN_BACKGROUND);
+    const block = screen.getByRole("heading", { level: 2 }).parentElement as HTMLElement;
+    expect(block).toHaveClass("w-full", "max-w-md", "min-w-0", "break-words");
+    expect(block.closest("section")).toHaveClass("min-w-0");
+    expect(screen.getByText("AI-powered home security")).toHaveClass("max-w-full");
+  });
+
   it("checks the one picture file in public/images", () => {
     const publicDir = mkdtempSync(path.join(tmpdir(), "sv-public-"));
     expect(loginBackgroundExists(publicDir)).toBe(false);
