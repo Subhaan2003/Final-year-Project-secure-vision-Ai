@@ -31,9 +31,9 @@ describe("sign-in pages", () => {
     expect(screen.getByText("form").parentElement).toHaveClass("auth-card");
   });
 
-  it("use a glass theme switch and no divider line", () => {
+  it("have no theme switch (always dark) and no divider line", () => {
     const root = shell(LOGIN_BACKGROUND);
-    expect(screen.getByRole("radiogroup", { name: "Theme" })).toHaveClass("glass-pill");
+    expect(screen.queryByRole("radiogroup", { name: "Theme" })).not.toBeInTheDocument();
     expect(root.querySelector("section")?.className).not.toMatch(/border/);
     expect(screen.getByText("Intelligence. With oversight.")).toHaveClass("glass-pill");
   });

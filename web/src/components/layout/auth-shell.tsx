@@ -1,14 +1,14 @@
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { ThemeSwitch } from "@/lib/theme/theme-switch";
 
 /**
  * Public sign-in screens (PID01 structure): a brand panel on the left and the
  * form card on the right. Stacks on narrow screens (logo, then the card).
  *
  * Every sign-in page (login, 2FA, forgot / reset / set password, account
- * locked) always uses the dark glass look, in both themes (DESIGN.md section 5):
+ * locked) always uses the dark glass look (DESIGN.md section 5), so they have
+ * no theme switch; the switch is in the app after sign-in.
  * `auth-dark` switches the tokens to the dark theme and `auth-card` is the
  * dark glass card. The background picture is shown when the file exists;
  * otherwise the plain dark background is used.
@@ -58,9 +58,6 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
       <main className="flex items-center justify-center px-4 py-8 sm:px-8 sm:py-16">
         <div className="auth-card w-full max-w-md rounded-[var(--radius-card)] p-6 sm:p-8">{children}</div>
       </main>
-      <div className="absolute top-4 right-4">
-        <ThemeSwitch surface="glass-pill" />
-      </div>
     </div>
   );
 }

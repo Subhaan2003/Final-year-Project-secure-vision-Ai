@@ -151,7 +151,8 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
     dark look. Alerts are glass (white 7% or a 8% status tint) with a coloured icon.
     Links ("Show", "Forgot password?") use `--color-accent`. Buttons are glass; pressed
     buttons darken slightly.
-  - Theme switch and the "Intelligence. With oversight." badge: `glass-pill`.
+  - No theme switch on the auth pages (they are always dark); it is in the app after
+    sign-in. The badge above the heading uses `glass-pill`.
   - All card text meets WCAG AA even over a white picture (checked at 4.8:1 or more).
   - Mobile: only the logo sits above the card; the card fills the width minus 16px each side.
 - **Hover lift** (`hover-lift`) on cards, banners (alerts), chips, tags and badges:

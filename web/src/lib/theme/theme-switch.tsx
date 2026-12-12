@@ -10,11 +10,8 @@ const options: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
   { value: "system", label: "System", Icon: Monitor },
 ];
 
-/**
- * Light / Dark / System switch for the top bar (DESIGN.md section 1).
- * `surface` replaces the pill background and border (the sign-in pages use glass).
- */
-export function ThemeSwitch({ surface = "border-border bg-surface" }: { surface?: string } = {}) {
+/** Light / Dark / System switch for the top bar (DESIGN.md section 1). */
+export function ThemeSwitch() {
   // Server render and first client render agree on "system"; the real
   // choice is read after mounting (the page itself is already themed by the head script).
   const [pref, setPref] = useState<ThemePreference>("system");
@@ -44,7 +41,7 @@ export function ThemeSwitch({ surface = "border-border bg-surface" }: { surface?
     <div
       role="radiogroup"
       aria-label="Theme"
-      className={`flex items-center gap-0.5 rounded-full border p-0.5 ${surface}`}
+      className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5"
     >
       {options.map(({ value, label, Icon }) => (
         <button
