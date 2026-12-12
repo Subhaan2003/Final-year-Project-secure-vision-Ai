@@ -40,7 +40,9 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
             Act when it counts.
           </h2>
           <p className="mt-6 text-base text-on-video/75">
-            Monitoring for the places that matter. You review the signals. You make the decisions.
+            Monitoring for the places that matter.
+            <br />
+            You review the signals. You make the decisions.
           </p>
         </div>
       </section>
