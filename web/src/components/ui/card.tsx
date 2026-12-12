@@ -12,7 +12,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-[var(--shadow-card)] ${flush ? "" : "p-6"} ${className}`}
+      className={`hover-lift overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-[var(--shadow-card)] ${flush ? "" : "p-6"} ${className}`}
     >
       {children}
     </section>
@@ -42,7 +42,7 @@ export function PageHeader({
 /** Small neutral label (e.g. role chips). Status uses <StatusBadge>. */
 export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-border bg-surface-raised px-2 py-0.5 text-xs font-medium text-text">
+    <span className="hover-lift inline-flex items-center rounded-full border border-border bg-surface-raised px-2 py-0.5 text-xs font-medium text-text">
       {children}
     </span>
   );

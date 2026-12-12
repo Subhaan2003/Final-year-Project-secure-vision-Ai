@@ -81,6 +81,15 @@
   --radius-button: 8px;
   --shadow-card: 0 1px 2px rgba(17, 20, 24, 0.06);
   --glass-bg: rgba(255, 255, 255, 0.72);
+  /* Login card over the background picture: more opaque, so text keeps AA contrast. */
+  --glass-bg-strong: rgba(255, 255, 255, 0.93);
+  /* Glass buttons (section 5): thin light edge and a soft shadow. */
+  --glass-edge: rgba(255, 255, 255, 0.35);
+  --shadow-button: 0 1px 2px rgba(17, 20, 24, 0.08), 0 2px 6px rgba(17, 20, 24, 0.06);
+  /* Hover lift (section 5): a slightly stronger shadow while raised. */
+  --shadow-lift: 0 4px 14px rgba(17, 20, 24, 0.1);
+  /* Login background: dark overlay so the card and text stay readable over any picture. */
+  --login-overlay: linear-gradient(160deg, rgba(8, 9, 10, 0.78) 0%, rgba(8, 9, 10, 0.55) 55%, rgba(8, 9, 10, 0.8) 100%);
 }
 
 /* Dark theme: surfaces get lighter as they rise; no shadows. */
@@ -108,6 +117,12 @@
 
   --shadow-card: none;
   --glass-bg: rgba(20, 21, 24, 0.72);
+  --glass-bg-strong: rgba(20, 21, 24, 0.84);
+  --glass-edge: rgba(255, 255, 255, 0.12);
+  /* Dark mode keeps shadows very faint; borders and surfaces separate layers. */
+  --shadow-button: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --login-overlay: linear-gradient(160deg, rgba(8, 9, 10, 0.86) 0%, rgba(8, 9, 10, 0.66) 55%, rgba(8, 9, 10, 0.88) 100%);
 }
 
 @theme inline {
@@ -141,12 +156,70 @@ svg.lucide {
   stroke-width: 1.5;
 }
 
-/* Glass: ONLY the top bar and modals (section 5). */
+/*
+ * Glass panels: the top bar, modals and the login card (section 5).
+ * Write only the standard backdrop-filter: the CSS build adds the -webkit-
+ * prefix for Safari. Listing both made the minifier drop the standard one,
+ * so Chrome showed no blur.
+ */
 @utility glass {
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border);
+}
+
+/* Strong glass: the login card over the background picture (section 5). */
+@utility glass-strong {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-edge);
+}
+
+/*
+ * Glass buttons (section 5): every <Button> gets this through the shared
+ * component. Colour and tint come from the variant; this adds the blur, the
+ * thin light top edge and the soft shadow.
+ */
+@utility glass-button {
+  backdrop-filter: blur(10px);
+  box-shadow:
+    var(--shadow-button),
+    inset 0 1px 0 var(--glass-edge);
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 150ms;
+  &:disabled {
+    box-shadow: none;
+  }
+}
+
+/*
+ * Hover lift (section 5): cards, banners, tags and badges rise 2px with a
+ * slightly stronger shadow. Only on devices that can hover, and never when
+ * the user has asked for reduced motion.
+ */
+@utility hover-lift {
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 150ms ease,
+      box-shadow 150ms ease;
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+    }
+  }
+}
+
+/*
+ * Login background (login page only): the picture in
+ * public/images/login-background.jpg, cover and centred, under a dark overlay.
+ * The image URL is set by the auth layout only when the file exists.
+ */
+.login-backdrop {
+  background-color: var(--color-surface-sunken);
+  background-image: var(--login-overlay), var(--login-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* Visible keyboard focus everywhere (2px, offset 2px). */

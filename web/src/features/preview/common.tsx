@@ -34,7 +34,7 @@ import {
  */
 export function PreviewChip() {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-border px-2 py-0.5 align-middle text-[11px] font-medium text-text-muted">
+    <span className="hover-lift inline-flex shrink-0 items-center rounded-full border border-border px-2 py-0.5 align-middle text-[11px] font-medium text-text-muted">
       Preview
     </span>
   );

@@ -26,7 +26,7 @@ export function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex gap-3 rounded-[var(--radius-button)] border px-4 py-3 text-sm text-text ${box} ${className}`}
+      className={`hover-lift flex gap-3 rounded-[var(--radius-button)] border px-4 py-3 text-sm text-text ${box} ${className}`}
     >
       <Icon className={`mt-0.5 size-[18px] shrink-0 ${icon}`} aria-hidden="true" />
       <div className="min-w-0">

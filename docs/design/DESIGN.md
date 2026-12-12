@@ -115,12 +115,38 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
   999px (pill) for tabs, chips and badges.
 - Spacing scale: 4, 8, 12, 16, 24, 32px.
 - Light mode: very soft shadow on cards (`0 1px 2px rgba(17,20,24,0.06)`).
-- Dark mode: no shadows. Separate layers with surface colours and borders.
-- Glass effect only on the top bar and modals:
-  - Light: `rgba(255,255,255,0.72)` + `backdrop-filter: blur(12px)`
-  - Dark: `rgba(20,21,24,0.72)` + `backdrop-filter: blur(12px)`
-  - Plus a 1px `--color-border`.
+- Dark mode: no resting shadows on cards. Separate layers with surface colours and
+  borders. Only buttons (`--shadow-button`) and the hover lift (`--shadow-lift`) use a
+  soft shadow.
+- Glass effect is used in four places, and nowhere else:
+  - **Top bar and modals** (`glass`):
+    - Light: `rgba(255,255,255,0.72)` + `backdrop-filter: blur(12px)`
+    - Dark: `rgba(20,21,24,0.72)` + `backdrop-filter: blur(12px)`
+    - Plus a 1px `--color-border`.
+  - **All buttons** (`glass-button`, applied once in the shared `Button` component and
+    `link-styles.ts`, never page by page):
+    - Semi-transparent background + `backdrop-filter: blur(10px)`, a thin light border
+      (`--glass-edge`) and a soft shadow (`--shadow-button`).
+    - Primary keeps its brand colour as a glass tint (`--color-primary` at 88%), so it
+      still reads as the main action. Secondary and danger use `--color-surface` at 65%.
+    - Text contrast stays at least 4.5:1 in both themes. Disabled buttons drop the
+      shadow and fade; the focus ring is unchanged.
+  - **Login card** (`glass-strong`): `--glass-bg-strong` (light `rgba(255,255,255,0.93)`,
+    dark `rgba(20,21,24,0.84)`) + `blur(16px)` + a 1px `--glass-edge` border. It sits on the
+    login background picture.
   - Never on tables, forms or video tiles.
+- **Write only `backdrop-filter`** (not `-webkit-backdrop-filter`) in CSS. The build adds the
+  prefix itself; writing both made the minifier drop the standard one.
+- **Login background:** `web/public/images/login-background.jpg`, `cover` and centred, under a
+  dark gradient overlay (`--login-overlay`) so the card and text stay readable in both themes.
+  Used on `/login` and `/login/2fa` only. If the file is missing, the normal background is used.
+- **Hover lift** (`hover-lift`) on cards, banners (alerts), chips, tags and badges:
+  - On hover, move up 2px with a slightly stronger shadow (`--shadow-lift`), 150ms ease.
+  - Only on devices that can hover (`@media (hover: hover)`), so there is no lift on touch.
+  - Off when the user has reduced motion on (`prefers-reduced-motion: reduce`).
+  - Not on video tiles, tables or buttons.
+  - A lifted card becomes the containing block for `position: fixed` children, so dialogs
+    are rendered into `document.body` (portal).
 
 ---
 

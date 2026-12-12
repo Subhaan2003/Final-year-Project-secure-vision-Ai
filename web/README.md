@@ -27,6 +27,10 @@ Emails (password reset, new Homeowner links) appear at **http://localhost:3000/d
 (mock mode only; open it by URL, no page links to it).
 Run the tests with `npm test`.
 
+To change the login background, replace web/public/images/login-background.jpg
+(keep the same file name; then rebuild or redeploy). If the file is missing, the login page
+uses the normal background.
+
 ## Commands
 
 | Command | What it does |

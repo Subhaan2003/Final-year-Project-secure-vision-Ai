@@ -52,7 +52,7 @@ export function StatusBadge({ kind, label }: { kind: StatusKind; label?: string 
   const s = styles[kind];
   return (
     <span
-      className="status-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+      className="status-badge hover-lift inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
       style={{ "--badge-color": `var(--color-${s.tone})` } as CSSProperties}
     >
       <s.Icon
@@ -68,7 +68,7 @@ export function StatusBadge({ kind, label }: { kind: StatusKind; label?: string 
 export function ToneBadge({ tone, Icon, label }: { tone: Tone; Icon: LucideIcon; label: string }) {
   return (
     <span
-      className="status-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+      className="status-badge hover-lift inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
       style={{ "--badge-color": `var(--color-${tone})` } as CSSProperties}
     >
       <Icon className="size-3 shrink-0" aria-hidden="true" />

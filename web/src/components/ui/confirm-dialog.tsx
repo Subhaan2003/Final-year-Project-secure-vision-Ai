@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./button";
 
 export interface ConfirmDialogProps {
@@ -38,8 +39,10 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, loading, onCancel]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Rendered at the end of <body>: a parent card that lifts on hover (transform)
+  // would otherwise become the frame of this fixed overlay.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-4">
       <div
         role="dialog"
@@ -60,6 +63,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
