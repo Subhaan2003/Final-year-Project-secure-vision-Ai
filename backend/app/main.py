@@ -48,6 +48,12 @@ def create_app() -> FastAPI:
         api.include_router(module.router)
     app.include_router(api)
 
+    # Hosting health check (Render pings this). It does not touch the database,
+    # so a slow or sleeping database never makes the host restart the service.
+    @app.get("/health", response_model=Health, tags=["system"])
+    def root_health() -> Health:
+        return Health()
+
     @app.middleware("http")
     async def security_headers(request, call_next):  # type: ignore[no-untyped-def]
         response = await call_next(request)

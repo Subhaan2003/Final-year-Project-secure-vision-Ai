@@ -38,7 +38,8 @@ def test_stream_session_is_a_5_minute_token_without_camera_secrets(client: TestC
     owner, _, front, _, _ = setup
     s = session(client, owner, front["id"])
     assert s["expires_in"] == 300 and s["protocol"] == "mock"
-    assert s["gateway_url"] == f"http://localhost:8000/api/v1/gateway/test-pattern/{front['id']}"
+    # Only a path: the browser reaches it through its own API address, never the backend's host.
+    assert s["gateway_url"] == f"/api/v1/gateway/test-pattern/{front['id']}"
     assert "rtsp" not in str(s).lower()
     assert gateway(client, s).json() == {"state": "live"}
     clock.advance(timedelta(minutes=5, seconds=1))

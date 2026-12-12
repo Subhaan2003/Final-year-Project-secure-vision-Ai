@@ -190,7 +190,9 @@ def stream_session(owner: HomeownerUser, db: Db, request: Request, camera_id: st
     expires_at = now + STREAM_TOKEN_TTL
     db.add(StreamToken(token_hash=hash_token(token), camera_id=camera.id, user_id=owner.id, expires_at=expires_at))
     db.commit()
-    gateway = str(request.url_for("test_pattern_gateway", camera_id=str(camera.id))).removesuffix("/session")
+    # A path, not a full URL: the web app reaches it through its own API address
+    # (on Vercel, the /api rewrite), so the browser never needs the backend's address.
+    gateway = str(request.app.url_path_for("test_pattern_gateway", camera_id=str(camera.id))).removesuffix("/session")
     return StreamSession(token=token, expires_in=int(STREAM_TOKEN_TTL.total_seconds()),
                          expires_at=clock.iso(expires_at) or "", gateway_url=gateway, protocol="mock")
 
