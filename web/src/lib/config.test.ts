@@ -16,6 +16,19 @@ describe("parseConfig", () => {
     });
   });
 
+  it("hosted live mode calls this site's /api (forwarded to the backend), never the backend directly", () => {
+    const env = { NEXT_PUBLIC_API_MODE: "live", NEXT_PUBLIC_SITE_URL: "https://secure-vision.vercel.app/" };
+    // In the browser: the address the page was opened on.
+    expect(parseConfig(env, "https://secure-vision.vercel.app").apiBaseUrl).toBe(
+      "https://secure-vision.vercel.app/api/v1",
+    );
+    expect(parseConfig(env, "https://secure-vision-git-main.vercel.app").apiBaseUrl).toBe(
+      "https://secure-vision-git-main.vercel.app/api/v1",
+    );
+    // On the server (no window): the configured site address.
+    expect(parseConfig(env, null).apiBaseUrl).toBe("https://secure-vision.vercel.app/api/v1");
+  });
+
   it("switches to the live API with one setting", () => {
     const cfg = parseConfig({
       NEXT_PUBLIC_API_MODE: "live",

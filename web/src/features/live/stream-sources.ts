@@ -1,6 +1,17 @@
 import { readyFetch } from "@/lib/api/ready";
+import { config } from "@/lib/config";
 import type { GatewayState, StreamSession } from "@/lib/api/types";
 import { startTestPattern } from "./test-pattern";
+
+/**
+ * The stream session's gateway address. The backend's test-pattern gateway
+ * comes as a path and is reached through the same API address as every other
+ * call (on Vercel: this site's /api, forwarded to the backend). A full URL,
+ * like the future MediaMTX gateway, is used as it is.
+ */
+export function gatewayAddress(gatewayUrl: string, apiBaseUrl: string = config.apiBaseUrl): string {
+  return new URL(gatewayUrl, apiBaseUrl).toString();
+}
 
 /** Everything the player can show (LM-01, LM-05, LM-08). */
 export type FeedState =
@@ -78,7 +89,7 @@ export function startMockSource(
 
   const check = async () => {
     try {
-      const res = await readyFetch(`${session.gateway_url}/session`, {
+      const res = await readyFetch(`${gatewayAddress(session.gateway_url)}/session`, {
         headers: { Authorization: `Bearer ${session.token}` },
       });
       if (stopped) return;
@@ -141,7 +152,7 @@ export function startWhepSource(
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      const res = await readyFetch(session.gateway_url, {
+      const res = await readyFetch(gatewayAddress(session.gateway_url), {
         method: "POST",
         headers: { "Content-Type": "application/sdp", Authorization: `Bearer ${session.token}` },
         body: offer.sdp,
