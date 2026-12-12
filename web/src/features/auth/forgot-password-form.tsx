@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { requestPasswordReset } from "@/lib/api/endpoints/auth";
 import { ApiError } from "@/lib/api/errors";
-import { config } from "@/lib/config";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Enter your email.").pipe(z.email("Enter a valid email address.")),
@@ -39,23 +38,14 @@ export function ForgotPasswordForm() {
   if (sentTo) {
     return (
       <>
-        <h1 className="text-xl font-semibold text-ink">Check your email</h1>
+        <h1 className="text-xl font-semibold text-text">Check your email</h1>
         <Alert tone="success" className="mt-4">
           If an account exists for <strong>{sentTo}</strong>, we have sent a link to reset the
           password. The link works once and expires in 15 minutes.
         </Alert>
-        {config.apiMode === "mock" && (
-          <p className="mt-4 text-sm text-muted">
-            Mock mode: emails are captured in the{" "}
-            <Link href="/dev/mailbox" className="font-medium text-link hover:underline">
-              mock mailbox
-            </Link>
-            .
-          </p>
-        )}
         <Link
           href="/login"
-          className="mt-6 inline-block text-sm font-medium text-link hover:underline"
+          className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
         >
           Back to sign in
         </Link>
@@ -65,8 +55,8 @@ export function ForgotPasswordForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-ink">Forgot your password?</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold text-text">Forgot your password?</h1>
+      <p className="mt-1 text-sm text-text-muted">
         Enter the email for your account and we will send you a link to reset your password.
       </p>
       {formError && (
@@ -88,7 +78,7 @@ export function ForgotPasswordForm() {
       </form>
       <Link
         href="/login"
-        className="mt-6 inline-block text-sm font-medium text-link hover:underline"
+        className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
       >
         Back to sign in
       </Link>

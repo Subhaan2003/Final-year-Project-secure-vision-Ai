@@ -1,0 +1,526 @@
+"""Request and response models. They mirror web/src/lib/api/types.ts and the
+web's validation messages (web/src/lib/validation/*), so both modes behave the same.
+
+Security rule: no response model contains an RTSP URL or camera credentials.
+"""
+
+import re
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
+
+from email_validator import EmailNotValidError, validate_email
+from pydantic import BaseModel, BeforeValidator, ConfigDict
+
+# ---------------------------------------------------------------------------
+# Field rules (same messages as the web forms)
+# ---------------------------------------------------------------------------
+
+
+def _text(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Enter text.")
+    return value
+
+
+def _length(value: str, low: int, high: int, short: str, long: str | None = None) -> str:
+    if len(value) < low:
+        raise ValueError(short)
+    if len(value) > high:
+        raise ValueError(long or f"Use at most {high} characters.")
+    return value
+
+
+def full_name(value: Any) -> str:
+    return _length(_text(value).strip(), 2, 100, "Enter the full name (at least 2 characters).")
+
+
+def email(value: Any) -> str:
+    v = _text(value).strip()
+    if not v:
+        raise ValueError("Enter an email address.")
+    if len(v) > 254:
+        raise ValueError("Use at most 254 characters.")
+    try:
+        validate_email(v, check_deliverability=False)
+    except EmailNotValidError as exc:
+        raise ValueError("Enter a valid email address.") from exc
+    return v.lower()
+
+
+_PHONE = re.compile(r"^\+?[0-9][0-9\s-]{6,19}$")
+
+
+def phone(value: Any) -> str:
+    v = _text(value).strip()
+    if not v:
+        raise ValueError("Enter a phone number.")
+    if not _PHONE.match(v):
+        raise ValueError("Enter a valid phone number, e.g. +92 300 1234567.")
+    return v
+
+
+def optional_phone(value: Any) -> str:
+    v = _text(value).strip()
+    return "" if v == "" else phone(v)
+
+
+def password_problem(value: Any) -> str | None:
+    """Password policy: 8-128 characters, at least one letter and one number."""
+    if not isinstance(value, str) or len(value) < 8:
+        return "Use at least 8 characters."
+    if len(value) > 128:
+        return "Use at most 128 characters."
+    if not re.search(r"[A-Za-z]", value):
+        return "Include at least one letter."
+    if not re.search(r"\d", value):
+        return "Include at least one number."
+    return None
+
+
+def property_name(value: Any) -> str:
+    return _length(_text(value).strip(), 2, 100, "Enter a name (at least 2 characters), e.g. “Home”.")
+
+
+def address(value: Any) -> str:
+    return _length(_text(value).strip(), 5, 200, "Enter the street address.")
+
+
+def city(value: Any) -> str:
+    return _length(_text(value).strip(), 2, 60, "Enter the city.")
+
+
+def camera_name(value: Any) -> str:
+    return _length(
+        _text(value).strip(), 2, 60, "Enter a camera name (at least 2 characters), e.g. “Front gate”."
+    )
+
+
+def location_label(value: Any) -> str:
+    return _length(_text(value).strip(), 0, 40, "")
+
+
+def rtsp_url(value: Any) -> str:
+    v = _text(value).strip()
+    if not v:
+        raise ValueError("Enter the camera's RTSP address.")
+    if len(v) > 500:
+        raise ValueError("Use at most 500 characters.")
+    try:
+        parts = urlsplit(v)
+        host = parts.hostname
+        _ = parts.port  # raises on a bad port
+    except ValueError as exc:
+        raise ValueError("Enter a valid address, e.g. rtsp://<camera-ip>:554/stream1.") from exc
+    if not parts.scheme or "://" not in v:
+        raise ValueError("Enter a valid address, e.g. rtsp://<camera-ip>:554/stream1.")
+    if parts.scheme.lower() not in ("rtsp", "rtsps"):
+        raise ValueError("The address must start with rtsp:// or rtsps://.")
+    if not host:
+        raise ValueError("The address must include the camera's IP or host name.")
+    if parts.username or parts.password:
+        raise ValueError("Remove the username and password from the address and enter them in their own fields.")
+    return v
+
+
+def normalize_rtsp_url(value: str) -> str:
+    """CM-08: canonical form for duplicate checks (same rules as the web's normalizeRtspUrl)."""
+    parts = urlsplit(value.strip())
+    scheme = parts.scheme.lower()
+    port = parts.port or (322 if scheme == "rtsps" else 554)
+    path = parts.path.rstrip("/") or "/"
+    query = f"?{parts.query}" if parts.query else ""
+    return f"{scheme}://{(parts.hostname or '').lower()}:{port}{path}{query}"
+
+
+def camera_username(value: Any) -> str:
+    return _length(_text(value).strip(), 1, 64, "Enter the camera's username.")
+
+
+def camera_password(value: Any) -> str:
+    return _length(_text(value), 1, 128, "Enter the camera's password.")
+
+
+def chosen_property(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Choose the property where this camera is installed.")
+    return value.strip()
+
+
+def _setting(low: int, high: int, unit: str) -> Any:
+    message = f"Enter a whole number from {low} to {high} {unit}."
+
+    def check(value: Any) -> int:
+        if isinstance(value, bool):
+            raise ValueError(message)
+        try:
+            number = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(message) from exc
+        if not number.is_integer() or not low <= number <= high:
+            raise ValueError(message)
+        return int(number)
+
+    return check
+
+
+FullName = Annotated[str, BeforeValidator(full_name)]
+Email = Annotated[str, BeforeValidator(email)]
+Phone = Annotated[str, BeforeValidator(phone)]
+PropertyName = Annotated[str, BeforeValidator(property_name)]
+Address = Annotated[str, BeforeValidator(address)]
+City = Annotated[str, BeforeValidator(city)]
+CameraName = Annotated[str, BeforeValidator(camera_name)]
+LocationLabel = Annotated[str, BeforeValidator(location_label)]
+RtspUrl = Annotated[str, BeforeValidator(rtsp_url)]
+CameraUsername = Annotated[str, BeforeValidator(camera_username)]
+CameraPassword = Annotated[str, BeforeValidator(camera_password)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------------------
+# Users and auth
+# ---------------------------------------------------------------------------
+
+Role = Literal["Administrator", "Homeowner"]
+AccountStatus = Literal["invited", "active", "deactivated"]
+
+
+class User(BaseModel):
+    id: str
+    role: Role
+    full_name: str
+    email: str
+    phone: str
+    status: AccountStatus
+    totp_enabled: bool
+    created_at: str
+
+
+class Homeowner(User):
+    locked_until: str | None
+
+
+class Preferences(BaseModel):
+    live_layout: Literal["1x1", "2x2"]
+
+
+class MeResponse(BaseModel):
+    user: User
+    preferences: Preferences
+    session_idle_timeout_minutes: int
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105
+    expires_in: int
+
+
+class LoginOk(TokenResponse):
+    status: Literal["ok"] = "ok"
+    user: User
+
+
+class LoginTotpRequired(BaseModel):
+    status: Literal["totp_required"] = "totp_required"
+    mfa_token: str
+
+
+class LoginRequest(BaseModel):
+    email: str = ""
+    password: str = ""
+
+
+class TotpLoginRequest(BaseModel):
+    mfa_token: str = ""
+    code: str = ""
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = ""
+
+
+class TokenRequest(BaseModel):
+    token: str = ""
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = ""
+    new_password: Any = None
+
+
+class PasswordTokenInfo(BaseModel):
+    purpose: Literal["reset", "set"]
+    email: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: Any = None
+    new_password: Any = None
+
+
+class TotpSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class TotpCodeRequest(BaseModel):
+    code: str = ""
+
+
+class DisableTotpRequest(BaseModel):
+    password: str = ""
+    code: str = ""
+
+
+class PreferencesRequest(BaseModel):
+    live_layout: Any = None
+
+
+# ---------------------------------------------------------------------------
+# Administrator: Homeowners, audit log, settings
+# ---------------------------------------------------------------------------
+
+
+class CreateHomeownerRequest(BaseModel):
+    full_name: FullName
+    email: Email
+    phone: Phone
+
+
+class UpdateHomeownerRequest(BaseModel):
+    full_name: FullName | None = None
+    email: Email | None = None
+    phone: Phone | None = None
+
+
+class AuditEntryOut(BaseModel):
+    id: str
+    at: str
+    actor_id: str
+    actor_name: str
+    action: str
+    target_type: Literal["user", "settings", "camera"]
+    target_id: str | None
+    target_label: str
+    details: dict[str, Any]
+
+
+class HomeownerPage(BaseModel):
+    items: list[Homeowner]
+    total: int
+    page: int
+    page_size: int
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEntryOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class PlatformSettingsOut(BaseModel):
+    retention_days: int
+    session_idle_timeout_minutes: int
+    alert_cooldown_minutes: int
+    updated_at: str
+    updated_by_name: str | None
+
+
+class UpdateSettingsRequest(Strict):
+    retention_days: Annotated[int, BeforeValidator(_setting(7, 90, "days"))] | None = None
+    session_idle_timeout_minutes: Annotated[int, BeforeValidator(_setting(15, 120, "minutes"))] | None = None
+    alert_cooldown_minutes: Annotated[int, BeforeValidator(_setting(1, 30, "minutes"))] | None = None
+
+
+# ---------------------------------------------------------------------------
+# Properties and cameras
+# ---------------------------------------------------------------------------
+
+
+class PropertyOut(BaseModel):
+    id: str
+    name: str
+    address: str
+    city: str
+    created_at: str
+    updated_at: str
+
+
+class PropertyList(BaseModel):
+    items: list[PropertyOut]
+
+
+class PropertyRequest(Strict):
+    name: PropertyName
+    address: Address
+    city: City
+
+
+class PropertyPatch(Strict):
+    name: PropertyName | None = None
+    address: Address | None = None
+    city: City | None = None
+
+
+class AiFeatures(Strict):
+    person_tracking: bool
+    unauthorized_entry: bool
+    suspicious_activity: bool
+    fire_smoke: bool
+
+
+class CameraTestResult(BaseModel):
+    status: Literal["pending", "success", "failed"]
+    message: str
+    requested_at: str
+    completed_at: str | None
+
+
+class ConnectionChange(BaseModel):
+    status: Literal["pending", "applied", "rejected"]
+    message: str
+    requested_at: str
+    completed_at: str | None
+
+
+class CameraOut(BaseModel):
+    """What web and mobile receive. Deliberately has no rtsp_url, username or password."""
+
+    id: str
+    property_id: str
+    property_name: str
+    name: str
+    location_label: str | None
+    has_credentials: bool
+    status: Literal["online", "offline", "error"]
+    last_seen_at: str | None
+    error_reason: Literal["no_response", "wrong_password"] | None
+    last_test: CameraTestResult | None
+    ai_features: AiFeatures
+    privacy_mode: bool
+    ai_active: bool
+    connection_change: ConnectionChange | None
+    created_at: str
+    updated_at: str
+
+
+class CameraList(BaseModel):
+    items: list[CameraOut]
+
+
+class CreateCameraRequest(Strict):
+    property_id: Annotated[str, BeforeValidator(chosen_property)]
+    name: CameraName
+    location_label: LocationLabel | None = None
+    rtsp_url: RtspUrl
+    username: CameraUsername
+    password: CameraPassword
+
+
+class UpdateCameraRequest(Strict):
+    name: CameraName | None = None
+    location_label: LocationLabel | None = None
+    property_id: str | None = None
+
+
+class ConnectionChangeRequest(Strict):
+    rtsp_url: RtspUrl
+    username: CameraUsername
+    password: CameraPassword
+
+
+class PrivacyRequest(BaseModel):
+    enabled: Any = None
+
+
+class StreamSession(BaseModel):
+    token: str
+    expires_in: int
+    expires_at: str
+    gateway_url: str
+    protocol: Literal["webrtc", "mock"]
+
+
+class GatewayState(BaseModel):
+    state: Literal["live", "offline", "error"]
+
+
+class Health(BaseModel):
+    status: Literal["ok"] = "ok"
+
+
+# ---------------------------------------------------------------------------
+# On-premises machine (not used by web or mobile)
+# ---------------------------------------------------------------------------
+
+CameraHealth = Literal["ok", "no_response", "auth_failed"]
+
+
+class MachineCamera(BaseModel):
+    """For the on-premises machine ONLY (authenticated with its machine token)."""
+
+    id: str
+    name: str
+    privacy_mode: bool
+    ai_features: AiFeatures
+    rtsp_url: str
+    username: str
+    password: str
+
+
+class MachineCameraList(BaseModel):
+    items: list[MachineCamera]
+
+
+class MachineJob(BaseModel):
+    id: str
+    camera_id: str
+    kind: Literal["test", "connection_change"]
+    rtsp_url: str
+    username: str
+    password: str
+
+
+class MachineJobList(BaseModel):
+    items: list[MachineJob]
+
+
+class JobResultRequest(BaseModel):
+    health: CameraHealth
+
+
+class StatusReport(BaseModel):
+    camera_id: str
+    health: CameraHealth
+
+
+class StatusReportRequest(BaseModel):
+    cameras: list[StatusReport]
+
+
+class StatusReportResponse(BaseModel):
+    updated: int
+    ignored: int
+
+
+class UploadUrlRequest(BaseModel):
+    camera_id: str
+    kind: Literal["snapshot", "clip"]
+    content_type: Literal["image/jpeg", "image/png", "video/mp4"]
+
+
+class UploadUrlResponse(BaseModel):
+    evidence_id: str
+    path: str
+    upload_url: str
+
+
+class ViewUrlResponse(BaseModel):
+    url: str
+    expires_in: int
+    expires_at: str

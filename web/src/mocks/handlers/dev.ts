@@ -42,4 +42,14 @@ export const devHandlers = [
     saveDb();
     return new HttpResponse(null, { status: 204 });
   }),
+
+  /** Drop a camera's stream for a few seconds to show reconnection (LM-08). */
+  http.post(apiUrl("/__mock/cameras/:id/interrupt"), async ({ params, request }) => {
+    const camera = getDb().cameras.find((c) => c.id === params.id);
+    if (!camera) return new HttpResponse(null, { status: 404 });
+    const { seconds } = (await request.json()) as { seconds: number };
+    camera.interrupted_until = clock.now() + Math.min(Math.max(seconds, 1), 120) * 1000;
+    saveDb();
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];

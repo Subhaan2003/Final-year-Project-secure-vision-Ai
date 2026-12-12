@@ -70,7 +70,7 @@ export function AiSettings() {
 
   return (
     <>
-      <Link href={`/homeowner/cameras/${id}`} className="text-sm font-medium text-link hover:underline">
+      <Link href={`/homeowner/cameras/${id}`} className="text-sm font-medium text-accent hover:underline">
         ← {c.name}
       </Link>
       <div className="mt-2">
@@ -102,7 +102,7 @@ export function AiSettings() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
           <h2 className="text-lg font-semibold">Detection features</h2>
-          <div className="mt-2 divide-y divide-line">
+          <div className="mt-2 divide-y divide-border">
             {AI_FEATURES.map((f) => {
               const blocked = NEEDS_PERSON_TRACKING.includes(f.key) && !features.person_tracking;
               return (
@@ -125,7 +125,7 @@ export function AiSettings() {
             {["No face recognition", "No identity matching across cameras", "Video is processed in your home"].map(
               (t) => (
                 <li key={t} className="flex items-center gap-2">
-                  <ShieldCheck className="size-4 shrink-0 text-link" aria-hidden="true" />
+                  <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   {t}
                 </li>
               ),
@@ -135,7 +135,7 @@ export function AiSettings() {
       </div>
       <Card className="mt-6">
         <h2 className="font-semibold">Designed for awareness, not certainty</h2>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm text-text-muted">
           False positives and missed detections can occur. This is not a replacement for certified
           fire alarms or emergency services. Tracking uses temporary IDs within one camera only; it
           does not identify people.

@@ -1,38 +1,66 @@
 "use client";
 
-import { CircleX, EyeOff, Lock, VideoOff } from "lucide-react";
-import type { ReactNode } from "react";
-import { Spinner } from "@/components/ui/spinner";
+import { CircleX, ExternalLink, EyeOff, Lock, Maximize, Minimize, VideoOff } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Skeleton } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { FeedState } from "./stream-sources";
 import { useLiveStream } from "./use-live-stream";
 
 const overlays: Partial<Record<FeedState, { icon: ReactNode; title: string; text: string }>> = {
   offline: {
-    icon: <VideoOff className="size-8 text-offline" aria-hidden="true" />,
+    icon: <VideoOff className="size-7 text-neutral" aria-hidden="true" />,
     title: "Camera offline",
     text: "The camera is not responding. Other cameras are not affected.",
   },
   error: {
-    icon: <CircleX className="size-8 text-danger" aria-hidden="true" />,
+    icon: <CircleX className="size-7 text-danger" aria-hidden="true" />,
     title: "Feed unavailable",
     text: "The camera could not be streamed. Open the camera page to see why.",
   },
   privacy: {
-    icon: <EyeOff className="size-8 text-warning" aria-hidden="true" />,
+    icon: <EyeOff className="size-7 text-warning" aria-hidden="true" />,
     title: "Privacy mode is on",
     text: "Live view is off for this camera until privacy mode is turned off.",
   },
   denied: {
-    icon: <Lock className="size-8 text-danger" aria-hidden="true" />,
+    icon: <Lock className="size-7 text-danger" aria-hidden="true" />,
     title: "Not allowed",
     text: "You cannot open this feed.",
   },
 };
 
+const badgeFor: Partial<Record<FeedState, ReactNode>> = {
+  live: <StatusBadge kind="online" label="Live" />,
+  reconnecting: <StatusBadge kind="reconnecting" />,
+  offline: <StatusBadge kind="offline" />,
+  error: <StatusBadge kind="error" />,
+  privacy: <StatusBadge kind="privacy" />,
+};
+
+/** Ticking clock for the tile overlay (Geist Mono). */
+function LiveClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+  if (!now) return null;
+  return (
+    <time dateTime={now.toISOString()} className="font-mono text-xs tabular-nums">
+      {now.toLocaleTimeString()}
+    </time>
+  );
+}
+
+const iconButton = "rounded-[var(--radius-button)] p-1.5 text-current hover:bg-current/15";
+
 /**
- * One camera feed (PID03 tile). Plays the gateway stream in a <video>; in
- * mock mode the same element shows a labelled local test pattern.
+ * One camera feed (DESIGN.md video tile). Plays the gateway stream in a
+ * <video>; until MediaMTX is set up the same element shows a local demo picture.
  */
 export function LivePlayer({
   cameraId,
@@ -49,59 +77,108 @@ export function LivePlayer({
   const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
   const state: FeedState = privacy ? "privacy" : streamState;
   const overlay = overlays[state];
+  const showsVideo = state === "live" || state === "reconnecting";
+  const frameRef = useRef<HTMLElement>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+
+  // LM-07: the browser handles Esc; we follow its full-screen state.
+  useEffect(() => {
+    const onChange = () => setFullScreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  function toggleFullScreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frameRef.current?.requestFullscreen?.();
+  }
 
   return (
     <figure
-      className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface"
+      ref={frameRef}
+      className="group relative flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface-sunken"
       aria-label={`Live feed: ${name}`}
       data-feed-state={state}
     >
-      <div className="relative aspect-video bg-canvas">
+      <div className={`relative ${fullScreen ? "min-h-0 flex-1" : "aspect-video"}`}>
         <video
           ref={videoRef}
-          className="size-full object-cover"
+          className={`size-full ${fullScreen ? "object-contain" : "object-cover"}`}
           muted
           playsInline
           aria-hidden={state !== "live"}
         />
-        <div className="absolute top-3 left-3 flex gap-2">
-          {state === "live" && <StatusBadge kind="online" label="Live" />}
-          {state === "reconnecting" && <StatusBadge kind="reconnecting" />}
-        </div>
-        {protocol === "mock" && state === "live" && (
-          <span className="absolute top-3 right-3 rounded-[var(--radius-button)] border border-warning/60 bg-canvas/80 px-2 py-0.5 text-xs font-medium text-ink">
-            Mock feed
-          </span>
-        )}
+
         {state === "connecting" && (
-          <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted">
-            <Spinner />
-            Connecting…
+          <div role="status" className="absolute inset-0 p-4 pb-16">
+            <span className="sr-only">Connecting…</span>
+            <Skeleton className="size-full rounded-[var(--radius-button)]" />
           </div>
         )}
-        {state === "reconnecting" && (
-          <div role="status" className="absolute inset-x-0 bottom-3 flex justify-center">
-            <span className="flex items-center gap-2 rounded-[var(--radius-button)] bg-canvas/85 px-3 py-1.5 text-sm text-ink">
-              <Spinner className="size-4" />
-              Reconnecting…
-            </span>
-          </div>
-        )}
+
         {overlay && (
           <div
             role="status"
-            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-canvas/90 px-6 text-center"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 pb-10 text-center"
           >
             {overlay.icon}
-            <p className="font-medium text-ink">{overlay.title}</p>
-            <p className="text-sm text-muted">{overlay.text}</p>
+            <p className="font-medium text-text">{overlay.title}</p>
+            <p className="text-sm text-text-muted">{overlay.text}</p>
           </div>
         )}
+
+        {state === "reconnecting" && (
+          <div role="status" className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+            <span className="rounded-full bg-surface px-3 py-1.5 text-sm text-text">Reconnecting…</span>
+          </div>
+        )}
+
+        {/* Top-left: status badge on a solid backing so it stays readable over video. */}
+        {badgeFor[state] && <div className="absolute top-3 left-3 rounded-full bg-surface">{badgeFor[state]}</div>}
+        {protocol === "mock" && state === "live" && (
+          <span className="absolute top-3 right-3 rounded-full bg-video-scrim px-2 py-0.5 text-[11px] font-medium text-on-video">
+            Demo video
+          </span>
+        )}
+
+        {/* Bottom: name, location and time; on a scrim only while video shows (readability only). */}
+        <figcaption
+          className={`absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pt-8 pb-3 ${
+            showsVideo ? "bg-gradient-to-t from-video-scrim to-transparent text-on-video" : "text-text"
+          }`}
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-[15px] font-medium">{name}</span>
+            <span className="flex items-center gap-2 text-xs">
+              {location && <span className="truncate">{location}</span>}
+              {state === "live" && <LiveClock />}
+            </span>
+          </span>
+          <span className="tile-actions flex shrink-0 gap-1">
+            <Link
+              href={`/homeowner/cameras/${cameraId}`}
+              className={iconButton}
+              aria-label={`Open camera details: ${name}`}
+              title="Open camera details"
+            >
+              <ExternalLink className="size-[18px]" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={toggleFullScreen}
+              className={iconButton}
+              aria-label={fullScreen ? `Exit full screen: ${name}` : `Full screen: ${name}`}
+              title={fullScreen ? "Exit full screen (Esc)" : "Full screen"}
+            >
+              {fullScreen ? (
+                <Minimize className="size-[18px]" aria-hidden="true" />
+              ) : (
+                <Maximize className="size-[18px]" aria-hidden="true" />
+              )}
+            </button>
+          </span>
+        </figcaption>
       </div>
-      <figcaption className="flex items-center justify-between gap-2 bg-canvas px-4 py-2.5 text-sm">
-        <span className="font-medium text-ink">{name}</span>
-        {location && <span className="text-xs text-muted">{location}</span>}
-      </figcaption>
     </figure>
   );
 }

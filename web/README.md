@@ -19,7 +19,12 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 | Administrator | `admin@securevision.test` | `Admin@12345` |
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 
-Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**.
+Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
+Menu items under **Security · preview**, **AI setup · preview** and **Reports · preview** (and
+**System · preview** for the Administrator) are a clickable prototype of later sprints. Each page
+shows a small **Preview** chip next to its title.
+Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**
+(mock mode only; open it by URL, no page links to it).
 Run the tests with `npm test`.
 
 ## Commands
@@ -40,12 +45,53 @@ Copy `.env.example` to `.env.local`. One setting picks the API:
   inside the browser. No backend is needed. The mock follows the same rules as the real
   backend (lockout, token expiry, role checks), so screens can be built and tested first.
 - `NEXT_PUBLIC_API_MODE=live`: calls go to the FastAPI backend at
-  `NEXT_PUBLIC_API_BASE_URL`.
+  `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000/api/v1`).
+
+With no `.env.local` at all the app runs in mock mode and needs no backend.
 
 `NEXT_PUBLIC_*` values are baked in at build time, so rebuild after changing them.
 
+To run in live mode, start the backend first (see [backend/README.md](../backend/README.md)),
+set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In live mode:
+
+- sign in with the accounts made by `python -m app.cli seed-demo` (same emails and
+  passwords as the mock accounts below);
+- `/dev/mailbox` does not exist (page not found); read emails with
+  `python -m app.cli outbox` in the backend folder;
+- camera status comes from the simulated on-premises machine
+  (`python scripts/onprem_simulator.py`), and live view shows a demo picture
+  (tagged "Demo video") until MediaMTX is set up;
+- the preview pages (Sprints 3–6) have no backend yet. Their requests are answered inside
+  the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
+  uses the signed-in Homeowner's real camera names (read from `GET /cameras`) and is kept
+  only for the browser tab (sessionStorage).
+
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
+
+## Deploy to Vercel
+
+There is no hosted backend yet, so the Vercel site runs in **mock mode**: all data is
+demo data kept in each visitor's browser, and no secrets or backend are needed.
+
+In Vercel, choose **Add New → Project**, import this GitHub repository and set:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Root Directory | `web` |
+| Framework Preset | Next.js |
+| Build / Install / Output commands | leave the defaults (`npm run build`, `npm install`, `.next`) |
+| Node.js version | 24.x |
+| Environment variable | `NEXT_PUBLIC_API_MODE` = `mock` |
+
+Do not set `NEXT_PUBLIC_API_BASE_URL` and do not add any Supabase values: the web app
+never uses them. Sign in with the mock accounts below.
+
+Live mode needs the FastAPI backend hosted somewhere public (HTTPS) first. Then set
+`NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=https://<backend>/api/v1` in
+Vercel, set the backend's `WEB_ORIGIN` to the Vercel address, and redeploy (these values
+are built in, so a change needs a new deployment).
 
 ## Mock accounts (mock mode only)
 
@@ -56,12 +102,16 @@ implements the same contract.
 | bilal@example.com | `Homeowner@123` | Homeowner | 2FA on: add the secret `JBSWY3DPEHPK3PXP` to an authenticator app |
 | sara@example.com | `Homeowner@123` | Homeowner | deactivated (sign-in is refused) |
 
-Mock data is stored in the browser's localStorage (`sv-mock-db-v1`), so it survives reloads.
+Mock data is stored in the browser's localStorage (`sv-mock-db-v2`), so it survives reloads.
 Use **Reset mock data** on `/dev/mailbox` (or clear site data) to start from the seed data again.
 
 Mock-only behaviour to know about:
 
 - **Emails** (password reset, set-password links) are captured at `/dev/mailbox`.
+- **Camera simulation** on `/dev/mailbox`: make a camera offline, give it a wrong password,
+  or interrupt its live stream for 6 seconds to see status changes and reconnection.
+- **Live video**: there is no MediaMTX yet, so feeds show a moving grey demo picture with a
+  small "Demo video" tag, through the same player that will play WebRTC.
 - **Camera connection test (CM-03)**: the mock imitates the on-premises machine and answers
   after about 2 seconds. A host containing `unreachable` or ending in `.invalid` times out,
   the camera password `wrong` is rejected, and anything else connects. These results are
@@ -83,8 +133,27 @@ Mock-only behaviour to know about:
 | `/admin/homeowners`, `/admin/homeowners/new`, `/admin/homeowners/[id]` | Administrator | UP-02, UP-09 |
 | `/admin/settings`, `/admin/audit-log` | Administrator | UP-06, UP-02 |
 | `/homeowner/properties`, `/homeowner/properties/new`, `/homeowner/properties/[id]` | Homeowner | UP-04 |
-| `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01, CM-02, CM-03 |
+| `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01–04, CM-06–10 |
+| `/homeowner/cameras/[id]/ai` | Homeowner | CM-05 |
+| `/homeowner/live`, `/homeowner/live/[id]` | Homeowner | LM-01, LM-02, LM-04–08 |
 | `/dev/mailbox` | mock mode only | dev aid |
+
+### Clickable prototype (Sprints 3–6, demo data only)
+
+These pages show a small **Preview** chip next to the title. Their data is generated in the browser (`src/mocks/preview/`), in both mock
+and live mode; images are drawn placeholders, not real footage.
+
+| Route | Who | Sprint | Stories |
+|---|---|---|---|
+| `/homeowner/zones` | Homeowner | 3 | UE-01, UE-02, UE-06–09, SA-01, PD-05 |
+| `/homeowner/ai-settings` | Homeowner | 3–4 | PD-04, PD-06, SA-08 |
+| `/homeowner/events`, `/homeowner/events/[id]`, `/homeowner/events/timeline` | Homeowner | 5 | EE-01–04, EE-06, EE-07, EE-09, UE-10, SA-06, SA-07, FS-07 |
+| `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | 5 | IM-01–08 |
+| `/homeowner/retention` | Homeowner | 5 | EE-08 |
+| `/homeowner/dashboard` | Homeowner | 6 | DR-01, DR-02 |
+| `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | 6 | NA-01–07 |
+| `/homeowner/analytics` | Homeowner | 6 | DR-02, DR-03 |
+| `/admin/system-health` | Administrator | 6 | DR-04 |
 
 ## Code layout
 

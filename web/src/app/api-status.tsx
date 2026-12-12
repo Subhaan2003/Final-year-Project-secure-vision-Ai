@@ -20,7 +20,10 @@ export function ApiStatus() {
       <dt className="font-medium">API mode</dt>
       <dd>{config.apiMode}</dd>
       <dt className="font-medium">API base URL</dt>
-      <dd className="break-all">{config.apiBaseUrl}</dd>
+      {/* The mock default is the browser's own address, so the server-rendered text can differ. */}
+      <dd className="break-all" suppressHydrationWarning>
+        {config.apiBaseUrl}
+      </dd>
       <dt className="font-medium">API status</dt>
       <dd>{status}</dd>
     </dl>

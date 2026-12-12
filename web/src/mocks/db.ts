@@ -1,5 +1,7 @@
 import type { AccountStatus, AuditEntry, Homeowner, Property, Role, User } from "@/lib/api/types";
 import { clock } from "./clock";
+import type { SceneKind } from "@/lib/preview-scene";
+import type { PreviewData } from "./preview/store";
 
 /**
  * In-memory "database" behind the mock API. It plays the role of the FastAPI
@@ -22,6 +24,7 @@ export interface MockUser {
   totp_secret: string | null;
   /** Secret shown during 2FA setup, active only after a code confirms it. */
   totp_pending_secret: string | null;
+  preferences: { live_layout: "1x1" | "2x2" };
   created_at: number;
 }
 
@@ -44,6 +47,10 @@ export interface MockDb {
   /** LM-01: short-lived live-view tokens (5 minutes). */
   streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
   settings: MockSettings;
+  /** UI prototype data (Sprints 3–6), created on first use; see mocks/preview/store.ts. */
+  preview?: PreviewData;
+  /** Live mode only: fingerprint of the real cameras the preview data was made from. */
+  live_cameras?: string;
 }
 
 /**
@@ -73,6 +80,8 @@ export interface MockCamera {
   health_changed_at: number;
   /** Set from the mock tools page to simulate a failure; null = follow the demo rules. */
   sim_override: CameraHealth | null;
+  /** Mock tools: the gateway drops this camera's stream until this time (LM-08). */
+  interrupted_until: number | null;
   last_test: {
     requested_at: number;
     /** When the simulated on-premises machine reports back. */
@@ -92,6 +101,11 @@ export interface MockCamera {
     message: string;
     settled: boolean;
   } | null;
+  /**
+   * Preview only: which demo scene and starter zones a camera gets. Set for
+   * the real cameras mirrored into the in-browser preview data in live mode.
+   */
+  scene?: SceneKind;
   created_at: number;
   updated_at: number;
 }
@@ -150,6 +164,7 @@ function seed(): MockDb {
     totp_enabled: false,
     totp_secret: null,
     totp_pending_secret: null,
+    preferences: { live_layout: "2x2" as const },
     created_at: t,
   };
   return {
@@ -247,6 +262,7 @@ function seed(): MockDb {
         health: "ok",
         health_changed_at: t,
         sim_override: null,
+        interrupted_until: null,
         last_test: null,
         connection_change: null,
         created_at: t,
@@ -266,6 +282,7 @@ function seed(): MockDb {
         health: "ok",
         health_changed_at: t,
         sim_override: null,
+        interrupted_until: null,
         last_test: null,
         connection_change: null,
         created_at: t,

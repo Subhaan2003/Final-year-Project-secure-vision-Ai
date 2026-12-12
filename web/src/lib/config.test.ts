@@ -2,8 +2,18 @@ import { describe, expect, it } from "vitest";
 import { apiUrl, DEFAULT_API_BASE_URL, parseConfig } from "./config";
 
 describe("parseConfig", () => {
-  it("defaults to mock mode and the local FastAPI URL", () => {
-    expect(parseConfig({})).toEqual({ apiMode: "mock", apiBaseUrl: DEFAULT_API_BASE_URL });
+  it("defaults to mock mode on the site's own address (no localhost on a hosted build)", () => {
+    expect(parseConfig({}, "https://secure-vision.vercel.app")).toEqual({
+      apiMode: "mock",
+      apiBaseUrl: "https://secure-vision.vercel.app/api/v1",
+    });
+  });
+
+  it("live mode without a base URL uses the local FastAPI backend", () => {
+    expect(parseConfig({ NEXT_PUBLIC_API_MODE: "live" }, "https://x.test")).toEqual({
+      apiMode: "live",
+      apiBaseUrl: DEFAULT_API_BASE_URL,
+    });
   });
 
   it("switches to the live API with one setting", () => {

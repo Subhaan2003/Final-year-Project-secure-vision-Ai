@@ -2,7 +2,8 @@ import { setupWorker } from "msw/browser";
 import { setPersistence, type MockDb } from "./db";
 import { handlers } from "./handlers";
 
-const STORAGE_KEY = "sv-mock-db-v1";
+// Bump the version when the mock data shape changes, so old saved data is ignored.
+const STORAGE_KEY = "sv-mock-db-v2";
 
 // Keep mock data across page reloads (browser mock mode only).
 setPersistence(

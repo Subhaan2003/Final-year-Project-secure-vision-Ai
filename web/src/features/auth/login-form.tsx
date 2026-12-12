@@ -71,8 +71,8 @@ export function LoginForm() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold text-ink">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Sign in to your secure workspace.</p>
+      <h1 className="text-2xl font-semibold text-text">Welcome back</h1>
+      <p className="mt-1 text-sm text-text-muted">Sign in to your secure workspace.</p>
 
       {signOutReason && !formError && (
         <Alert tone="info" className="mt-4">
@@ -100,7 +100,7 @@ export function LoginForm() {
           {...register("password")}
         />
         <div className="flex justify-end">
-          <Link href="/forgot-password" className="text-sm font-medium text-link hover:underline">
+          <Link href="/forgot-password" className="text-sm font-medium text-accent hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -108,7 +108,7 @@ export function LoginForm() {
           Sign in
         </Button>
       </form>
-      <p className="mt-6 text-center text-xs text-muted">
+      <p className="mt-6 text-center text-xs text-text-muted">
         Accounts are created by the administrator. There is no public sign-up.
       </p>
     </>

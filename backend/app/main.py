@@ -1,0 +1,64 @@
+"""Secure Vision AI API. Run: uvicorn app.main:app --reload --port 8000
+
+Swagger (NFR-06): http://localhost:8000/docs
+"""
+
+import logging
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.errors import install_error_handlers
+from app.routers import admin, auth, cameras, evidence, machine, me, properties
+from app.schemas import Health
+
+API_PREFIX = "/api/v1"
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # httpx logs every Supabase request URL at INFO; keep only problems.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    app = FastAPI(
+        title="Secure Vision AI API",
+        version="0.2.0",
+        description="Backend for the Sprint 1-2 stories. The web and mobile apps talk only to this API.",
+        docs_url="/docs",
+        redoc_url=None,
+        openapi_url="/openapi.json",
+    )
+    install_error_handlers(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_credentials=True,  # the httpOnly refresh cookie
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
+    )
+
+    api = APIRouter(prefix=API_PREFIX)
+
+    @api.get("/health", response_model=Health, tags=["system"])
+    def health() -> Health:
+        return Health()
+
+    for module in (auth, me, admin, properties, cameras, machine, evidence):
+        api.include_router(module.router)
+    app.include_router(api)
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
+        if settings.cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return response
+
+    return app
+
+
+app = create_app()

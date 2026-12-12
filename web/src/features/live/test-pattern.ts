@@ -1,7 +1,7 @@
 /**
- * MOCK ONLY: a locally drawn test pattern that stands in for a camera feed
- * until MediaMTX exists. It is clearly labelled so nobody mistakes it for a
- * real camera. Rendered into a canvas whose stream feeds the same <video>
+ * DEMO ONLY: a locally drawn picture that stands in for a camera feed until
+ * MediaMTX exists. The video tile marks it with a small "Demo video" tag so
+ * nobody mistakes it for a real camera. Rendered into a canvas whose stream feeds the same <video>
  * element the real WebRTC stream will use.
  */
 const SHADES = ["#e6eaed", "#9aa6b1", "#6b7783", "#2c3843", "#212b35", "#182028"];
@@ -10,29 +10,21 @@ export function drawTestPattern(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  label: string,
+  _label: string,
   timeMs: number,
 ): void {
-  // Flat grey bars (no colour bars, no gradients).
+  // Flat grey bars (no colour bars, no gradients) over the full frame.
   const barWidth = width / SHADES.length;
   SHADES.forEach((shade, i) => {
     ctx.fillStyle = shade;
-    ctx.fillRect(i * barWidth, 0, barWidth + 1, height * 0.7);
+    ctx.fillRect(i * barWidth, 0, barWidth + 1, height);
   });
-  ctx.fillStyle = "#0f1419";
-  ctx.fillRect(0, height * 0.7, width, height * 0.3);
 
   // Moving teal line shows the feed is updating.
   const x = ((timeMs / 20) % (width + 40)) - 20;
   ctx.fillStyle = "#14958f";
-  ctx.fillRect(x, 0, 6, height * 0.7);
+  ctx.fillRect(x, 0, 6, height);
 
-  ctx.fillStyle = "#e6eaed";
-  ctx.font = `600 ${Math.round(height * 0.06)}px sans-serif`;
-  ctx.fillText("MOCK TEST PATTERN — not a camera feed", width * 0.04, height * 0.8);
-  ctx.font = `${Math.round(height * 0.05)}px monospace`;
-  ctx.fillStyle = "#9aa6b1";
-  ctx.fillText(`${label} · ${new Date(timeMs).toLocaleTimeString()}`, width * 0.04, height * 0.9);
 }
 
 /** Starts drawing into a canvas and returns its stream, or null if unsupported (e.g. tests). */

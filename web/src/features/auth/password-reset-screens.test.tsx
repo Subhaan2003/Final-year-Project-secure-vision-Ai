@@ -34,7 +34,8 @@ describe("ForgotPasswordForm (UP-07)", () => {
     await user.click(screen.getByRole("button", { name: "Send reset link" }));
     expect(await screen.findByText("Check your email")).toBeInTheDocument();
     expect(getDb().emails[0].to).toBe("ayesha@example.com");
-    expect(screen.getByRole("link", { name: "mock mailbox" })).toHaveAttribute("href", "/dev/mailbox");
+    // No developer links on normal pages (the mock tools are reached by URL only).
+    expect(screen.queryByRole("link", { name: /mailbox/i })).not.toBeInTheDocument();
   });
 });
 

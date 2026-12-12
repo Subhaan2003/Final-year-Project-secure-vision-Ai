@@ -69,7 +69,7 @@ export function TwoFactorForm() {
   if (!pendingMfaToken || expired) {
     return (
       <>
-        <h1 className="text-xl font-semibold text-ink">Two-factor authentication</h1>
+        <h1 className="text-xl font-semibold text-text">Two-factor authentication</h1>
         <Alert tone="warning" className="mt-4">
           {expired
             ? "Your sign-in attempt has expired. Please sign in again."
@@ -77,7 +77,7 @@ export function TwoFactorForm() {
         </Alert>
         <Link
           href="/login"
-          className="mt-6 inline-block text-sm font-medium text-link hover:underline"
+          className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
         >
           Back to sign in
         </Link>
@@ -87,8 +87,8 @@ export function TwoFactorForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-ink">Two-factor authentication</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold text-text">Two-factor authentication</h1>
+      <p className="mt-1 text-sm text-text-muted">
         Open your authenticator app and enter the 6-digit code for Secure Vision AI.
       </p>
       {formError && (
@@ -115,7 +115,7 @@ export function TwoFactorForm() {
       <Link
         href="/login"
         onClick={() => clearPendingMfa()}
-        className="mt-6 inline-block text-sm font-medium text-link hover:underline"
+        className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
       >
         Use a different account
       </Link>

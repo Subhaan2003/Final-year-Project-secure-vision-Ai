@@ -36,7 +36,7 @@ function QrImage({ uri }: { uri: string }) {
       cancelled = true;
     };
   }, [uri]);
-  if (!src) return <div className="size-48 animate-pulse rounded bg-raised" />;
+  if (!src) return <div className="size-48 animate-pulse rounded bg-surface-raised" />;
   // eslint-disable-next-line @next/next/no-img-element -- generated data URL
   return <img src={src} alt="QR code for your authenticator app" width={192} height={192} />;
 }
@@ -70,7 +70,7 @@ function EnableForm({ setup, onDone }: { setup: TotpSetupResponse; onDone: (n: N
           <li>Type the 6-digit code the app shows to confirm.</li>
         </ol>
         <p>
-          Key: <code className="rounded bg-raised px-2 py-1 font-mono break-all">{setup.secret}</code>
+          Key: <code className="rounded bg-surface-raised px-2 py-1 font-mono break-all">{setup.secret}</code>
         </p>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <TextField
@@ -119,7 +119,7 @@ function DisableForm({ onDone }: { onDone: (n: Notice) => void }) {
   });
   return (
     <form onSubmit={onSubmit} noValidate className="max-w-sm space-y-4">
-      <p className="text-sm text-muted">
+      <p className="text-sm text-text-muted">
         To turn off two-factor authentication, confirm your password and a current code.
       </p>
       <PasswordField

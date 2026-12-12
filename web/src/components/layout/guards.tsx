@@ -37,10 +37,10 @@ export function RoleGuard({ role, children }: { role: Role; children: ReactNode 
     return (
       <Card className="mx-auto max-w-lg text-center">
         <h1 className="text-xl font-semibold">You do not have access to this page</h1>
-        <p className="mt-2 text-sm text-muted">This area is for {role}s only.</p>
+        <p className="mt-2 text-sm text-text-muted">This area is for {role}s only.</p>
         <Link
           href={homePathFor(me.user.role)}
-          className="mt-4 inline-block text-sm font-medium text-link hover:underline"
+          className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
         >
           Go to your home page
         </Link>

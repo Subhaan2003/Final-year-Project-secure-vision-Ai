@@ -5,10 +5,11 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
-import { LoadingState } from "@/components/ui/spinner";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { SkeletonRows } from "@/components/ui/spinner";
 import { auditApi } from "@/lib/api/endpoints/homeowners";
 import type { AuditAction, AuditEntry } from "@/lib/api/types";
-import { errorMessage, formatDateTime } from "@/lib/format";
+import { errorMessage } from "@/lib/format";
 
 const actionLabels: Record<AuditAction, string> = {
   "homeowner.created": "Created Homeowner",
@@ -51,10 +52,10 @@ export function AuditLogTable({ targetId }: { targetId?: string }) {
     placeholderData: keepPreviousData,
   });
 
-  if (query.isPending) return <LoadingState />;
+  if (query.isPending) return <SkeletonRows />;
   if (query.isError) return <Alert tone="error">{errorMessage(query.error)}</Alert>;
   if (query.data.items.length === 0) {
-    return <p className="py-4 text-sm text-muted">No audit entries yet.</p>;
+    return <p className="py-4 text-sm text-text-muted">No audit entries yet.</p>;
   }
   return (
     <>
@@ -72,11 +73,11 @@ export function AuditLogTable({ targetId }: { targetId?: string }) {
           <tbody className={tbodyClass}>
             {query.data.items.map((entry) => (
               <tr key={entry.id} className="align-top">
-                <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(entry.at)}</td>
+                <td className={`${tdClass} whitespace-nowrap text-text-muted`}><RelativeTime iso={entry.at} /></td>
                 <td className={tdClass}>{entry.actor_name}</td>
                 <td className={tdClass}>{actionLabels[entry.action] ?? entry.action}</td>
                 {!targetId && <td className={tdClass}>{entry.target_label}</td>}
-                <td className={`${tdClass} text-muted`}>
+                <td className={`${tdClass} text-text-muted`}>
                   <ul className="space-y-0.5">
                     {describeDetails(entry).map((line) => (
                       <li key={line}>{line}</li>

@@ -1,5 +1,6 @@
 "use client";
 
+import { readyFetch } from "@/lib/api/ready";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +23,7 @@ interface CapturedEmail {
 }
 
 async function fetchEmails(): Promise<CapturedEmail[]> {
-  const res = await fetch(apiUrl("/__mock/emails"));
+  const res = await readyFetch(apiUrl("/__mock/emails"));
   if (!res.ok) throw new Error(`Mailbox request failed (${res.status})`);
   return ((await res.json()) as { items: CapturedEmail[] }).items;
 }
@@ -44,7 +45,7 @@ export function Mailbox() {
     if (!window.confirm("Reset all mock data to the seed accounts? You will be signed out.")) return;
     setResetting(true);
     await logout();
-    await fetch(apiUrl("/__mock/reset"), { method: "POST" });
+    await readyFetch(apiUrl("/__mock/reset"), { method: "POST" });
     router.push("/login");
   }
 
@@ -72,17 +73,17 @@ export function Mailbox() {
           <h2 className="pt-2 text-lg font-semibold">Captured emails</h2>
           {emails.isPending && <LoadingState />}
           {emails.isError && <Alert tone="error">{emails.error.message}</Alert>}
-          {emails.data?.length === 0 && <p className="text-sm text-muted">No emails yet.</p>}
+          {emails.data?.length === 0 && <p className="text-sm text-text-muted">No emails yet.</p>}
           {emails.data?.map((email) => (
             <Card key={email.id}>
-              <p className="text-xs text-muted">
+              <p className="text-xs text-text-muted">
                 To {email.to} · {new Date(email.sent_at).toLocaleString()}
               </p>
               <h2 className="mt-1 font-semibold">{email.subject}</h2>
               <p className="mt-2 text-sm whitespace-pre-line">{email.body}</p>
               <a
                 href={email.link}
-                className="mt-3 inline-block text-sm font-medium break-all text-link hover:underline"
+                className="mt-3 inline-block text-sm font-medium break-all text-accent hover:underline"
               >
                 {email.link}
               </a>

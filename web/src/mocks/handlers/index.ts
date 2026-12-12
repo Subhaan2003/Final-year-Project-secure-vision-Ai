@@ -5,6 +5,7 @@ import { homeownerHandlers } from "./homeowners";
 import { liveHandlers } from "./live";
 import { meHandlers } from "./me";
 import { passwordHandlers } from "./password";
+import { previewHandlers } from "./preview";
 import { propertyHandlers } from "./properties";
 import { settingsHandlers } from "./settings";
 import { systemHandlers } from "./system";
@@ -20,5 +21,6 @@ export const handlers = [
   ...propertyHandlers,
   ...cameraHandlers,
   ...liveHandlers,
+  ...previewHandlers,
   ...devHandlers,
 ];

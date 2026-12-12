@@ -3,35 +3,41 @@
 Exported screens from the team's Figma file. The files are named by screen, not by PID, so
 the PID column below maps them by name. Please correct any row that is wrong.
 
-The designs are light-themed with a blue accent. The web app follows their **layout and
-structure**, but uses the dark design system in `web/src/app/globals.css` (teal accent) for
-colour and style.
+The web app follows these designs for **layout and structure**. Colours, fonts, icons and
+themes come from [`docs/design/DESIGN.md`](../design/DESIGN.md), which is the single source of
+truth for design.
 
 ## Web (`web/`)
 
 | PID | File | Screen | Sprint | Status in the web app |
 |---|---|---|---|---|
 | PID01 | `login.jpeg` | Login | 1 | Used for login, 2FA code, forgot password, reset/set password, account locked |
-| PID02 | `Dashboard.jpeg` | Dashboard | Later | Not built |
+| PID02 | `Dashboard.jpeg` | Dashboard | 6 | Clickable prototype (`ui-prototype` branch) |
 | PID03 | `live monitoring.jpeg` | Live monitoring | 2 | Used for single live view, 1x1 / 2x2 grid, full screen |
 | PID04 | `camera management 1.jpeg` | Cameras (list) | 1 + 2 | Used for the cameras list |
 | PID04 | `camera management.jpeg` | Camera setup (add / edit) | 1 + 2 | Used for add, edit, test, remove, status, location label, privacy mode, last seen |
-| PID05 | `zone configuration.jpeg` | Zone configuration | Later | Not built |
-| PID06 | `Ai setting.jpeg` | AI configuration | 2 | Only the per-camera AI feature switches (CM-05) |
-| PID07 | `event.jpeg` | Events | Later | Not built |
-| PID08 | `incident.jpeg` | Incident | Later | Not built |
-| PID08 | `incident history.jpeg` | Incident history | Later | Not built |
-| PID09 | `analytics.jpeg` | Analytics | Later | Not built |
+| PID05 | `zone configuration.jpeg` | Zone configuration | 3 | Clickable prototype (`ui-prototype` branch) |
+| PID06 | `Ai setting.jpeg` | AI configuration | 2 + 3–4 | Per-camera AI switches (CM-05); sensitivity, pipeline status, face-obscured switch as a prototype |
+| PID07 | `event.jpeg` | Events | 5 | Clickable prototype (`ui-prototype` branch) |
+| PID08 | `incident.jpeg` | Incident | 5 | Clickable prototype (`ui-prototype` branch) |
+| PID08 | `incident history.jpeg` | Incident history | 5 | Mobile-style layout; the web prototype uses `incident.jpeg` |
+| PID09 | `analytics.jpeg` | Analytics | 6 | Clickable prototype (`ui-prototype` branch) |
 | PID10 | `admin.jpeg` | Admin user management | 1 | Used for Homeowners list/detail, platform settings, audit log |
-| — | `camera list.jpeg` | Cameras (phone layout) | Later | A mobile-size design stored in the web folder; belongs to the Expo app |
 
 Screens with no web design (profile, password, two-factor settings, properties) are styled to
 match PID10.
 
 ## Mobile (`mobile/`)
 
-PID11–PID17 are meant for the later Expo app. **This folder does not exist yet**; add the
-exported images here.
+Phone designs for the later Expo app (PID11–PID17). Not used by the web app.
+
+| PID | File | Screen | Status |
+|---|---|---|---|
+| PID11–PID17 (exact PID not named) | `camera list.jpeg` | Cameras: list with status and location | Expo app, later |
+
+Only this one phone design is in the folder so far. DESIGN.md section 10.8 lists the mobile
+screens still to come: Login, Homeowner Dashboard, Camera list and live feed, Notifications,
+Event details, Incident history, Profile and settings.
 
 ## Out of scope in the designs
 
@@ -46,3 +52,7 @@ Some design details are not part of the agreed scope and are intentionally not b
 - PID10 "Viewer" role and "Invite user" for other roles (the app has exactly two roles:
   Administrator and Homeowner).
 - Notifications bell and help icon in the top bar.
+- Prototype pages leave out design details that are not in a backlog story: PID02 "System
+  availability" and live tiles, PID05 "Event priority", PID06 confidence slider, loitering
+  seconds and camera scope, PID08 "Assignee" (one Homeowner per home), PID09 hourly activity
+  and priority distribution.

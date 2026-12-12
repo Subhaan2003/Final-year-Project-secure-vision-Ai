@@ -16,7 +16,7 @@ export function Pagination({
   if (pages <= 1) return null;
   return (
     <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm tabular-nums">
-      <span className="text-muted">
+      <span className="text-text-muted">
         Page {page} of {pages} · {total} total
       </span>
       <div className="flex gap-2">

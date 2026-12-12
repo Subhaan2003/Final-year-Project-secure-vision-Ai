@@ -1,0 +1,180 @@
+"""Camera rules shared by the Homeowner routes and the on-premises machine routes."""
+
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import clock
+from app.config import get_settings
+from app.crypto import decrypt_camera_secret, encrypt_camera_secret
+from app.errors import ApiError, not_found
+from app.models import Camera, CameraCredentials, CameraJob, Profile, Property
+from app.schemas import AiFeatures, CameraOut, CameraTestResult, ConnectionChange, normalize_rtsp_url
+
+# What the on-premises machine found, in words the Homeowner understands.
+TEST_MESSAGES = {
+    "ok": "The on-premises machine connected to the camera stream.",
+    "no_response": "The camera did not respond to the on-premises machine (connection timed out).",
+    "auth_failed": "The camera rejected the username or password.",
+}
+NO_MACHINE_MESSAGE = (
+    "The on-premises machine did not answer. Check that it is switched on and connected to the internet."
+)
+
+
+def parse_id(value: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def own_property(db: Session, owner: Profile, property_id: str | None) -> Property | None:
+    """A Homeowner only ever sees their own properties; anything else is 'not found'."""
+    key = parse_id(property_id or "")
+    if key is None:
+        return None
+    prop = db.get(Property, key)
+    return prop if prop is not None and prop.owner_id == owner.id else None
+
+
+def own_camera(db: Session, owner: Profile, camera_id: str) -> Camera:
+    key = parse_id(camera_id)
+    camera = db.get(Camera, key) if key else None
+    if camera is None or camera.property.owner_id != owner.id:
+        raise not_found()
+    return camera
+
+
+def set_credentials(camera: Camera, rtsp_url: str, username: str, password: str) -> None:
+    values = {
+        "rtsp_url_enc": encrypt_camera_secret(rtsp_url),
+        "username_enc": encrypt_camera_secret(username),
+        "password_enc": encrypt_camera_secret(password),
+        "updated_at": clock.now(),
+    }
+    if camera.credentials is None:
+        camera.credentials = CameraCredentials(**values)
+    else:
+        for key, value in values.items():
+            setattr(camera.credentials, key, value)
+
+
+def credentials_of(camera: Camera) -> tuple[str, str, str]:
+    c = camera.credentials
+    if c is None:
+        raise ApiError(409, "CONFLICT", "This camera has no connection details.")
+    return (decrypt_camera_secret(c.rtsp_url_enc), decrypt_camera_secret(c.username_enc),
+            decrypt_camera_secret(c.password_enc))
+
+
+def check_duplicate(db: Session, property_id: uuid.UUID, rtsp_url: str, except_camera: uuid.UUID | None = None) -> None:
+    """CM-08: the same stream may not be added twice at one property (homes reuse private IPs).
+    Addresses are encrypted, so each one at this property is decrypted and compared."""
+    wanted = normalize_rtsp_url(rtsp_url)
+    cameras = db.scalars(select(Camera).where(Camera.property_id == property_id)).unique().all()
+    for other in cameras:
+        if other.id == except_camera or other.credentials is None:
+            continue
+        if normalize_rtsp_url(decrypt_camera_secret(other.credentials.rtsp_url_enc)) == wanted:
+            prop = db.get(Property, property_id)
+            # Names the existing camera, never echoes the address back.
+            message = (f"This stream is already added as “{other.name}” at "
+                       f"{prop.name if prop else 'this property'}. Nothing was saved.")
+            raise ApiError(409, "DUPLICATE_STREAM", message, {"fields": {"rtsp_url": message}})
+
+
+def _latest_job(db: Session, camera: Camera, kind: str) -> CameraJob | None:
+    return db.scalar(
+        select(CameraJob).where(CameraJob.camera_id == camera.id, CameraJob.kind == kind)
+        .order_by(CameraJob.requested_at.desc()).limit(1)
+    )
+
+
+def expire_stale_jobs(db: Session, camera: Camera) -> None:
+    """A job the machine never answered fails after the timeout (so the Homeowner can retry)."""
+    limit = clock.now() - timedelta(seconds=get_settings().machine_job_timeout_seconds)
+    stale = db.scalars(select(CameraJob).where(
+        CameraJob.camera_id == camera.id, CameraJob.status == "pending", CameraJob.requested_at < limit
+    )).all()
+    for job in stale:
+        finish_job(job, "failed", NO_MACHINE_MESSAGE)
+    if stale:
+        db.commit()
+
+
+def pending_job(db: Session, camera: Camera, kind: str) -> CameraJob | None:
+    expire_stale_jobs(db, camera)
+    job = _latest_job(db, camera, kind)
+    return job if job is not None and job.status == "pending" else None
+
+
+def finish_job(job: CameraJob, status: str, message: str) -> None:
+    job.status = status
+    job.message = message
+    job.completed_at = clock.now()
+    # Never keep untested or rejected secrets around.
+    job.candidate_rtsp_url_enc = job.candidate_username_enc = job.candidate_password_enc = None
+
+
+def apply_health(camera: Camera, health: str) -> None:
+    """CM-04 / CM-10: status, last-seen time and a simple error reason."""
+    now = clock.now()
+    if health == "ok":
+        camera.status, camera.error_reason, camera.last_seen_at = "online", None, now
+    elif health == "no_response":
+        camera.status, camera.error_reason = "offline", "no_response"
+    else:
+        camera.status, camera.error_reason = "error", "wrong_password"
+
+
+def to_camera(db: Session, camera: Camera) -> CameraOut:
+    expire_stale_jobs(db, camera)
+    test = _latest_job(db, camera, "test")
+    change = _latest_job(db, camera, "connection_change")
+    ai = camera.ai
+    features = AiFeatures(person_tracking=ai.person_tracking, unauthorized_entry=ai.unauthorized_entry,
+                          suspicious_activity=ai.suspicious_activity, fire_smoke=ai.fire_smoke)
+    last_test = None
+    if test is not None:
+        last_test = CameraTestResult(
+            status=test.status,
+            message=test.message or "Waiting for the on-premises machine to test the camera…",
+            requested_at=clock.iso(test.requested_at) or "",
+            completed_at=clock.iso(test.completed_at),
+        )
+    connection_change = None
+    if change is not None:
+        status = {"pending": "pending", "success": "applied", "failed": "rejected"}[change.status]
+        message = {
+            "pending": "The on-premises machine is testing the new connection details…",
+            "applied": "The new connection details passed the test and are now in use.",
+            "rejected": f"The new details failed the test: {change.message} Your current connection details were kept.",
+        }[status]
+        connection_change = ConnectionChange(
+            status=status,
+            message=message,
+            requested_at=clock.iso(change.requested_at) or "",
+            completed_at=clock.iso(change.completed_at),
+        )
+    return CameraOut(
+        id=str(camera.id),
+        property_id=str(camera.property_id),
+        property_name=camera.property.name,
+        name=camera.name,
+        location_label=camera.location_label,
+        has_credentials=camera.credentials is not None,
+        status=camera.status,
+        last_seen_at=clock.iso(camera.last_seen_at),
+        error_reason=camera.error_reason,
+        last_test=last_test,
+        ai_features=features,
+        privacy_mode=camera.privacy_mode,
+        ai_active=not camera.privacy_mode and camera.status == "online"
+        and any(features.model_dump().values()),
+        connection_change=connection_change,
+        created_at=clock.iso(camera.created_at) or "",
+        updated_at=clock.iso(camera.updated_at) or "",
+    )

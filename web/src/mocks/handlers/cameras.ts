@@ -182,6 +182,7 @@ export const cameraHandlers = [
       health: probeCamera(parsed.data),
       health_changed_at: now,
       sim_override: null,
+      interrupted_until: null,
       last_test: null,
       connection_change: null,
       created_at: now,

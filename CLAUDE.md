@@ -40,6 +40,19 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
 | Streaming gateway | MediaMTX (WebRTC/HLS) |
 | Push notifications | Firebase Cloud Messaging |
 
+### Backend architecture (branch `backend`, confirmed by the team)
+- **Supabase** provides PostgreSQL (database), Auth (login, password reset, TOTP 2FA) and
+  Storage (event snapshots and short clips, private bucket `evidence`).
+- **FastAPI (Python 3.12) in `/backend` is the only API the web app talks to.** It keeps the
+  same API contract as the mock, so switching `NEXT_PUBLIC_API_MODE` from `mock` to `live`
+  is the only change in the web app.
+- FastAPI uses the Supabase **secret key (server side only)** for Auth admin actions and
+  Storage, and **SQLAlchemy + Alembic** migrations for the database (`DATABASE_URL`).
+  Never use the Supabase Data API (it is off).
+- The browser never talks to Supabase directly and never sees the secret key.
+- RLS is on for all public tables, with no public policies.
+- Supabase public sign-up is off; email auth and TOTP MFA are on.
+
 ### Security rules
 - Web and mobile clients must **NEVER** receive RTSP URLs or camera credentials
   (not in API responses, logs sent to clients, error messages, or URLs).
@@ -113,6 +126,9 @@ accident prediction, offices or factories.
 - **CI:** GitHub Actions runs on every PR.
 - **Password policy:** 8–128 characters, at least one letter and one number.
 - **Lockout:** wrong 2FA codes count toward the same 5-attempt lockout as wrong passwords.
+- **AI features (CM-05):** new cameras start with all four on; unauthorized entry and
+  suspicious activity need person tracking on (fire and smoke is independent).
+- **Duplicate cameras (CM-08):** checked within one property (homes reuse private IPs).
 - **2FA recovery:** an Administrator can reset (turn off) a user's 2FA from the Homeowner detail
   page, with confirmation, written to the audit log. No backup codes.
 - **Properties:** no delete (UP-04 is registration and editing only).
@@ -120,21 +136,15 @@ accident prediction, offices or factories.
 - **Order of work:** web frontend against the mock API first. Do not start the FastAPI backend
   or the Expo app without asking.
 
-### Web design system (all tokens in `web/src/app/globals.css`)
-- Calm, professional, dark UI. No purple, violet, indigo, neon blue, rainbow or pink/purple
-  gradients. No emoji, sparkles, "AI-powered" badges or decorative gradients.
-- Background #0F1419, surface #182028, raised #212B35, border #2C3843; text #E6EAED / #9AA6B1;
-  accent teal #14958F (hover #17A9A2); warning/privacy amber #E0A33B; danger #D2504A;
-  success/online #3FA66A; offline/disabled #6B7783.
-- Glass (rgba(24,32,40,0.6), blur 14px, 1px rgba(255,255,255,0.08) border) ONLY on the login
-  card, the top bar and modals. Tables, forms and lists stay solid.
-- IBM Plex Sans (next/font), tabular numbers in tables. Radius 8px cards/inputs, 6px buttons.
-- Icons: lucide-react only.
-- Status badges identical everywhere: Online green, Offline grey, Error red, Privacy mode amber,
-  Reconnecting amber, Locked / Deactivated red outline. Never colour alone (icon + text).
-- WCAG AA contrast, visible labels and focus rings. Responsive at 1280px and 768px.
+### Design
+- **Always follow `docs/design/DESIGN.md` for colours, fonts, icons and themes. Keep the
+  existing page layouts.**
 - Figma (`docs/figma/`): follow layout and structure of PID01, PID03, PID04, PID06 (AI switches
-  only) and PID10. Do NOT build PID02, PID05, PID07, PID08, PID09 (later sprints).
+  only) and PID10 for working features.
+- **UI prototype (branch `ui-prototype`):** PID02, PID05, PID06 (extended), PID07, PID08 and
+  PID09 exist as a clickable prototype on mock data. Every prototype page shows
+  "Preview – planned for Sprint X". Build only backlog stories; do not change how the
+  Sprint 1–2 screens work.
 
 ### Jira keys
 | Story | Jira | Story | Jira | Story | Jira |
