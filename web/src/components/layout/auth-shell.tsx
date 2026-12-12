@@ -25,13 +25,14 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
       style={style}
       data-login-backdrop={picture || undefined}
     >
-      <section className="flex flex-col justify-between gap-10 px-6 pt-8 pb-2 sm:px-12 lg:py-12">
+      <section className="flex min-w-0 flex-col justify-between gap-10 px-6 pt-8 pb-2 sm:px-12 lg:py-12">
         <Link href="/login" className="flex items-center gap-3 self-start">
           <ShieldCheck className="size-7 text-on-video" aria-hidden="true" />
           <span className="text-base font-semibold tracking-wide text-on-video">SECURE VISION AI</span>
         </Link>
-        <div className="hidden max-w-lg lg:my-auto lg:block">
-          <p className="glass-pill inline-block rounded-full px-3 py-1 text-xs font-medium tracking-wider text-on-video/85 uppercase">
+        {/* Text never wider than the panel (28rem at most), and long words wrap instead of spilling out. */}
+        <div className="hidden w-full max-w-md min-w-0 break-words lg:my-auto lg:block">
+          <p className="glass-pill inline-block max-w-full rounded-full px-3 py-1 text-xs font-medium tracking-wider text-on-video/85 uppercase">
             AI-powered home security
           </p>
           <h2 className="mt-6 text-4xl leading-tight font-semibold tracking-tight text-on-video">
