@@ -81,8 +81,6 @@
   --radius-button: 8px;
   --shadow-card: 0 1px 2px rgba(17, 20, 24, 0.06);
   --glass-bg: rgba(255, 255, 255, 0.72);
-  /* Login card over the background picture: more opaque, so text keeps AA contrast. */
-  --glass-bg-strong: rgba(255, 255, 255, 0.93);
   /* Glass buttons (section 5): thin light edge and a soft shadow. */
   --glass-edge: rgba(255, 255, 255, 0.35);
   --shadow-button: 0 1px 2px rgba(17, 20, 24, 0.08), 0 2px 6px rgba(17, 20, 24, 0.06);
@@ -92,8 +90,13 @@
   --login-overlay: linear-gradient(160deg, rgba(8, 9, 10, 0.78) 0%, rgba(8, 9, 10, 0.55) 55%, rgba(8, 9, 10, 0.8) 100%);
 }
 
-/* Dark theme: surfaces get lighter as they rise; no shadows. */
-:root[data-theme="dark"] {
+/*
+ * Dark theme: surfaces get lighter as they rise; no shadows.
+ * .auth-dark: the sign-in pages always use these dark tokens, in both themes,
+ * because they sit on the (always dark) login background picture.
+ */
+:root[data-theme="dark"],
+.auth-dark {
   --color-bg: var(--night-900);
   --color-surface: var(--night-850);
   --color-surface-raised: var(--night-800);
@@ -117,7 +120,6 @@
 
   --shadow-card: none;
   --glass-bg: rgba(20, 21, 24, 0.72);
-  --glass-bg-strong: rgba(20, 21, 24, 0.84);
   --glass-edge: rgba(255, 255, 255, 0.12);
   /* Dark mode keeps shadows very faint; borders and surfaces separate layers. */
   --shadow-button: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -157,7 +159,7 @@ svg.lucide {
 }
 
 /*
- * Glass panels: the top bar, modals and the login card (section 5).
+ * Glass panels: the top bar and modals (section 5).
  * Write only the standard backdrop-filter: the CSS build adds the -webkit-
  * prefix for Safari. Listing both made the minifier drop the standard one,
  * so Chrome showed no blur.
@@ -168,11 +170,49 @@ svg.lucide {
   border: 1px solid var(--color-border);
 }
 
-/* Strong glass: the login card over the background picture (section 5). */
-@utility glass-strong {
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(16px);
+/*
+ * Sign-in pages (section 5, "Auth pages"): always the dark glass look, in
+ * both themes. .auth-dark (above) switches every token to the dark theme;
+ * .auth-card is the dark glass card. Inside it, surfaces and borders become
+ * see-through, so inputs, alerts and buttons turn into glass without any
+ * change to the shared components (app pages after sign-in are untouched).
+ */
+.auth-dark {
+  color-scheme: dark;
+  --auth-glass: rgba(10, 11, 13, 0.5);
+}
+.auth-card {
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-surface-raised: rgba(255, 255, 255, 0.07);
+  --color-border: rgba(255, 255, 255, 0.12);
+  /* Input outline: light, and still at least 3:1 on the card. */
+  --color-border-input: rgba(255, 255, 255, 0.4);
+  --color-text: var(--gray-0);
+  background: var(--auth-glass);
+  backdrop-filter: blur(24px) saturate(140%);
   border: 1px solid var(--glass-edge);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* Small glass panels on the sign-in pages: the theme switch and the badge. */
+@utility glass-pill {
+  background: var(--auth-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-edge);
+}
+/* Chrome autofill: keep the dark glass input instead of the blue/yellow fill. */
+.auth-card input:-webkit-autofill,
+.auth-card input:-webkit-autofill:hover,
+.auth-card input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-text);
+  caret-color: var(--color-text);
+  -webkit-box-shadow: 0 0 0 1000px rgb(27 28 31) inset;
+  box-shadow: 0 0 0 1000px rgb(27 28 31) inset;
+}
+/* Pressed state for buttons on the sign-in pages. */
+.auth-card button:enabled:active {
+  filter: brightness(0.88);
 }
 
 /*
@@ -210,7 +250,7 @@ svg.lucide {
 }
 
 /*
- * Login background (login page only): the picture in
+ * Login background (all sign-in pages): the picture in
  * public/images/login-background.jpg, cover and centred, under a dark overlay.
  * The image URL is set by the auth layout only when the file exists.
  */
@@ -256,7 +296,8 @@ table {
   border: 1px solid color-mix(in srgb, var(--badge-color) 35%, transparent);
   color: var(--color-text);
 }
-:root[data-theme="dark"] .status-badge {
+:root[data-theme="dark"] .status-badge,
+.auth-dark .status-badge {
   color: var(--badge-color);
 }
 .status-badge > svg {

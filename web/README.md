@@ -29,7 +29,8 @@ Run the tests with `npm test`.
 
 To change the login background, replace web/public/images/login-background.jpg
 (keep the same file name; then rebuild or redeploy). If the file is missing, the login page
-uses the normal background.
+uses a plain dark background. All sign-in pages (login, 2FA, forgot, reset and set password)
+always use the dark glass look, in both light and dark mode.
 
 ## Commands
 

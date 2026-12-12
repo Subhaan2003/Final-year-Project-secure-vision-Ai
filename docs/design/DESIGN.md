@@ -118,7 +118,7 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
 - Dark mode: no resting shadows on cards. Separate layers with surface colours and
   borders. Only buttons (`--shadow-button`) and the hover lift (`--shadow-lift`) use a
   soft shadow.
-- Glass effect is used in four places, and nowhere else:
+- Glass effect is used only in these places:
   - **Top bar and modals** (`glass`):
     - Light: `rgba(255,255,255,0.72)` + `backdrop-filter: blur(12px)`
     - Dark: `rgba(20,21,24,0.72)` + `backdrop-filter: blur(12px)`
@@ -131,15 +131,29 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
       still reads as the main action. Secondary and danger use `--color-surface` at 65%.
     - Text contrast stays at least 4.5:1 in both themes. Disabled buttons drop the
       shadow and fade; the focus ring is unchanged.
-  - **Login card** (`glass-strong`): `--glass-bg-strong` (light `rgba(255,255,255,0.93)`,
-    dark `rgba(20,21,24,0.84)`) + `blur(16px)` + a 1px `--glass-edge` border. It sits on the
-    login background picture.
+  - **Auth page card** (`auth-card`): see "Auth pages" below.
   - Never on tables, forms or video tiles.
 - **Write only `backdrop-filter`** (not `-webkit-backdrop-filter`) in CSS. The build adds the
   prefix itself; writing both made the minifier drop the standard one.
-- **Login background:** `web/public/images/login-background.jpg`, `cover` and centred, under a
-  dark gradient overlay (`--login-overlay`) so the card and text stay readable in both themes.
-  Used on `/login` and `/login/2fa` only. If the file is missing, the normal background is used.
+- **Auth pages** (login, 2FA, forgot / reset / set password, account locked) **always use
+  the dark glass look, in both light and dark mode**, because the background picture is
+  always dark. App pages after sign-in follow the chosen theme as usual.
+  - The page wrapper has `auth-dark`, which switches every token to the dark theme
+    (and `color-scheme: dark`), so shared components need no changes.
+  - Background: `web/public/images/login-background.jpg`, `cover` and centred, under a dark
+    gradient overlay (`--login-overlay`). If the file is missing, the plain dark background
+    is used. No divider line between the brand panel and the card.
+  - Card (`auth-card`): `rgba(10,11,13,0.5)` + `backdrop-filter: blur(24px)`, 1px
+    `rgba(255,255,255,0.12)` border, large soft shadow, 12px radius. Title and labels white,
+    helper text `--color-text-muted`.
+  - Inside the card: inputs are glass (white 7%) with a white 40% outline (3.4:1), white
+    text and a 2px `--color-focus-ring` (teal) on focus; Chrome autofill keeps the same
+    dark look. Alerts are glass (white 7% or a 8% status tint) with a coloured icon.
+    Links ("Show", "Forgot password?") use `--color-accent`. Buttons are glass; pressed
+    buttons darken slightly.
+  - Theme switch and the "Intelligence. With oversight." badge: `glass-pill`.
+  - All card text meets WCAG AA even over a white picture (checked at 4.8:1 or more).
+  - Mobile: only the logo sits above the card; the card fills the width minus 16px each side.
 - **Hover lift** (`hover-lift`) on cards, banners (alerts), chips, tags and badges:
   - On hover, move up 2px with a slightly stronger shadow (`--shadow-lift`), 150ms ease.
   - Only on devices that can hover (`@media (hover: hover)`), so there is no lift on touch.

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LOGIN_BACKGROUND, loginBackgroundExists } from "@/lib/login-background";
-import { setUrl } from "@/test/navigation";
 import { AuthShell } from "./auth-shell";
 
 function shell(loginBackground: string | null) {
@@ -16,27 +15,27 @@ function shell(loginBackground: string | null) {
   return container.firstElementChild as HTMLElement;
 }
 
-describe("login background", () => {
-  it("covers the login page with the picture under a dark overlay, with a glass card", () => {
-    setUrl("/login");
+describe("sign-in pages", () => {
+  it("cover the screen with the picture under a dark overlay, with the dark glass card", () => {
     const root = shell(LOGIN_BACKGROUND);
-    expect(root).toHaveClass("login-backdrop");
+    expect(root).toHaveClass("auth-dark", "login-backdrop");
     expect(root.style.getPropertyValue("--login-image")).toBe('url("/images/login-background.jpg")');
-    expect(screen.getByText("form").parentElement).toHaveClass("glass-strong");
+    expect(screen.getByText("form").parentElement).toHaveClass("auth-card");
   });
 
-  it("is used on the login page only", () => {
-    setUrl("/forgot-password");
-    const root = shell(LOGIN_BACKGROUND);
+  it("keep the dark glass look but no picture when the file is missing", () => {
+    const root = shell(null);
+    expect(root).toHaveClass("auth-dark");
     expect(root).not.toHaveClass("login-backdrop");
     expect(root.style.getPropertyValue("--login-image")).toBe("");
+    expect(screen.getByText("form").parentElement).toHaveClass("auth-card");
   });
 
-  it("falls back to the normal background when the picture is missing", () => {
-    setUrl("/login");
-    const root = shell(null);
-    expect(root).not.toHaveClass("login-backdrop");
-    expect(screen.getByText("form").parentElement).toHaveClass("bg-surface");
+  it("use a glass theme switch and no divider line", () => {
+    const root = shell(LOGIN_BACKGROUND);
+    expect(screen.getByRole("radiogroup", { name: "Theme" })).toHaveClass("glass-pill");
+    expect(root.querySelector("section")?.className).not.toMatch(/border/);
+    expect(screen.getByText("Intelligence. With oversight.")).toHaveClass("glass-pill");
   });
 
   it("checks the one picture file in public/images", () => {

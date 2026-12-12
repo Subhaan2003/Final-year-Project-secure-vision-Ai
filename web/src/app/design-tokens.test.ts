@@ -19,7 +19,8 @@ function block(selector: RegExp): string {
   return m[1];
 }
 const lightBlock = block(/@theme \{([\s\S]*?)\n\}/);
-const darkBlock = block(/:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/);
+// The dark block also covers .auth-dark: the sign-in pages always use the dark tokens.
+const darkBlock = block(/:root\[data-theme="dark"\],\n\.auth-dark \{([\s\S]*?)\n\}/);
 
 function tokens(source: string): Record<string, string> {
   const out: Record<string, string> = {};
