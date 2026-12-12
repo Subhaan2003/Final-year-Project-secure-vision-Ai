@@ -30,7 +30,7 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
           <ShieldCheck className="size-7 text-on-video" aria-hidden="true" />
           <span className="text-base font-semibold tracking-wide text-on-video">SECURE VISION AI</span>
         </Link>
-        <div className="hidden max-w-lg lg:block">
+        <div className="hidden max-w-lg lg:my-auto lg:block">
           <p className="glass-pill inline-block rounded-full px-3 py-1 text-xs font-medium tracking-wider text-on-video/85 uppercase">
             Intelligence. With oversight.
           </p>
@@ -42,18 +42,6 @@ export function AuthShell({ loginBackground, children }: { loginBackground: stri
             Monitoring for the places that matter. You review the signals. You make the decisions.
           </p>
         </div>
-        <ol className="hidden space-y-3 text-sm text-on-video/75 lg:block">
-          {[
-            "Connect compatible IP / RTSP cameras",
-            "Video is processed on a machine in your home",
-            "Review potential detections, on your terms",
-          ].map((t, i) => (
-            <li key={t}>
-              <span className="mr-2 font-mono font-medium text-on-video tabular-nums">0{i + 1}</span>
-              {t}
-            </li>
-          ))}
-        </ol>
       </section>
       <main className="flex items-center justify-center px-4 py-8 sm:px-8 sm:py-16">
         <div className="auth-card w-full max-w-md rounded-[var(--radius-card)] p-6 sm:p-8">{children}</div>
