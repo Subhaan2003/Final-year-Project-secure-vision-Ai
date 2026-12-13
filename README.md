@@ -141,20 +141,78 @@ render.yaml           hosting settings for the backend
 
 More detail: [web/README.md](web/README.md) and [backend/README.md](backend/README.md).
 
-## Quick start (web)
+## Run locally
 
-Requires Node.js 24.15 or newer.
+### Option A: web app only (mock mode, easiest)
+
+No backend, database or keys needed. You need [Node.js](https://nodejs.org) 24.15 or newer.
 
 ```bash
 cd web
-cp .env.example .env.local   # mock mode by default, no backend needed
 npm install
-npm run dev                  # http://localhost:3000
-npm test                     # unit/component tests
+npm run dev
 ```
 
-See [web/README.md](web/README.md) for mock vs live API mode, and
-[backend/README.md](backend/README.md) to run the real backend.
+Open **http://localhost:3000** and sign in with a demo account from [Live demo](#live-demo).
+
+### Option B: everything (live mode)
+
+You need Node.js 24.15 or newer, Python with `pip`, and your own Supabase project. Use three
+terminals, each starting in the repository root.
+
+**1. Backend**
+
+```bash
+cd backend
+pip install uv                              # once
+uv sync                                     # installs Python 3.12 and the packages
+cp .env.example .env                        # then fill in .env
+uv run alembic upgrade head                 # creates the database tables
+uv run python -m app.cli setup-storage      # creates the private file bucket
+uv run python -m app.cli seed-demo          # demo accounts, properties and cameras
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Where to find each value for `.env`: [backend/README.md, "Secrets"](backend/README.md#secrets).
+API documentation (Swagger): **http://localhost:8000/docs**
+
+**2. Simulator** (stands in for the on-premises machine, so cameras show as online)
+
+```bash
+cd backend
+uv run python scripts/onprem_simulator.py
+```
+
+**3. Web app in live mode**
+
+```bash
+cd web
+npm install
+cp .env.example .env.local
+```
+
+In `web/.env.local`, set:
+
+```bash
+NEXT_PUBLIC_API_MODE=live
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+Then run `npm run dev` and open **http://localhost:3000**. The demo accounts are the same. To
+go back to demo data, set `NEXT_PUBLIC_API_MODE=mock` and restart `npm run dev`.
+
+### Tests
+
+```bash
+cd web
+npm test
+```
+
+```bash
+cd backend                                        # needs Docker Desktop running
+docker compose -f docker-compose.test.yml up -d   # local test database
+uv run pytest
+```
 
 ## Workflow
 
