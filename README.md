@@ -3,6 +3,19 @@
 **AI-Powered Residential Security Surveillance and Incident Management System**
 Final Year Project, BSSE, University of Management and Technology (UMT).
 
+## Live demo
+
+**[final-year-project-secure-vision-ai.vercel.app](https://final-year-project-secure-vision-ai.vercel.app/)**
+
+The online demo runs on **demo data** inside your browser: there are no real cameras and no
+real video (live feeds show a test picture tagged "Demo video"). Nothing you change affects
+other visitors.
+
+| Role | Email | Password |
+|---|---|---|
+| Homeowner | `ayesha@example.com` | `Homeowner@123` |
+| Administrator | `admin@securevision.test` | `Admin@12345` |
+
 Team: Talha Subhaan Wahla, Muhammad Talha, Usman Shamoon, Shahbaz Khan
 Supervisor: Ms. Shehla Afzal
 
