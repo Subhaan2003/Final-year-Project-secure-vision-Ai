@@ -106,15 +106,40 @@ online demo uses only the web app with demo data.
 - The browser never talks to Supabase directly; only the backend holds the Supabase keys.
 - Live-view tokens last 5 minutes and work for one camera only.
 
-## Repository layout
+## Tech stack
 
-| Folder | Contents | Status |
-|---|---|---|
-| [`web/`](web/) | Next.js web app (Administrator + Homeowner) | Sprint 1–2 screens done; Sprint 3–6 clickable preview on demo data |
-| `mobile/` | Expo app for Homeowners | planned |
-| [`backend/`](backend/) | FastAPI API, Alembic migrations, Supabase Auth/Storage | Sprint 1–2 stories |
-| `ai-pipeline/` | On-premises AI processing | planned |
-| `docs/` | Architecture and API notes | planned |
+| Area | Technology |
+|---|---|
+| Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
+| Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
+| Containers | Docker (backend image and the local test database) |
+| Hosting | Vercel (web app), Render configuration for the backend (`render.yaml`) |
+| Tests and CI | Vitest, React Testing Library, pytest, GitHub Actions |
+| Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), MediaMTX (streaming), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
+
+## Project structure
+
+```
+web/                  Next.js web app (Homeowner and Administrator)
+  src/app/            pages (routes)
+  src/features/       one folder per area (sign-in, cameras, live view, ...)
+  src/components/     shared buttons, cards, layout
+  src/mocks/          the demo-data API used in mock mode
+backend/              FastAPI backend
+  app/                API routes, sign-in, database models, commands
+  alembic/            database migrations
+  scripts/            simulator for the on-premises machine
+  tests/              pytest tests
+docs/
+  design/             design system (colours, fonts, components)
+  figma/              screen designs
+  screenshots/        pictures of the app
+.github/workflows/    automatic checks on every pull request
+render.yaml           hosting settings for the backend
+```
+
+More detail: [web/README.md](web/README.md) and [backend/README.md](backend/README.md).
 
 ## Quick start (web)
 
