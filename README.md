@@ -16,16 +16,45 @@ other visitors.
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 | Administrator | `admin@securevision.test` | `Admin@12345` |
 
-Team: Talha Subhaan Wahla, Muhammad Talha, Usman Shamoon, Shahbaz Khan
-Supervisor: Ms. Shehla Afzal
+## Overview
 
-Secure Vision AI helps Homeowners monitor their home cameras. AI runs on a machine inside
-the home and raises alerts for:
+Secure Vision AI helps Homeowners watch over their homes with the IP cameras they already
+have. They see their cameras in one place, and AI will flag *potential* security events for
+them to review. The AI only suggests; a person always makes the decision.
 
-1. Person detection and tracking (YOLO + ByteTrack, temporary track IDs, no identity)
-2. Potential unauthorized entry (restricted zones and boundary lines drawn by the Homeowner)
-3. Suspicious activity (face-obscured/masked-person indicator for review; loitering over 60 s)
-4. Fire and smoke detection
+There are two roles. An **Administrator** creates and manages Homeowner accounts (there is no
+public sign-up). A **Homeowner** manages their own properties and cameras.
+
+### Main features
+
+| Feature | What it does | Status |
+|---|---|---|
+| Secure sign-in | Login with optional two-factor authentication (2FA), account lock after 5 failed attempts, password reset by email link | Done (emails are captured, not sent, until an email provider is chosen) |
+| Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done (camera status and tests are simulated until the on-premises machine exists) |
+| Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
+| Events and incidents | Review potential detections, group them into incidents, dashboard and analytics | Clickable preview on demo data |
+| AI detection | The four AI features below | Planned |
+
+### Planned AI features
+
+1. **Person detection and tracking** (YOLO + ByteTrack, temporary track IDs, no identity)
+2. **Potential unauthorized entry** (restricted zones and boundary lines drawn by the Homeowner)
+3. **Suspicious activity** (face-obscured or masked-person indicator for review, and loitering
+   for more than 60 seconds)
+4. **Fire and smoke detection**
+
+The project does not do face recognition.
+
+### Team
+
+| Name | Role |
+|---|---|
+| Talha Subhaan Wahla | Team member |
+| Muhammad Talha | Team member |
+| Usman Shamoon | Team member |
+| Shahbaz Khan | Team member |
+| Ms. Shehla Afzal | Supervisor |
+| Ms. Amber Sultan | Co-supervisor |
 
 ## Architecture
 
@@ -38,9 +67,6 @@ sign-in (incl. 2FA) and private file storage; the browser never talks to Supabas
 
 Web and mobile clients never receive RTSP URLs or camera credentials. Camera credentials
 are stored encrypted on the server. Live view uses 5-minute tokens.
-
-Roles: **Administrator** and **Homeowner**. There is no public sign-up; Administrators
-create Homeowner accounts.
 
 ## Repository layout
 
