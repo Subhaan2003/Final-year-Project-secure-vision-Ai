@@ -76,6 +76,9 @@ implements the same contract.
 
 ## Deploy to Vercel
 
+The backend will be hosted on Azure later; for now it runs locally. The web app is deployed
+on Vercel, so use **mock mode** there until the backend is hosted.
+
 In Vercel, choose **Add New → Project**, import this GitHub repository and set:
 
 | Setting | Value |
@@ -89,17 +92,17 @@ In Vercel, choose **Add New → Project**, import this GitHub repository and set
 Environment variables (Settings → Environment Variables). They are built into the app, so
 **redeploy after every change**.
 
-| Variable | Mock mode (no backend) | Live mode (backend on Render) |
+| Variable | Mock mode (no backend) | Live mode (once the backend is hosted) |
 |---|---|---|
 | `NEXT_PUBLIC_API_MODE` | `mock` | `live` |
 | `NEXT_PUBLIC_SITE_URL` | not set | the Vercel address, e.g. `https://secure-vision.vercel.app` |
-| `BACKEND_URL` | not set | the Render address, e.g. `https://secure-vision-api.onrender.com` (server-only, no `/api` at the end) |
+| `BACKEND_URL` | not set | the public address of the backend, e.g. `https://api.example.com` (server-only, no `/api` at the end) |
 | `NEXT_PUBLIC_API_BASE_URL` | not set | **not set** (only for local development) |
 
 How live mode works on Vercel: the browser calls `/api/...` on the Vercel address, and
-`next.config.ts` forwards it to `BACKEND_URL`. The browser never sees the Render address,
+`next.config.ts` forwards it to `BACKEND_URL`. The browser never sees the backend address,
 and the refresh cookie stays on the Vercel site. Never add Supabase values to Vercel; they
-belong only to the backend (see [backend/README.md](../backend/README.md), "Host on Render").
+belong only to the backend (see [backend/README.md](../backend/README.md), "Secrets").
 
 Mock accounts (below) work only in mock mode; in live mode use the accounts made by
 `python -m app.cli seed-demo`.

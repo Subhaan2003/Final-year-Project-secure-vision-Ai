@@ -99,9 +99,12 @@ flowchart TB
 | Part | Runs on | Job |
 |---|---|---|
 | Web app | Vercel | Screens for Homeowners and Administrators |
-| Backend API | Cloud, as a Docker container (set up for Render) | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens |
+| Backend API | Locally for now; Azure later, as a Docker container | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens |
 | Supabase | Cloud | PostgreSQL database, Auth (login and 2FA), private Storage for snapshots and clips |
 | AI and video | On-premises machine | Reads the cameras, runs the AI models, reports status and events |
+
+**Hosting:** The backend will be hosted on Azure later; for now it runs locally. The web app
+is deployed on Vercel.
 
 **Current state:** the on-premises machine is not built yet. A
 [simulator](backend/scripts/onprem_simulator.py) reports camera status in its place. The
@@ -122,7 +125,7 @@ online demo uses only the web app with demo data.
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
 | Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
 | Containers | Docker (backend image and the local test database) |
-| Hosting | Vercel (web app), Render configuration for the backend (`render.yaml`) |
+| Hosting | Vercel (web app); Azure later for the backend |
 | Tests and CI | Vitest, React Testing Library, pytest, GitHub Actions |
 | Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), MediaMTX (streaming), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
 

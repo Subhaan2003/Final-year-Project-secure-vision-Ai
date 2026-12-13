@@ -111,40 +111,20 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 Keep `CAMERA_CREDENTIALS_KEY` safe: if it is lost, the saved camera passwords cannot be
 read and must be entered again.
 
-## Host on Render (free)
+## Hosting and Docker
 
-The backend runs on Render as a free Docker web service, built from `backend/Dockerfile`
-on the `main` branch (Blueprint: `render.yaml` in the repository root).
+The backend will be hosted on Azure later; for now it runs locally. The web app is deployed
+on Vercel.
 
-- On every start it runs `alembic upgrade head`, then uvicorn on Render's `$PORT`.
+`backend/Dockerfile` builds the image we will use for Azure:
+
+- On every start it runs `alembic upgrade head`, then uvicorn on `$PORT` (8000 if not set).
 - Health check: `GET /health` (does not touch the database).
-- Nothing is saved to the server's disk (it is wiped on every deploy and restart): data is in
-  Supabase Postgres, snapshots and clips in the private Supabase Storage bucket `evidence`,
-  and emails in the outbox table (read them with `python -m app.cli outbox` on your own
-  computer, which uses the same database).
-- Free services sleep after about 15 minutes without requests; the first request after that
-  takes up to a minute.
+- Nothing is saved to the container's disk: data is in Supabase Postgres, snapshots and clips
+  in the private Supabase Storage bucket `evidence`, and emails in the outbox table.
+- Settings and secrets come only from environment variables, never from the image.
 
-Environment variables in the Render dashboard (secret = never share or commit):
-
-| Variable | Value | Secret |
-|---|---|---|
-| `SUPABASE_URL` | same as in `backend/.env` | yes |
-| `SUPABASE_PUBLISHABLE_KEY` | same as in `backend/.env` | yes |
-| `SUPABASE_SECRET_KEY` | same as in `backend/.env` | yes |
-| `DATABASE_URL` | same as in `backend/.env` (the **Session pooler** string; Render has no IPv6, so not the direct connection) | yes |
-| `CAMERA_CREDENTIALS_KEY` | same as in `backend/.env` (a new key would make saved camera passwords unreadable) | yes |
-| `SESSION_ENCRYPTION_KEY` | same as in `backend/.env` | yes |
-| `WEB_ORIGIN` | the Vercel address, e.g. `https://secure-vision.vercel.app` (CORS and email links) | no |
-| `APP_ENV` | `production` (set by `render.yaml`) | no |
-| `COOKIE_SECURE` | `true` (set by `render.yaml`) | no |
-| `EVIDENCE_BUCKET` | `evidence` (set by `render.yaml`) | no |
-
-The web app on Vercel reaches the backend through its own `/api` (see
-[web/README.md](../web/README.md), "Deploy to Vercel"), so the refresh cookie stays
-first-party and the browser never calls the Render address directly.
-
-To try the hosted image on your own computer (Docker):
+To build and run the image on your own computer, from the repository root:
 
 ```bash
 docker build -t secure-vision-api backend
