@@ -11,10 +11,6 @@ The online demo runs on **demo data** inside your browser: there are no real cam
 real video (live feeds show a test picture tagged "Demo video"). Nothing you change affects
 other visitors.
 
-| Role | Email | Password |
-|---|---|---|
-| Homeowner | `ayesha@example.com` | `Homeowner@123` |
-| Administrator | `admin@securevision.test` | `Admin@12345` |
 
 ## Screenshots
 
