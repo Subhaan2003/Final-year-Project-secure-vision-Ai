@@ -16,6 +16,18 @@ other visitors.
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 | Administrator | `admin@securevision.test` | `Admin@12345` |
 
+## Screenshots
+
+| Login | Live monitoring |
+|---|---|
+| ![Login page with a security camera photo in the background](docs/screenshots/readme/login.png) | ![Live monitoring page with two cameras showing a demo picture](docs/screenshots/readme/live-monitoring.png) |
+
+| Cameras | Dashboard (preview) |
+|---|---|
+| ![Cameras page listing two cameras that are online](docs/screenshots/readme/cameras.png) | ![Dashboard page with event trend, camera status and incidents](docs/screenshots/readme/dashboard.png) |
+
+All screenshots show demo data.
+
 ## Overview
 
 Secure Vision AI helps Homeowners watch over their homes with the IP cameras they already
