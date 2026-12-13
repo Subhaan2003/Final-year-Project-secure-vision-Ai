@@ -58,15 +58,53 @@ The project does not do face recognition.
 
 ## Architecture
 
-| Runs on-premises (in the home) | Runs in the cloud |
-|---|---|
-| AI pipeline (OpenCV / PyTorch), raw video processing, MediaMTX streaming gateway | Web app (Next.js), backend API (FastAPI), Supabase (PostgreSQL, Auth, Storage) |
+Secure Vision AI uses a **hybrid edge + cloud** design. Heavy and private work (camera video
+and AI) stays on a machine inside the home. The cloud only hosts the web app, the API and the
+database.
 
-The web app talks only to the FastAPI backend. FastAPI uses Supabase for the database,
-sign-in (incl. 2FA) and private file storage; the browser never talks to Supabase directly.
+```mermaid
+flowchart TB
+    user["Homeowner / Administrator<br/>(browser)"]
 
-Web and mobile clients never receive RTSP URLs or camera credentials. Camera credentials
-are stored encrypted on the server. Live view uses 5-minute tokens.
+    subgraph cloud["Cloud"]
+        web["Web app<br/>Next.js on Vercel"]
+        api["Backend API<br/>FastAPI (Docker)"]
+        supa[("Supabase<br/>PostgreSQL, Auth, Storage")]
+    end
+
+    subgraph home["On-premises machine (in the home)"]
+        ai["AI models and<br/>video processing<br/>(planned)"]
+        media["MediaMTX<br/>streaming gateway<br/>(planned)"]
+    end
+
+    cams["IP / RTSP cameras"]
+
+    user --> web
+    web -->|"/api"| api
+    api --> supa
+    cams -->|"RTSP, local network only"| ai
+    cams -->|"RTSP, local network only"| media
+    ai -->|"status and events"| api
+    media -.->|"live view with a 5-minute token"| user
+```
+
+| Part | Runs on | Job |
+|---|---|---|
+| Web app | Vercel | Screens for Homeowners and Administrators |
+| Backend API | Cloud, as a Docker container (set up for Render) | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens |
+| Supabase | Cloud | PostgreSQL database, Auth (login and 2FA), private Storage for snapshots and clips |
+| AI and video | On-premises machine | Reads the cameras, runs the AI models, reports status and events |
+
+**Current state:** the on-premises machine is not built yet. A
+[simulator](backend/scripts/onprem_simulator.py) reports camera status in its place. The
+online demo uses only the web app with demo data.
+
+### Security by design
+
+- The browser never receives RTSP addresses or camera passwords. They are stored encrypted on
+  the server.
+- The browser never talks to Supabase directly; only the backend holds the Supabase keys.
+- Live-view tokens last 5 minutes and work for one camera only.
 
 ## Repository layout
 
