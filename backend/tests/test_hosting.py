@@ -1,4 +1,4 @@
-"""Hosting (Render): health check, env-only settings and no secrets in the image."""
+"""Hosting: health check, env-only settings and no secrets in the image."""
 
 from pathlib import Path
 
@@ -9,7 +9,6 @@ from app.config import get_settings
 from app.main import create_app
 
 BACKEND = Path(__file__).resolve().parent.parent
-REPO = BACKEND.parent
 
 
 def test_root_health_check_answers_without_the_database(client: TestClient) -> None:
@@ -54,14 +53,3 @@ def test_docker_image_never_contains_env_files_or_tests() -> None:
     assert "COPY . " not in dockerfile  # only pyproject, lockfile, alembic and app are copied
     assert "alembic upgrade head" in dockerfile
     assert "${PORT" in dockerfile
-
-
-def test_render_blueprint_keeps_every_secret_out_of_the_repository() -> None:
-    blueprint = (REPO / "render.yaml").read_text(encoding="utf-8")
-    for secret in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "DATABASE_URL",
-                   "CAMERA_CREDENTIALS_KEY", "SESSION_ENCRYPTION_KEY", "WEB_ORIGIN"):
-        block = blueprint.split(f"key: {secret}\n", 1)[1].split("- key:", 1)[0]
-        assert "sync: false" in block, secret
-        assert "value:" not in block, secret
-    assert "healthCheckPath: /health" in blueprint
-    assert "plan: free" in blueprint
