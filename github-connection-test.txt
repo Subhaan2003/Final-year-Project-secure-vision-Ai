@@ -1,0 +1,3 @@
+Temporary GitHub connector test file.
+
+This file was created to verify how GitHub displays commit author and committer details. It is not part of the Secure Vision AI project deliverables.
