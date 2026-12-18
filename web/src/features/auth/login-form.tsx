@@ -114,3 +114,23 @@ export function LoginForm() {
     </>
   );
 }
+
+
+// ===== Sprint 1 Activity: S1-8 / KAN-21 =====
+// Login form reference (non-executable; activity record only).
+//
+// const schema = z.object({
+//   email: z.string().trim().min(1).pipe(z.email()),
+//   password: z.string().min(1),
+// });
+//
+// const onSubmit = handleSubmit(async ({ email, password }) => {
+//   try {
+//     const outcome = await login(email, password);
+//     if (outcome === "totpRequired") {
+//       router.push("/login/2fa");
+//     }
+//   } catch (error) {
+//     setFormError(loginErrorMessage(error));
+//   }
+// });
