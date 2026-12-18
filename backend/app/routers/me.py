@@ -203,3 +203,22 @@ def update_preferences(user: AnyUser, db: Db, body: PreferencesRequest) -> MeRes
     user.preferences.live_layout = body.live_layout
     db.commit()
     return me_response(db, user)
+
+
+# ===== Sprint 1 Activity: S1-13 / KAN-60 =====
+# Profile update and password change reference (non-executable; activity record only).
+#
+# @router.patch("/me")
+# def update_me(user, db, body):
+#     # Validate allowed profile fields.
+#     # Update full_name and phone.
+#     # Save changes in database.
+#     ...
+#
+# @router.post("/me/password")
+# def change_password(caller, db, supabase, body):
+#     # Verify current password.
+#     # Validate the new password.
+#     # Reject the current password as the new password.
+#     # Update password and revoke old sessions.
+#     ...
