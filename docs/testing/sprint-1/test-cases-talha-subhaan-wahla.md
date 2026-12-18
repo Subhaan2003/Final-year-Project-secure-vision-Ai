@@ -56,3 +56,43 @@ Test cases designed by Talha Subhaan Wahla for Sprint 1 (7 to 20 November 2026),
 
 **Post condition:**  
 1. The old token cannot be used again.
+
+## TID11: Register a property
+
+- **Epic Name and Backlog ID:** User and Property Management UP-04
+- **Test Priority:** High
+- **Test Designed By:** Talha Subhaan Wahla (S1-12)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Muhammad Talha (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that a Homeowner can register a property and only they can see it.
+- **Dependencies:** Homeowner is logged in.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Open My Property, enter a name and address and save. | Name: Home 1; Address: sample address | The property is saved and shown. | Not run yet |
+| 2 | Try to open the property as another Homeowner. | Account: homeowner02@example.com | Access is refused (403). | Not run yet |
+
+**Post condition:**  
+1. The property is linked to its owner only.
+
+## TID12: Edit property details
+
+- **Epic Name and Backlog ID:** User and Property Management UP-04
+- **Test Priority:** High
+- **Test Designed By:** Talha Subhaan Wahla (S1-12)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Shahbaz Khan (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that a Homeowner can edit the property details.
+- **Dependencies:** A property exists.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Change the address and save. | New sample address | A success message is shown. | Not run yet |
+| 2 | Reload the page. | - | The new address is shown. | Not run yet |
+
+**Post condition:**  
+1. The change is saved.
