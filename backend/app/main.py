@@ -68,3 +68,18 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+# ===== Sprint 1 Activity: S1-23 / KAN-70 =====
+# API structure and documentation reference (non-executable; activity record only).
+#
+# API_PREFIX = "/api/v1"
+#
+# app = FastAPI(
+#     title="Secure Vision AI API",
+#     docs_url="/docs",
+#     openapi_url="/openapi.json",
+# )
+#
+# api = APIRouter(prefix=API_PREFIX)
+# app.include_router(api)
