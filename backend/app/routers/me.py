@@ -222,3 +222,25 @@ def update_preferences(user: AnyUser, db: Db, body: PreferencesRequest) -> MeRes
 #     # Reject the current password as the new password.
 #     # Update password and revoke old sessions.
 #     ...
+
+
+# ===== Sprint 1 Activity: S1-18 / KAN-65 =====
+# Two-factor authentication reference (non-executable; activity record only).
+#
+# @router.post("/me/totp/setup")
+# def totp_setup(caller, db, supabase):
+#     # Start MFA enrollment.
+#     # Store pending factor information.
+#     ...
+#
+# @router.post("/me/totp/enable")
+# def totp_enable(caller, db, supabase, body):
+#     # Verify the submitted authentication code.
+#     # Enable two-factor authentication.
+#     ...
+#
+# @router.post("/me/totp/disable")
+# def totp_disable(user, db, supabase, body):
+#     # Verify password and authentication code.
+#     # Disable two-factor authentication.
+#     ...
