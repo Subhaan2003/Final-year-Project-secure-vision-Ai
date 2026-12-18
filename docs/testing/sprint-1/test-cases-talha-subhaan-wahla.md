@@ -96,3 +96,43 @@ Test cases designed by Talha Subhaan Wahla for Sprint 1 (7 to 20 November 2026),
 
 **Post condition:**  
 1. The change is saved.
+
+## TID17: Reset password with a valid link
+
+- **Epic Name and Backlog ID:** User and Property Management UP-07
+- **Test Priority:** Medium
+- **Test Designed By:** Talha Subhaan Wahla (S1-15)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Usman Shamoon (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that a forgotten password can be reset.
+- **Dependencies:** The account exists.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Request a reset for the registered email. | Email: homeowner01@example.com | A neutral message is shown and the email is sent. | Not run yet |
+| 2 | Open the link within 15 minutes and set a new password. | New sample password | The password changes; the old one stops working. | Not run yet |
+
+**Post condition:**  
+1. The user can log in with the new password.
+
+## TID18: Reset with unknown email or expired link
+
+- **Epic Name and Backlog ID:** User and Property Management UP-07
+- **Test Priority:** Medium
+- **Test Designed By:** Talha Subhaan Wahla (S1-15)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Shahbaz Khan (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that reset does not leak accounts and that old links fail.
+- **Dependencies:** None.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Request a reset for an unknown email. | Email: unknown@example.com | The same neutral message is shown. | Not run yet |
+| 2 | Open a reset link after 15 minutes. | Expired link | The link is refused. | Not run yet |
+
+**Post condition:**  
+1. No password is changed.
