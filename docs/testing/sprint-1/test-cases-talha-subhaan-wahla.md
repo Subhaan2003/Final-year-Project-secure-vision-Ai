@@ -136,3 +136,43 @@ Test cases designed by Talha Subhaan Wahla for Sprint 1 (7 to 20 November 2026),
 
 **Post condition:**  
 1. No password is changed.
+
+## TID31: Secure transport and input validation
+
+- **Epic Name and Backlog ID:** Non-Functional Requirements NFR-03
+- **Test Priority:** High
+- **Test Designed By:** Talha Subhaan Wahla (S1-22)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Usman Shamoon (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check HTTPS and backend input validation.
+- **Dependencies:** None.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Open the web application with http://. | http:// address | The browser is redirected to https://. | Not run yet |
+| 2 | Send a name containing script text. | &lt;script&gt; text | The request is rejected by validation. | Not run yet |
+
+**Post condition:**  
+1. No unsafe data is stored.
+
+## TID32: Secrets never reach the clients
+
+- **Epic Name and Backlog ID:** Non-Functional Requirements NFR-03
+- **Test Priority:** High
+- **Test Designed By:** Talha Subhaan Wahla (S1-22)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Muhammad Talha (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that API responses carry no camera secrets.
+- **Dependencies:** A camera exists.
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Open the camera list API response. | - | No RTSP URL or password fields exist. | Not run yet |
+| 2 | Check the browser network tab on the camera pages. | - | No credentials are sent. | Not run yet |
+
+**Post condition:**  
+1. Secrets stay on the server.
