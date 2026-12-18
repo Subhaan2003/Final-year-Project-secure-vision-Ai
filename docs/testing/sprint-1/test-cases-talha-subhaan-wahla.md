@@ -1,0 +1,58 @@
+# Sprint 1 test cases: Talha Subhaan Wahla
+
+Test cases designed by Talha Subhaan Wahla for Sprint 1 (7 to 20 November 2026), taken from the Sprint 1 report (section 4.4). Status is as recorded in the report.
+
+| ID | Title | Backlog | Priority |
+| --- | --- | --- | --- |
+| TID1 | Log in with valid credentials | User and Property Management UP-01 | High |
+| TID5 | Log out and session expiry | User and Property Management UP-01 | Medium |
+| TID11 | Register a property | User and Property Management UP-04 | High |
+| TID12 | Edit property details | User and Property Management UP-04 | High |
+| TID17 | Reset password with a valid link | User and Property Management UP-07 | Medium |
+| TID18 | Reset with unknown email or expired link | User and Property Management UP-07 | Medium |
+| TID31 | Secure transport and input validation | Non-Functional Requirements NFR-03 | High |
+| TID32 | Secrets never reach the clients | Non-Functional Requirements NFR-03 | High |
+
+## TID1: Log in with valid credentials
+
+- **Epic Name and Backlog ID:** User and Property Management UP-01
+- **Test Priority:** High
+- **Test Designed By:** Talha Subhaan Wahla (S1-5)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Usman Shamoon (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that a Homeowner can log in with a correct email and password.
+- **Dependencies:** A Homeowner account exists and is active (sample account).
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Open the login page (web) or login screen (mobile). |  | The login form is shown. | Not run yet |
+| 2 | Enter the email of the sample Homeowner account. | Email: homeowner01@example.com | The email is accepted in the field. | Not run yet |
+| 3 | Enter the password of the sample account. | Password: sample password | The password is hidden while typing. | Not run yet |
+| 4 | Press Sign in. |  | A session is created. The Homeowner home screen opens. | Not run yet |
+
+**Post condition:**  
+1. The user is logged in as a Homeowner.  
+2. The session has an expiry time.
+
+## TID5: Log out and session expiry
+
+- **Epic Name and Backlog ID:** User and Property Management UP-01
+- **Test Priority:** Medium
+- **Test Designed By:** Talha Subhaan Wahla (S1-5)
+- **Test Design Date:** 18 November 2026
+- **Test Executed by:** Shahbaz Khan (planned, Sprint 2)
+- **Test Executed Date:** Planned for Sprint 2
+- **Description:** Check that logout ends the session and that an old token is refused.
+- **Dependencies:** A user is logged in (TID1).
+- **Selenium Web Driver Test created:** No (planned for Sprint 2)
+
+| Step | Test step | Test data | Expected result | Actual result |
+| --- | --- | --- | --- | --- |
+| 1 | Press Log out. |  | The login screen is shown. | Not run yet |
+| 2 | Send a request with the old token (for example open a protected page). | Old session token | The request is refused with a session expired message. | Not run yet |
+| 3 | Log in again and wait until the session timeout. | Timeout value 30 minutes | The next request is refused and the user must log in again. | Not run yet |
+
+**Post condition:**  
+1. The old token cannot be used again.
