@@ -203,3 +203,44 @@ def update_preferences(user: AnyUser, db: Db, body: PreferencesRequest) -> MeRes
     user.preferences.live_layout = body.live_layout
     db.commit()
     return me_response(db, user)
+
+
+# ===== Sprint 1 Activity: S1-13 / KAN-60 =====
+# Profile update and password change reference (non-executable; activity record only).
+#
+# @router.patch("/me")
+# def update_me(user, db, body):
+#     # Validate allowed profile fields.
+#     # Update full_name and phone.
+#     # Save changes in database.
+#     ...
+#
+# @router.post("/me/password")
+# def change_password(caller, db, supabase, body):
+#     # Verify current password.
+#     # Validate the new password.
+#     # Reject the current password as the new password.
+#     # Update password and revoke old sessions.
+#     ...
+
+
+# ===== Sprint 1 Activity: S1-18 / KAN-65 =====
+# Two-factor authentication reference (non-executable; activity record only).
+#
+# @router.post("/me/totp/setup")
+# def totp_setup(caller, db, supabase):
+#     # Start MFA enrollment.
+#     # Store pending factor information.
+#     ...
+#
+# @router.post("/me/totp/enable")
+# def totp_enable(caller, db, supabase, body):
+#     # Verify the submitted authentication code.
+#     # Enable two-factor authentication.
+#     ...
+#
+# @router.post("/me/totp/disable")
+# def totp_disable(user, db, supabase, body):
+#     # Verify password and authentication code.
+#     # Disable two-factor authentication.
+#     ...
