@@ -20,6 +20,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -125,13 +126,15 @@ class PasswordLink(Base):
     # Supabase verification type for the token ("invite" or "recovery").
     supabase_type: Mapped[str] = mapped_column(String(20))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Asked for with "Forgot password": these rows are what its limits count (see mailer.py).
+    from_forgot: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     expires_at: Mapped[datetime] = _ts()
     used_at: Mapped[datetime | None] = _ts(nullable=True)
     created_at: Mapped[datetime] = _ts()
 
 
 class OutboxEmail(Base):
-    """Captured outgoing email (team decision: no real provider yet)."""
+    """Captured outgoing email. Used only with EMAIL_MODE=outbox; with smtp nothing is stored here."""
 
     __tablename__ = "outbox_emails"
 

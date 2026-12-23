@@ -53,6 +53,11 @@ def service_unavailable() -> ApiError:
     return ApiError(503, "SERVER_ERROR", "The sign-in service is not available right now. Please try again.")
 
 
+
+def email_not_sent(message: str) -> ApiError:
+    return ApiError(502, "SERVER_ERROR", message)
+
+
 _STATUS_CODES = {400: "VALIDATION_ERROR", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND",
                  405: "NOT_FOUND", 409: "CONFLICT"}
 

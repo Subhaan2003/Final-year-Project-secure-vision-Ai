@@ -62,7 +62,8 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 - sign in with the accounts made by `python -m app.cli seed-demo` (same emails and
   passwords as the mock accounts below);
 - `/dev/mailbox` does not exist (page not found); read emails with
-  `python -m app.cli outbox` in the backend folder;
+  `python -m app.cli outbox` in the backend folder (or in the real inbox when the backend
+  uses `EMAIL_MODE=smtp`);
 - camera status comes from the simulated on-premises machine
   (`python scripts/onprem_simulator.py`), and live view shows a demo picture
   (tagged "Demo video") until MediaMTX is set up;

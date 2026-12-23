@@ -1,14 +1,16 @@
 """Settings, read from environment variables or backend/.env (never committed)."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # hide_input_in_errors: a startup error must never print the values it was given (they include secrets).
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore",
+                                      hide_input_in_errors=True)
 
     # --- Secrets (backend/.env only) -------------------------------------
     supabase_url: str = ""
@@ -17,6 +19,7 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("")
     camera_credentials_key: SecretStr = SecretStr("")
     session_encryption_key: SecretStr = SecretStr("")
+    smtp_password: SecretStr = SecretStr("")
 
     # --- Plain settings ---------------------------------------------------
     app_env: Literal["development", "test", "production"] = "development"
@@ -24,8 +27,12 @@ class Settings(BaseSettings):
     web_origin: str = "http://localhost:3000"
     # Refresh cookie needs HTTPS in production; plain http://localhost in development.
     cookie_secure: bool = False
-    # "outbox" = emails are captured in the database (team decision until a provider is chosen).
-    email_mode: Literal["outbox"] = "outbox"
+    # "outbox" = emails are captured in the database; "smtp" = really sent (all smtp_* values needed).
+    email_mode: Literal["outbox", "smtp"] = "outbox"
+    smtp_host: str = ""
+    smtp_port: int | None = Field(default=None, ge=1, le=65535)  # STARTTLS port, usually 587
+    smtp_username: str = ""  # also the From address
+    smtp_from_name: str = ""
     evidence_bucket: str = "evidence"
     # Seconds a pending camera test may wait for the on-premises machine.
     machine_job_timeout_seconds: int = Field(default=120, ge=10)
@@ -34,6 +41,35 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_slash(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @field_validator("smtp_port", mode="before")
+    @classmethod
+    def _empty_port(cls, value: Any) -> Any:
+        return None if isinstance(value, str) and not value.strip() else value  # "SMTP_PORT=" in .env
+
+    @field_validator("smtp_host", "smtp_username", "smtp_from_name")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _smtp_is_complete(self) -> Self:
+        if self.email_mode != "smtp":
+            return self
+        values = {
+            "SMTP_HOST": self.smtp_host,
+            "SMTP_PORT": self.smtp_port,
+            "SMTP_USERNAME": self.smtp_username,
+            "SMTP_PASSWORD": self.smtp_password.get_secret_value().strip(),
+            "SMTP_FROM_NAME": self.smtp_from_name,
+        }
+        missing = [name for name, value in values.items() if not value]
+        if missing:
+            raise ValueError(f"EMAIL_MODE=smtp needs these values in backend/.env: {', '.join(missing)}. "
+                             "Fill them in, or use EMAIL_MODE=outbox.")
+        if "@" not in self.smtp_username:
+            raise ValueError("SMTP_USERNAME must be an email address: it is also the sender of the emails.")
+        return self
 
     def sqlalchemy_url(self) -> str:
         """DATABASE_URL with the psycopg 3 driver (Supabase gives plain postgresql://)."""

@@ -197,7 +197,9 @@ def cmd_retention_cleanup(_: argparse.Namespace) -> int:
 
 
 def cmd_outbox(args: argparse.Namespace) -> int:
-    """Shows captured emails (development: there is no email provider yet)."""
+    """Shows captured emails (EMAIL_MODE=outbox)."""
+    if get_settings().email_mode == "smtp":
+        print("EMAIL_MODE is smtp: new emails are really sent and are not saved here.")
     with new_session() as db:
         rows = db.scalars(select(OutboxEmail).order_by(OutboxEmail.sent_at.desc()).limit(args.limit)).all()
     if not rows:

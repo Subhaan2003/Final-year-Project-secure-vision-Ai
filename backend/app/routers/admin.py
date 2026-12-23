@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.audit import add_audit, diff, user_label
 from app.auth import Admin, Db, revoke_all_sessions, revoke_password_links
-from app.errors import ApiError, not_found, service_unavailable
-from app.mailer import send_link_email, send_password_link
+from app.errors import ApiError, email_not_sent, not_found, service_unavailable
+from app.mailer import EmailNotSent, deliver, link_email, new_password_link
 from app.models import AuditEntry, MfaChallenge, Profile, UserPreferences
 from app.schemas import (
     AuditEntryOut,
@@ -91,7 +91,7 @@ def create_homeowner(admin: Admin, db: Db, supabase: Supa, body: CreateHomeowner
     user.preferences = UserPreferences(live_layout="2x2")
     db.add(user)
     db.flush()
-    send_link_email(db, user, "set", "invite", link.hashed_token)
+    mail = link_email(db, user, "set", "invite", link.hashed_token)
     add_audit(db, admin, "homeowner.created", "user", str(user.id), user_label(user), body.model_dump())
     try:
         db.commit()
@@ -99,6 +99,13 @@ def create_homeowner(admin: Admin, db: Db, supabase: Supa, body: CreateHomeowner
         db.rollback()
         supabase.admin_delete_user(link.user_id)  # do not leave a half-created account
         raise
+    try:
+        deliver(mail)
+    except EmailNotSent:  # the account is saved, so the link can be sent again
+        raise email_not_sent(
+            "The Homeowner account was created, but the set-password email could not be sent. "
+            "Do not add them again: open the account in the Homeowners list and resend the link."
+        ) from None
     return to_homeowner(user)
 
 
@@ -194,9 +201,14 @@ def resend_password_link(admin: Admin, db: Db, supabase: Supa, homeowner_id: str
     if user.status != "invited":
         raise ApiError(409, "CONFLICT", "This Homeowner has already set a password. They can use “Forgot password”.")
     try:
-        send_password_link(db, supabase, user, "set")
+        mail = new_password_link(db, supabase, user, "set")
     except (SupabaseError, SupabaseUnavailable) as exc:
         raise service_unavailable() from exc
+    db.commit()
+    try:
+        deliver(mail)
+    except EmailNotSent:
+        raise email_not_sent("The set-password email could not be sent. Please try again in a few minutes.") from None
     add_audit(db, admin, "homeowner.password_link_sent", "user", str(user.id), user_label(user))
     db.commit()
     return Response(status_code=204)

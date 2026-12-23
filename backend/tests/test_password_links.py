@@ -64,7 +64,7 @@ def test_links_expire_after_15_minutes(client: TestClient, homeowner: Account, d
 def test_a_new_link_replaces_the_old_one(client: TestClient, homeowner: Account, db: Session) -> None:
     client.post(f"{API}/auth/password/forgot", json={"email": homeowner.email})
     first = link_token(outbox_link(db, homeowner.email))
-    clock.advance(timedelta(seconds=1))
+    clock.advance(timedelta(minutes=1))
     client.post(f"{API}/auth/password/forgot", json={"email": homeowner.email})
     second = link_token(outbox_link(db, homeowner.email))
     assert first != second

@@ -20,7 +20,7 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | Live-view tokens (5 minutes, one camera, owner check) | **Real** |
 | Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a demo picture tagged "Demo video". |
 | Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). |
-| Emails (set-password, reset) | **Outbox table** (team decision: no email provider yet). Read with `python -m app.cli outbox`. |
+| Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
 | Evidence storage (private bucket, signed URLs, retention cleanup) | **Real**. Events themselves are Sprint 5. |
 
 ## How to run
@@ -33,7 +33,7 @@ cd backend
 pip install uv                 # once
 uv sync                        # creates .venv with Python 3.12 and installs everything
 cp .env.example .env           # then fill in .env (see "Secrets" below)
-uv run alembic upgrade head    # creates the tables in your Supabase database
+uv run alembic upgrade head    # creates or updates the tables in your Supabase database (run again after an update)
 uv run python -m app.cli setup-storage      # private "evidence" bucket
 uv run python -m app.cli seed-demo          # demo accounts, properties, cameras
 uv run uvicorn app.main:app --reload --port 8000
@@ -83,7 +83,7 @@ uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
 
 | Command | What it does |
 |---|---|
-| `uv run python -m app.cli outbox` | Shows the latest captured emails (set-password and reset links) |
+| `uv run python -m app.cli outbox` | Shows the latest captured emails (set-password and reset links); only for `EMAIL_MODE=outbox` |
 | `uv run python -m app.cli create-machine --property <id> --save` | New on-premises machine token for a property |
 | `uv run python -m app.cli retention-cleanup` | Deletes evidence files and rows older than the retention setting. Run it daily (Task Scheduler / cron). |
 | `uv run python scripts/onprem_simulator.py --force <camera-id>=no_response` | Simulates a camera going offline |
@@ -101,6 +101,7 @@ uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
 | `DATABASE_URL` | Connect (top bar) > **Session pooler** connection string, with your database password filled in |
 | `CAMERA_CREDENTIALS_KEY` | Generate (below) |
 | `SESSION_ENCRYPTION_KEY` | Generate (below) |
+| `SMTP_PASSWORD` | Your email provider; only for `EMAIL_MODE=smtp` (see [Email](#email)) |
 
 Generate each encryption key once (run it twice, one key per variable):
 
@@ -110,6 +111,43 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 
 Keep `CAMERA_CREDENTIALS_KEY` safe: if it is lost, the saved camera passwords cannot be
 read and must be entered again.
+
+## Email
+
+`EMAIL_MODE` in `backend/.env` decides what happens to set-password and reset emails:
+
+| Mode | What happens |
+|---|---|
+| `outbox` (default) | Saved in the `outbox_emails` table, not sent |
+| `smtp` | Sent through your mail server over STARTTLS. The link is not saved in the outbox or logged. |
+
+For `smtp`, fill in all of these. If one is missing the API does not start, and the error names it:
+
+| Variable | Value |
+|---|---|
+| `SMTP_HOST` | The provider's server, e.g. `smtp.gmail.com` |
+| `SMTP_PORT` | The STARTTLS port, usually `587`. Port `465` works differently and is not supported. |
+| `SMTP_USERNAME` | An email address. It is also the sender of the emails. |
+| `SMTP_PASSWORD` | The SMTP password (for Gmail an app password, not your normal password) |
+| `SMTP_FROM_NAME` | The sender name people see, e.g. `Secure Vision AI` |
+
+Also set `WEB_ORIGIN` to the web app's real address: the links in the emails start with it.
+Restart the API after changing these.
+
+If an email cannot be sent:
+
+- **Add Homeowner:** the account is kept and the Administrator sees an error. Open the account and
+  use "Resend set-password link".
+- **Resend link:** the Administrator sees an error and can try again.
+- **Forgot password:** the answer is always the same. The email is prepared after the answer has
+  been sent, so neither the answer nor its speed shows whether an account exists. Failures are
+  only in the server log (without the link).
+
+"Forgot password" is limited: 1 email per account per minute, 5 per account per hour, and 100 per
+day for the whole system. Over a limit nothing is sent, the answer stays the same and the last link
+keeps working. The limits count rows in `password_links`, so they survive restarts and work with
+several servers. Attempts that fail also count. "Resend set-password link" (Administrator) is not
+limited and not counted. The numbers are at the top of `app/mailer.py`.
 
 ## Hosting and Docker
 
@@ -121,7 +159,7 @@ on Vercel.
 - On every start it runs `alembic upgrade head`, then uvicorn on `$PORT` (8000 if not set).
 - Health check: `GET /health` (does not touch the database).
 - Nothing is saved to the container's disk: data is in Supabase Postgres, snapshots and clips
-  in the private Supabase Storage bucket `evidence`, and emails in the outbox table.
+  in the private Supabase Storage bucket `evidence`, and emails in the outbox table (`EMAIL_MODE=outbox`).
 - Settings and secrets come only from environment variables, never from the image.
 
 To build and run the image on your own computer, from the repository root:
@@ -133,8 +171,8 @@ docker run --rm -p 8000:10000 --env-file backend/.env -e PORT=10000 secure-visio
 
 ## Tests
 
-The tests use a **local PostgreSQL in Docker** and a **fake Supabase**. They never touch the
-real project.
+The tests use a **local PostgreSQL in Docker**, a **fake Supabase** and a **fake mail server**. They
+never touch the real project and never send real email.
 
 ```bash
 docker compose -f docker-compose.test.yml up -d   # once per session
@@ -157,6 +195,7 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
 | `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. live tokens and the test-pattern gateway), `machine` (on-premises machine), `evidence` |
 | `app/auth.py` | Sessions, role checks, lockout |
+| `app/mailer.py` | Password links and their emails (outbox or SMTP) |
 | `app/supabase.py` | The only code that talks to Supabase |
 | `app/models.py` + `alembic/` | Tables and migrations (RLS on for every table, no policies) |
 | `app/cli.py` | Admin, seed, storage, machine, cleanup and outbox commands |

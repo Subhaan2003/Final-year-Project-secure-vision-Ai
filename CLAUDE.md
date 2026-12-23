@@ -114,7 +114,10 @@ accident prediction, offices or factories.
 - **Camera fields (CM-01):** name, property, RTSP URL, username, password. One camera belongs to
   one property.
 - **Sessions:** 15-minute access token, 7-day refresh token, 30-minute idle timeout on web.
-- **Email:** captured-email fake for now; the real provider will be decided later.
+- **Email:** `EMAIL_MODE=outbox` (default) captures emails in the database; `EMAIL_MODE=smtp`
+  sends them over STARTTLS with the `SMTP_*` values in `backend/.env`. In smtp mode the link is
+  never stored in the outbox or logged. Tests never send real email. The provider will be decided
+  later.
 - **Python:** backend pinned to Python 3.12.
 - **Properties:** a Homeowner can own more than one property. Fields: name, address, city.
 - **Platform settings (UP-06):** every change is written to the audit log.
