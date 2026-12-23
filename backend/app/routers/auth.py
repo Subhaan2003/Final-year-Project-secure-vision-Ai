@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
@@ -23,7 +23,7 @@ from app.auth import (
 )
 from app.crypto import decrypt_session_secret, encrypt_session_secret, hash_token, new_token
 from app.errors import ApiError, service_unavailable, unauthorized, validation_error
-from app.mailer import send_password_link
+from app.mailer import forgot_password_email
 from app.models import LoginAttempt, MfaChallenge, PasswordLink, Profile, UserSession
 from app.schemas import (
     ForgotPasswordRequest,
@@ -224,21 +224,15 @@ def _usable_link(db: Db, token: str) -> tuple[PasswordLink, Profile]:
     return link, user
 
 
-@router.post("/auth/password/forgot", status_code=202)
-def forgot_password(body: ForgotPasswordRequest, db: Db, supabase: Supa) -> Response:
+@router.post("/auth/password/forgot", status_code=202, response_class=Response)
+def forgot_password(body: ForgotPasswordRequest, supabase: Supa, background: BackgroundTasks) -> None:
     try:
         mail = email(body.email)
     except ValueError as exc:
         raise validation_error({"email": "Enter a valid email address."}) from exc
-    user = _find_by_email(db, mail)
-    # Same answer whether or not the account exists (no account enumeration).
-    if user is not None and user.status != "deactivated":
-        try:
-            send_password_link(db, supabase, user, "set" if user.status == "invited" else "reset")
-            db.commit()
-        except (SupabaseError, SupabaseUnavailable):
-            db.rollback()  # still the same answer
-    return Response(status_code=202)
+    # Same answer, and the same time to answer, whether or not the account exists (no account
+    # enumeration): even looking the account up happens after the response has been sent.
+    background.add_task(forgot_password_email, supabase, mail)
 
 
 @router.post("/auth/password/verify", response_model=PasswordTokenInfo)

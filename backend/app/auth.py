@@ -11,7 +11,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -105,7 +105,10 @@ def revoke_all_sessions(db: Session, user_id: uuid.UUID, keep: uuid.UUID | None 
 
 
 def revoke_password_links(db: Session, user_id: uuid.UUID) -> None:
-    db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id, PasswordLink.used_at.is_(None)))
+    # Expired, not deleted: the rows still count toward the forgot-password limits.
+    now = clock.now()
+    db.execute(update(PasswordLink).where(PasswordLink.user_id == user_id, PasswordLink.used_at.is_(None),
+                                          PasswordLink.expires_at > now).values(expires_at=now))
 
 
 def supabase_access_token(db: Session, supabase: SupabaseClient, row: UserSession) -> str:

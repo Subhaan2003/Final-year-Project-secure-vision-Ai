@@ -18,6 +18,9 @@ os.environ.update({
     "CAMERA_CREDENTIALS_KEY": Fernet.generate_key().decode(),
     "SESSION_ENCRYPTION_KEY": Fernet.generate_key().decode(),
     "WEB_ORIGIN": "http://localhost:3000",
+    # Override backend/.env, so the tests can never send real email.
+    "EMAIL_MODE": "outbox",
+    "SMTP_HOST": "", "SMTP_PORT": "", "SMTP_USERNAME": "", "SMTP_PASSWORD": "", "SMTP_FROM_NAME": "",
 })
 
 import uuid  # noqa: E402
