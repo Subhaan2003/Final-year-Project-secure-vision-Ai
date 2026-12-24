@@ -63,17 +63,6 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
 Restart `npm run dev` after changing it. Nothing else in the web app changes: the backend
 returns exactly the same shapes as the mock.
 
-### Demo accounts (after `seed-demo`)
-
-| Role | Email | Password |
-|---|---|---|
-| Administrator | `admin@securevision.test` | `Admin@12345` |
-| Homeowner | `ayesha@example.com` | `Homeowner@123` (2 cameras) |
-| Homeowner with 2FA | `bilal@example.com` | `Homeowner@123` + the key printed by `seed-demo` |
-| Deactivated Homeowner | `sara@example.com` | `Homeowner@123` (cannot sign in) |
-
-These are demo accounts with demo passwords. For a real deployment, create the first
-Administrator yourself and do not run `seed-demo`:
 
 ```bash
 uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
