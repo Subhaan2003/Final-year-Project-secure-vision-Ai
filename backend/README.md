@@ -169,6 +169,41 @@ docker build -t secure-vision-api backend
 docker run --rm -p 8000:10000 --env-file backend/.env -e PORT=10000 secure-vision-api
 ```
 
+This uses the real database in `backend/.env`, and applies any new migrations to it.
+
+### Images for Azure
+
+The workflow `.github/workflows/images.yml` builds both images for `linux/amd64` on every push to
+`main`, or by hand (GitHub > Actions > Images > Run workflow, on `main`). It pushes them to the
+GitHub Container Registry and does **not** deploy anything:
+
+- `ghcr.io/<owner>/securevision-api`
+- `ghcr.io/<owner>/securevision-web` (live mode)
+
+`<owner>` is the GitHub account in lowercase. Each image gets two tags: the commit SHA and
+`latest`. Use the SHA tag in Azure, so you always know which version is running.
+
+The web image needs two repository variables (GitHub > Settings > Secrets and variables >
+Actions > **Variables**). They are public addresses, not secrets. Until both are set, the "Web
+image" job fails with a message that names the missing one; the API image is still built.
+
+| Variable | Value |
+|---|---|
+| `AZURE_API_URL` | The API's public address, e.g. `https://securevision-api.<region>.azurecontainerapps.io` (no `/api` at the end) |
+| `AZURE_WEB_URL` | The web app's public address |
+
+After changing a variable, run the workflow again: the addresses are fixed in the web image.
+
+Settings for the Container Apps:
+
+| | API | Web |
+|---|---|---|
+| Target port | `8000` | `3000` |
+| Health check | `GET /health` | `GET /login` |
+| Environment variables | Everything from `backend/.env`, with secret values stored as Container Apps **secrets**, plus `APP_ENV=production`, `COOKIE_SECURE=true` and `WEB_ORIGIN` = the web app's address | none |
+
+New packages on ghcr.io are private, so Azure needs a GitHub token with `read:packages` to pull them.
+
 ## Tests
 
 The tests use a **local PostgreSQL in Docker**, a **fake Supabase** and a **fake mail server**. They
