@@ -77,8 +77,8 @@ implements the same contract.
 
 ## Deploy to Vercel
 
-The backend will be hosted on Azure later; for now it runs locally. The web app is deployed
-on Vercel, so use **mock mode** there until the backend is hosted.
+The backend will be hosted on Azure later (see [Docker image](#docker-image) below for the web
+app's own image); for now it runs locally. The web app is deployed on Vercel, so use **mock mode** there until the backend is hosted.
 
 In Vercel, choose **Add New → Project**, import this GitHub repository and set:
 
@@ -107,6 +107,31 @@ belong only to the backend (see [backend/README.md](../backend/README.md), "Secr
 
 Mock accounts (below) work only in mock mode; in live mode use the accounts made by
 `python -m app.cli seed-demo`.
+
+## Docker image
+
+`web/Dockerfile` builds a small image for Azure Container Apps (Node 24, non-root user, port
+3000). Vercel does not use it.
+
+The settings are fixed **during the build**, so changing one means building a new image. They are
+public values; never pass a secret as a build argument.
+
+| Build argument | Mock mode | Live mode |
+|---|---|---|
+| `NEXT_PUBLIC_API_MODE` | `mock` (default) | `live` |
+| `NEXT_PUBLIC_SITE_URL` | not set | the web app's public address |
+| `BACKEND_URL` | not set | the backend's public address, without `/api` at the end |
+
+`.env.local` and other `.env` files are never copied into the image. To try it on your computer
+with demo data, from the repository root:
+
+```bash
+docker build -t securevision-web web
+docker run --rm -p 3100:3000 securevision-web
+```
+
+Then open http://localhost:3100/login. GitHub Actions builds the live image; see
+[Images for Azure](../backend/README.md#images-for-azure).
 
 ## Mock accounts (mock mode only)
 

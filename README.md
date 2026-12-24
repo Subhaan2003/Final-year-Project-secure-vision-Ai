@@ -104,7 +104,9 @@ flowchart TB
 | AI and video | On-premises machine | Reads the cameras, runs the AI models, reports status and events |
 
 **Hosting:** The backend will be hosted on Azure later; for now it runs locally. The web app
-is deployed on Vercel.
+is deployed on Vercel. GitHub Actions builds container images of both apps for Azure Container
+Apps, but nothing is deployed there yet (see
+[Images for Azure](backend/README.md#images-for-azure)).
 
 **Current state:** the on-premises machine is not built yet. A
 [simulator](backend/scripts/onprem_simulator.py) reports camera status in its place. The
@@ -124,7 +126,7 @@ online demo uses only the web app with demo data.
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
 | Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
-| Containers | Docker (backend image and the local test database) |
+| Containers | Docker (backend and web images, and the local test database) |
 | Hosting | Vercel (web app); Azure later for the backend |
 | Tests and CI | Vitest, React Testing Library, pytest, GitHub Actions |
 | Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), MediaMTX (streaming), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
