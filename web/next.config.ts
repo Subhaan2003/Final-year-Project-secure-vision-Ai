@@ -19,6 +19,9 @@ function backendRewrites(backendUrl: string | undefined) {
 }
 
 const nextConfig: NextConfig = {
+  // Only web/Dockerfile sets NEXT_OUTPUT: a small self-contained server for the image.
+  // Vercel and local builds keep the normal output.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   // Hide the "N" development button in the corner. Compile and runtime errors
