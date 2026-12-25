@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
 import Home from "@/app/(app)/home";
 import AuthLayout from "@/app/(auth)/_layout";
+import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
+import TwoFactor from "@/app/(auth)/two-factor";
 import Index from "@/app/index";
 import { session } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -15,6 +17,8 @@ export const routes = {
   index: Index,
   "(auth)/_layout": AuthLayout,
   "(auth)/login": Login,
+  "(auth)/two-factor": TwoFactor,
+  "(auth)/locked": Locked,
   "(app)/_layout": AppLayout,
   "(app)/home": Home,
 };
