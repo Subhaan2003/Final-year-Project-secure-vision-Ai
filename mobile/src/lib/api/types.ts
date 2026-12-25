@@ -54,3 +54,60 @@ export interface TotpLoginRequest {
   mfa_token: string;
   code: string;
 }
+
+/** CM-04: status reported by the on-premises machine. */
+export type CameraStatus = "online" | "offline" | "error";
+
+/** CM-10: simple reason when a camera is not online. */
+export type CameraErrorReason = "no_response" | "wrong_password";
+
+/** CM-05: the four AI features, switchable per camera. */
+export interface CameraAiFeatures {
+  person_tracking: boolean;
+  unauthorized_entry: boolean;
+  suspicious_activity: boolean;
+  fire_smoke: boolean;
+}
+
+/** Result of the latest connection test (CM-03), run by the on-premises machine. */
+export interface CameraTestResult {
+  status: "pending" | "success" | "failed";
+  message: string;
+  requested_at: string;
+  completed_at: string | null;
+}
+
+/** Latest request to change the connection details (CM-06). */
+export interface ConnectionChange {
+  status: "pending" | "applied" | "rejected";
+  message: string;
+  requested_at: string;
+  completed_at: string | null;
+}
+
+/**
+ * A camera as returned to web/mobile clients. By design it has NO RTSP URL,
+ * username or password fields: those are write-only (project security rule).
+ */
+export interface Camera {
+  id: string;
+  property_id: string;
+  property_name: string;
+  name: string;
+  /** CM-07: e.g. "Gate", "Lawn", "Garage"; null when not set. */
+  location_label: string | null;
+  has_credentials: boolean;
+  status: CameraStatus;
+  /** Last time the on-premises machine received video from the camera. */
+  last_seen_at: string | null;
+  error_reason: CameraErrorReason | null;
+  last_test: CameraTestResult | null;
+  ai_features: CameraAiFeatures;
+  /** CM-09: live view and AI processing are stopped while this is on. */
+  privacy_mode: boolean;
+  /** Whether AI processing is running (off in privacy mode or when not online). */
+  ai_active: boolean;
+  connection_change: ConnectionChange | null;
+  created_at: string;
+  updated_at: string;
+}

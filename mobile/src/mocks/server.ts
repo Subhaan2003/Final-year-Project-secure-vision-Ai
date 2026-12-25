@@ -6,7 +6,7 @@
  *
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
-import type { LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
+import type { Camera, LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
 import { verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
@@ -29,8 +29,37 @@ interface MockUser extends User {
   locked_until: number | null;
 }
 
+/** How the simulated on-premises machine sees a camera (as in web/src/mocks/db.ts). */
+export type CameraHealth = "ok" | "no_response" | "auth_failed";
+
+interface MockProperty {
+  id: string;
+  owner_id: string;
+  name: string;
+}
+
+/**
+ * A mock camera. The mobile mock never holds an RTSP URL or credentials: the phone
+ * cannot add cameras, and the API never returns them.
+ */
+interface MockCamera {
+  id: string;
+  owner_id: string;
+  property_id: string;
+  name: string;
+  location_label: string | null;
+  privacy_mode: boolean;
+  ai_features: Camera["ai_features"];
+  health: CameraHealth;
+  health_changed_at: number;
+  created_at: number;
+  updated_at: number;
+}
+
 interface MockDb {
   users: MockUser[];
+  properties: MockProperty[];
+  cameras: MockCamera[];
   accessTokens: { token: string; user_id: string; expires_at: number }[];
   mfaTokens: { token: string; user_id: string; expires_at: number }[];
 }
@@ -38,7 +67,27 @@ interface MockDb {
 let db: MockDb = seed();
 
 function seed(): MockDb {
-  const created_at = new Date(clock.now()).toISOString();
+  const t = clock.now();
+  const created_at = new Date(t).toISOString();
+  const camera = (
+    id: string,
+    property_id: string,
+    name: string,
+    location_label: string,
+    ai_features: Camera["ai_features"],
+  ): MockCamera => ({
+    id,
+    owner_id: "usr_ayesha",
+    property_id,
+    name,
+    location_label,
+    privacy_mode: false,
+    ai_features,
+    health: "ok",
+    health_changed_at: t,
+    created_at: t,
+    updated_at: t,
+  });
   const user = (id: string, role: Role, full_name: string, email: string, phone: string): MockUser => ({
     id,
     role,
@@ -67,8 +116,68 @@ function seed(): MockDb {
         status: "deactivated",
       },
     ],
+    // The same demo properties and cameras as the web mock (web/src/mocks/db.ts).
+    properties: [
+      { id: "prp_ayesha_home", owner_id: "usr_ayesha", name: "Home" },
+      { id: "prp_ayesha_parents", owner_id: "usr_ayesha", name: "Parents' house" },
+      { id: "prp_bilal_home", owner_id: "usr_bilal", name: "Home" },
+    ],
+    cameras: [
+      camera("cam_front_gate", "prp_ayesha_home", "Front gate", "Gate", {
+        person_tracking: true,
+        unauthorized_entry: true,
+        suspicious_activity: true,
+        fire_smoke: true,
+      }),
+      camera("cam_backyard", "prp_ayesha_home", "Backyard", "Lawn", {
+        person_tracking: true,
+        unauthorized_entry: false,
+        suspicious_activity: false,
+        fire_smoke: true,
+      }),
+    ],
     accessTokens: [],
     mfaTokens: [],
+  };
+}
+
+/**
+ * Changes a demo camera, e.g. to show it offline (used by tests). The web app has
+ * mock tools for this; the phone does not.
+ */
+export function updateMockCamera(
+  id: string,
+  change: Partial<Pick<MockCamera, "health" | "health_changed_at" | "privacy_mode" | "location_label">>,
+): void {
+  const cam = db.cameras.find((c) => c.id === id);
+  if (!cam) throw new Error(`No mock camera ${id}`);
+  if (change.health && change.health !== cam.health && change.health_changed_at === undefined) {
+    cam.health_changed_at = clock.now();
+  }
+  Object.assign(cam, change);
+}
+
+/** Public view of a camera, worked out like web/src/mocks/handlers/cameras.ts toCamera(). */
+function toCamera(c: MockCamera): Camera {
+  const property = db.properties.find((p) => p.id === c.property_id);
+  return {
+    id: c.id,
+    property_id: c.property_id,
+    property_name: property?.name ?? "",
+    name: c.name,
+    location_label: c.location_label,
+    has_credentials: true,
+    status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
+    // While streaming the camera is seen continuously; otherwise when it stopped.
+    last_seen_at: new Date(c.health === "ok" ? clock.now() : c.health_changed_at).toISOString(),
+    error_reason: c.health === "no_response" ? "no_response" : c.health === "auth_failed" ? "wrong_password" : null,
+    last_test: null,
+    ai_features: { ...c.ai_features },
+    privacy_mode: c.privacy_mode,
+    ai_active: !c.privacy_mode && c.health === "ok" && Object.values(c.ai_features).some(Boolean),
+    connection_change: null,
+    created_at: new Date(c.created_at).toISOString(),
+    updated_at: new Date(c.updated_at).toISOString(),
   };
 }
 
@@ -132,13 +241,16 @@ function completeLogin(user: MockUser): Response {
   return json(200, { status: "ok", user: toUser(user), ...tokens } satisfies LoginResponse);
 }
 
-function authenticate(headers: Headers): MockUser | Response {
+function authenticate(headers: Headers, role?: Role): MockUser | Response {
   const header = headers.get("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   const row = db.accessTokens.find((t) => t.token === token);
   const user = row && db.users.find((u) => u.id === row.user_id);
   if (!row || row.expires_at <= clock.now() || !user || user.status !== "active") {
     return apiError(401, "UNAUTHORIZED", "Please sign in.");
+  }
+  if (role && user.role !== role) {
+    return apiError(403, "FORBIDDEN", "You do not have permission to do this.");
   }
   return user;
 }
@@ -208,6 +320,16 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
       preferences: { live_layout: "2x2" },
       session_idle_timeout_minutes: 30,
     } satisfies MeResponse);
+  }
+
+  if (method === "GET" && path === "/cameras") {
+    const owner = authenticate(headers, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const items = db.cameras
+      .filter((c) => c.owner_id === owner.id)
+      .sort((a, b) => a.created_at - b.created_at || a.name.localeCompare(b.name))
+      .map(toCamera);
+    return json(200, { items } satisfies { items: Camera[] });
   }
 
   return apiError(404, "NOT_FOUND", "Not found.");
