@@ -1,0 +1,19 @@
+import { Redirect, Stack } from "expo-router";
+import { useAuth } from "@/lib/auth/auth-context";
+import { ForceDarkTheme, useTheme } from "@/theme/theme";
+
+function AuthStack() {
+  const { color } = useTheme();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />;
+}
+
+/** Sign-in screens: always dark (DESIGN.md 5), and closed to signed-in users. */
+export default function AuthLayout() {
+  const { status } = useAuth();
+  if (status === "signedIn") return <Redirect href="/home" />;
+  return (
+    <ForceDarkTheme>
+      <AuthStack />
+    </ForceDarkTheme>
+  );
+}

@@ -1,12 +1,10 @@
-import { Screen } from "@/components/ui/screen";
-import { Text } from "@/components/ui/text";
+import { Redirect } from "expo-router";
+import { LoadingScreen } from "@/components/ui/loading";
+import { useAuth } from "@/lib/auth/auth-context";
 
+/** Start: signed-in users go to their home screen, everyone else to sign in. */
 export default function Index() {
-  return (
-    <Screen centered>
-      <Text variant="screenTitle" style={{ textAlign: "center" }}>
-        Secure Vision AI
-      </Text>
-    </Screen>
-  );
+  const { status } = useAuth();
+  if (status === "loading") return <LoadingScreen />;
+  return <Redirect href={status === "signedIn" ? "/home" : "/login"} />;
 }

@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { AuthProvider } from "@/lib/auth/auth-context";
 import { useAppFonts } from "@/theme/fonts";
 import { ThemeProvider, useTheme } from "@/theme/theme";
 
@@ -19,7 +20,9 @@ export default function RootLayout() {
   if (!fontsReady) return null;
   return (
     <ThemeProvider>
-      <ThemedStack />
+      <AuthProvider>
+        <ThemedStack />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

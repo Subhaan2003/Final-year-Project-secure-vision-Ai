@@ -1,0 +1,47 @@
+import { renderRouter } from "expo-router/testing-library";
+import type { ReactNode } from "react";
+import AppLayout from "@/app/(app)/_layout";
+import Home from "@/app/(app)/home";
+import AuthLayout from "@/app/(auth)/_layout";
+import Login from "@/app/(auth)/login";
+import Index from "@/app/index";
+import { session } from "@/lib/api";
+import { AuthProvider } from "@/lib/auth/auth-context";
+import { clock, resetMockDb } from "@/mocks/server";
+import { ThemeProvider } from "@/theme/theme";
+
+/** The real screens, as Expo Router would find them in src/app. */
+export const routes = {
+  index: Index,
+  "(auth)/_layout": AuthLayout,
+  "(auth)/login": Login,
+  "(app)/_layout": AppLayout,
+  "(app)/home": Home,
+};
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <ThemeProvider>
+      <AuthProvider>{children}</AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+/** Starts the app at `url` with the mock API and the app's providers. */
+export function renderApp(url = "/", extraRoutes: Record<string, () => ReactNode> = {}) {
+  return renderRouter({ ...routes, ...extraRoutes }, { initialUrl: url, wrapper: Providers });
+}
+
+/** Fresh demo data, no saved session and the real clock. */
+export function resetApp(): void {
+  resetMockDb();
+  clock.now = () => Date.now();
+  session.setAccessToken(null);
+  const secure = jest.requireMock("expo-secure-store") as { __store: Map<string, string> };
+  secure.__store.clear();
+}
+
+export function savedToken(): string | undefined {
+  const secure = jest.requireMock("expo-secure-store") as { __store: Map<string, string> };
+  return secure.__store.get("sv.access_token");
+}
