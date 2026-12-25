@@ -1,5 +1,25 @@
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useAppFonts } from "@/theme/fonts";
+import { ThemeProvider, useTheme } from "@/theme/theme";
+
+function ThemedStack() {
+  const { scheme, color } = useTheme();
+  return (
+    <>
+      {/* DESIGN.md 10.2: dark icons in light mode, light icons in dark mode. */}
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />
+    </>
+  );
+}
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const fontsReady = useAppFonts();
+  if (!fontsReady) return null;
+  return (
+    <ThemeProvider>
+      <ThemedStack />
+    </ThemeProvider>
+  );
 }
