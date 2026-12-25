@@ -10,7 +10,7 @@ function AuthStack() {
 /** Sign-in screens: always dark (DESIGN.md 5), and closed to signed-in users. */
 export default function AuthLayout() {
   const { status } = useAuth();
-  if (status === "signedIn") return <Redirect href="/home" />;
+  if (status === "signedIn") return <Redirect href="/cameras" />;
   return (
     <ForceDarkTheme>
       <AuthStack />

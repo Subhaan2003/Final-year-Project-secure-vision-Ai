@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as authApi from "@/lib/api/auth";
 import { session } from "@/lib/api";
+import { queryClient } from "@/lib/query";
 import type { MeResponse } from "@/lib/api/types";
 import { tokenStorage } from "./token-storage";
 
@@ -37,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback((reason: SignOutReason) => {
     session.setAccessToken(null);
     void tokenStorage.clear();
+    // The next person to sign in on this phone must not see this user's cameras.
+    queryClient.clear();
     setMe(null);
     setPendingMfaToken(null);
     setSignOutReason(reason);

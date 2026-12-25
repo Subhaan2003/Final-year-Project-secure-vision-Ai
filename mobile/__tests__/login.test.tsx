@@ -31,12 +31,12 @@ it("shows one message for a wrong password", async () => {
   expect(screen).toHavePathname("/login");
 });
 
-it("signs in, keeps the token in secure storage and opens the home screen", async () => {
+it("signs in, keeps the token in secure storage and opens the camera list", async () => {
   await renderApp("/login");
   await screen.findByText("Welcome back");
   await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
-  expect(await screen.findByText("Ayesha Khan")).toBeTruthy();
-  expect(screen).toHavePathname("/home");
+  expect(await screen.findByText("Front gate")).toBeTruthy();
+  expect(screen).toHavePathname("/cameras");
   expect(savedToken()).toBeTruthy();
 });
 
@@ -53,14 +53,16 @@ it("signs out and says so", async () => {
   await renderApp("/login");
   await screen.findByText("Welcome back");
   await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
+  await screen.findByText("Front gate");
+  await fireEvent.press(screen.getByLabelText(/^Account, tab/));
   await fireEvent.press(await screen.findByText("Sign out"));
   expect(await screen.findByText("You have signed out.")).toBeTruthy();
   expect(screen).toHavePathname("/login");
   expect(savedToken()).toBeUndefined();
 });
 
-it("keeps signed-out users away from the home screen", async () => {
-  await renderApp("/home");
+it("keeps signed-out users away from the app screens", async () => {
+  await renderApp("/cameras");
   expect(await screen.findByText("Welcome back")).toBeTruthy();
   expect(screen).toHavePathname("/login");
 });

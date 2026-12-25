@@ -30,8 +30,8 @@ describe("two-factor sign-in (UP-10)", () => {
     expect(screen).toHavePathname("/two-factor");
     expect(savedToken()).toBeUndefined();
     await enterCode(totpAt(SEED_TOTP_SECRET, Date.now()));
-    expect(await screen.findByText("Bilal Ahmed")).toBeTruthy();
-    expect(screen).toHavePathname("/home");
+    expect(await screen.findByText("No cameras yet")).toBeTruthy();
+    expect(screen).toHavePathname("/cameras");
   });
 
   it("checks the code format before calling the server", async () => {

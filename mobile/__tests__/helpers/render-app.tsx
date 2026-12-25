@@ -1,7 +1,9 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
-import Home from "@/app/(app)/home";
+import Account from "@/app/(app)/account";
+import Cameras from "@/app/(app)/cameras";
 import AuthLayout from "@/app/(auth)/_layout";
 import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
@@ -9,6 +11,7 @@ import TwoFactor from "@/app/(auth)/two-factor";
 import Index from "@/app/index";
 import { session } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth/auth-context";
+import { queryClient } from "@/lib/query";
 import { clock, resetMockDb } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/theme";
 
@@ -20,14 +23,17 @@ export const routes = {
   "(auth)/two-factor": TwoFactor,
   "(auth)/locked": Locked,
   "(app)/_layout": AppLayout,
-  "(app)/home": Home,
+  "(app)/cameras": Cameras,
+  "(app)/account": Account,
 };
 
 function Providers({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider>
-      <AuthProvider>{children}</AuthProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <AuthProvider>{children}</AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -39,6 +45,7 @@ export function renderApp(url = "/", extraRoutes: Record<string, () => ReactNode
 /** Fresh demo data, no saved session and the real clock. */
 export function resetApp(): void {
   resetMockDb();
+  queryClient.clear();
   clock.now = () => Date.now();
   session.setAccessToken(null);
   const secure = jest.requireMock("expo-secure-store") as { __store: Map<string, string> };

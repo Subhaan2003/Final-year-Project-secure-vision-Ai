@@ -1,3 +1,8 @@
+import { configure } from "@testing-library/react-native";
+
+// Screen tests render the whole app; give findBy/waitFor time on slower machines and CI.
+configure({ asyncUtilTimeout: 5000 });
+
 // AsyncStorage has no native module in Jest; use the in-memory mock it ships.
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),

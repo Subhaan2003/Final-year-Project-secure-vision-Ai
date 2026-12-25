@@ -18,12 +18,12 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /** The signed-in Homeowner's account: who is signed in, theme and sign out. */
-export default function HomeScreen() {
+export default function AccountScreen() {
   const { me, logout } = useAuth();
   if (!me) return null;
   const { user } = me;
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <Text variant="screenTitle">Account</Text>
       <Card>
         <Row label="Name" value={user.full_name} />

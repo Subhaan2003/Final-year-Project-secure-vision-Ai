@@ -5,6 +5,12 @@ import { clock, mockFetch, SEED_PASSWORDS } from "@/mocks/server";
 import { THEME_STORAGE_KEY } from "@/theme/theme";
 import { renderApp, resetApp } from "./helpers/render-app";
 
+/** The Account tab in the bottom tab bar. */
+async function openAccountTab() {
+  await screen.findByText("Front gate");
+  await fireEvent.press(screen.getByLabelText(/^Account, tab/));
+}
+
 async function signIn(email: string, password: string) {
   await screen.findByText("Welcome back");
   await fireEvent.changeText(screen.getByLabelText("Email"), email);
@@ -32,8 +38,9 @@ beforeEach(async () => {
 it("shows the Homeowner's account", async () => {
   await renderApp("/login");
   await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
-  expect(await screen.findByText("Account")).toBeTruthy();
-  expect(screen.getByText("Ayesha Khan")).toBeTruthy();
+  await openAccountTab();
+  expect(await screen.findByText("Ayesha Khan")).toBeTruthy();
+  expect(screen).toHavePathname("/account");
   expect(screen.getByText("ayesha@example.com")).toBeTruthy();
   expect(screen.getByText("+92 300 1234567")).toBeTruthy();
   expect(screen.getByText("Off")).toBeTruthy();
@@ -42,9 +49,13 @@ it("shows the Homeowner's account", async () => {
 it("changes and remembers the theme", async () => {
   await renderApp("/login");
   await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
+  await openAccountTab();
   await fireEvent.press(await screen.findByText("Dark"));
-  await waitFor(async () => expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe("dark"));
-  expect(screen.getByRole("radio", { name: "Dark" }).props.accessibilityState.checked).toBe(true);
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: "Dark" }).props.accessibilityState.checked).toBe(true),
+  );
+  // Saved straight away when the choice is made.
+  expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
 });
 
 it("tells an Administrator to use the web app", async () => {
@@ -59,8 +70,8 @@ it("tells an Administrator to use the web app", async () => {
 it("reuses a saved session when the app starts again", async () => {
   await saveSessionFor("ayesha@example.com", SEED_PASSWORDS.homeowner);
   await renderApp("/");
-  expect(await screen.findByText("Ayesha Khan")).toBeTruthy();
-  expect(screen).toHavePathname("/home");
+  expect(await screen.findByText("Front gate")).toBeTruthy();
+  expect(screen).toHavePathname("/cameras");
 });
 
 it("asks to sign in again when the saved session has ended", async () => {
