@@ -1,0 +1,223 @@
+/**
+ * Mock API for EXPO_PUBLIC_API_MODE=mock. It answers inside the app, with the same
+ * demo accounts and rules as the web mock (web/src/mocks): 5 wrong passwords or 2FA
+ * codes lock an account for 15 minutes, 2FA sign-in steps expire after 5 minutes and
+ * access tokens after 15 minutes. Data is in memory and resets when the app reloads.
+ *
+ * MOCK ONLY: passwords are plain text here. The real backend never stores them.
+ */
+import type { LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
+import { verifyTotp } from "./totp";
+
+const MINUTE = 60_000;
+export const MAX_FAILED_LOGINS = 5;
+export const LOCK_DURATION_MS = 15 * MINUTE;
+export const MFA_TOKEN_TTL_MS = 5 * MINUTE;
+export const ACCESS_TOKEN_TTL_MS = 15 * MINUTE;
+
+/** Demo accounts: the same as the web mock (web/README.md). */
+export const SEED_PASSWORDS = { admin: "Admin@12345", homeowner: "Homeowner@123" } as const;
+export const SEED_TOTP_SECRET = "JBSWY3DPEHPK3PXP";
+
+/** Lets tests move time forward. */
+export const clock = { now: () => Date.now() };
+
+interface MockUser extends User {
+  password: string;
+  totp_secret: string | null;
+  failed_login_count: number;
+  locked_until: number | null;
+}
+
+interface MockDb {
+  users: MockUser[];
+  accessTokens: { token: string; user_id: string; expires_at: number }[];
+  mfaTokens: { token: string; user_id: string; expires_at: number }[];
+}
+
+let db: MockDb = seed();
+
+function seed(): MockDb {
+  const created_at = new Date(clock.now()).toISOString();
+  const user = (id: string, role: Role, full_name: string, email: string, phone: string): MockUser => ({
+    id,
+    role,
+    full_name,
+    email,
+    phone,
+    status: "active",
+    totp_enabled: false,
+    created_at,
+    password: role === "Administrator" ? SEED_PASSWORDS.admin : SEED_PASSWORDS.homeowner,
+    totp_secret: null,
+    failed_login_count: 0,
+    locked_until: null,
+  });
+  return {
+    users: [
+      user("usr_admin", "Administrator", "Platform Administrator", "admin@securevision.test", ""),
+      user("usr_ayesha", "Homeowner", "Ayesha Khan", "ayesha@example.com", "+92 300 1234567"),
+      {
+        ...user("usr_bilal", "Homeowner", "Bilal Ahmed", "bilal@example.com", "+92 321 5550101"),
+        totp_enabled: true,
+        totp_secret: SEED_TOTP_SECRET,
+      },
+      {
+        ...user("usr_sara", "Homeowner", "Sara Malik", "sara@example.com", "+92 333 7654321"),
+        status: "deactivated",
+      },
+    ],
+    accessTokens: [],
+    mfaTokens: [],
+  };
+}
+
+/** Puts the demo data back (used by tests). */
+export function resetMockDb(): void {
+  db = seed();
+}
+
+function newToken(): string {
+  let out = "";
+  for (let i = 0; i < 4; i++) out += Math.random().toString(36).slice(2);
+  return out;
+}
+
+function toUser(u: MockUser): User {
+  const { id, role, full_name, email, phone, status, totp_enabled, created_at } = u;
+  return { id, role, full_name, email, phone, status, totp_enabled, created_at };
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+function apiError(status: number, code: string, message: string, details?: Record<string, unknown>): Response {
+  return json(status, { error: { code, message, ...(details ? { details } : {}) } });
+}
+
+const invalidCredentials = () => apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
+const mfaExpired = () => apiError(401, "MFA_EXPIRED", "Your sign-in attempt has expired. Please sign in again.");
+
+function lockedResponse(user: MockUser): Response {
+  return apiError(423, "ACCOUNT_LOCKED", "This account is temporarily locked after too many failed sign-in attempts.", {
+    locked_until: new Date(user.locked_until!).toISOString(),
+  });
+}
+
+function checkLocked(user: MockUser): Response | null {
+  if (user.locked_until === null) return null;
+  if (user.locked_until > clock.now()) return lockedResponse(user);
+  user.locked_until = null;
+  user.failed_login_count = 0;
+  return null;
+}
+
+/** A wrong password or 2FA code. The 5th locks the account and cancels pending 2FA steps. */
+function recordFailure(user: MockUser): Response | null {
+  user.failed_login_count += 1;
+  if (user.failed_login_count < MAX_FAILED_LOGINS) return null;
+  user.failed_login_count = 0;
+  user.locked_until = clock.now() + LOCK_DURATION_MS;
+  db.mfaTokens = db.mfaTokens.filter((t) => t.user_id !== user.id);
+  return lockedResponse(user);
+}
+
+function completeLogin(user: MockUser): Response {
+  user.failed_login_count = 0;
+  user.locked_until = null;
+  const access_token = newToken();
+  db.accessTokens.push({ token: access_token, user_id: user.id, expires_at: clock.now() + ACCESS_TOKEN_TTL_MS });
+  const tokens: TokenResponse = { access_token, token_type: "bearer", expires_in: ACCESS_TOKEN_TTL_MS / 1000 };
+  return json(200, { status: "ok", user: toUser(user), ...tokens } satisfies LoginResponse);
+}
+
+function authenticate(headers: Headers): MockUser | Response {
+  const header = headers.get("Authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const row = db.accessTokens.find((t) => t.token === token);
+  const user = row && db.users.find((u) => u.id === row.user_id);
+  if (!row || row.expires_at <= clock.now() || !user || user.status !== "active") {
+    return apiError(401, "UNAUTHORIZED", "Please sign in.");
+  }
+  return user;
+}
+
+function readBody(init?: RequestInit): Record<string, unknown> {
+  try {
+    const parsed = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function route(method: string, path: string, headers: Headers, body: Record<string, unknown>): Response {
+  if (method === "POST" && path === "/auth/login") {
+    const fields: Record<string, string> = {};
+    if (typeof body.email !== "string" || !body.email.trim()) fields.email = "Email is required.";
+    if (typeof body.password !== "string" || !body.password) fields.password = "Password is required.";
+    if (Object.keys(fields).length) {
+      return apiError(422, "VALIDATION_ERROR", "Some fields are invalid.", { fields });
+    }
+    const email = (body.email as string).trim().toLowerCase();
+    const user = db.users.find((u) => u.email === email);
+    if (!user) return invalidCredentials();
+    const locked = checkLocked(user);
+    if (locked) return locked;
+    if (user.password !== body.password) return recordFailure(user) ?? invalidCredentials();
+    if (user.status === "deactivated") {
+      return apiError(403, "ACCOUNT_DEACTIVATED", "This account has been deactivated. Please contact the administrator.");
+    }
+    if (user.totp_enabled) {
+      // The failure count resets only once the 2FA code is also correct.
+      const mfa_token = newToken();
+      db.mfaTokens.push({ token: mfa_token, user_id: user.id, expires_at: clock.now() + MFA_TOKEN_TTL_MS });
+      return json(200, { status: "totp_required", mfa_token } satisfies LoginResponse);
+    }
+    return completeLogin(user);
+  }
+
+  if (method === "POST" && path === "/auth/login/totp") {
+    const pending = db.mfaTokens.find((t) => t.token === body.mfa_token);
+    if (!pending || pending.expires_at <= clock.now()) return mfaExpired();
+    const user = db.users.find((u) => u.id === pending.user_id);
+    if (!user || user.status !== "active" || !user.totp_secret) return mfaExpired();
+    const locked = checkLocked(user);
+    if (locked) return locked;
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (!verifyTotp(user.totp_secret, code, clock.now())) {
+      return recordFailure(user) ?? apiError(401, "INVALID_TOTP_CODE", "The code is not correct.");
+    }
+    db.mfaTokens = db.mfaTokens.filter((t) => t !== pending);
+    return completeLogin(user);
+  }
+
+  if (method === "POST" && path === "/auth/logout") {
+    const header = headers.get("Authorization") ?? "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    db.accessTokens = db.accessTokens.filter((t) => t.token !== token);
+    return new Response(null, { status: 204 });
+  }
+
+  if (method === "GET" && path === "/me") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    return json(200, {
+      user: toUser(user),
+      preferences: { live_layout: "2x2" },
+      session_idle_timeout_minutes: 30,
+    } satisfies MeResponse);
+  }
+
+  return apiError(404, "NOT_FOUND", "Not found.");
+}
+
+/** A `fetch` replacement that answers /api/v1 calls from the mock data. */
+export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const href = typeof input === "string" ? input : "href" in input ? input.href : input.url;
+  // Path only, without host or query (no URL parsing: older React Native URL lacks pathname).
+  const path = (href.match(/^[a-z]+:\/\/[^/]+(\/[^?#]*)?/i)?.[1] ?? "/").replace(/^\/api\/v1/, "");
+  const method = (init?.method ?? "GET").toUpperCase();
+  return route(method, path, new Headers(init?.headers), readBody(init));
+}
