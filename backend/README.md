@@ -140,10 +140,10 @@ limited and not counted. The numbers are at the top of `app/mailer.py`.
 
 ## Hosting and Docker
 
-The backend will be hosted on Azure later; for now it runs locally. The web app is deployed
-on Vercel.
+The backend and the web app run on Azure Container Apps. Every push to `main` deploys them
+automatically (see [Automatic deployment](#automatic-deployment)). The Vercel site is separate.
 
-`backend/Dockerfile` builds the image we will use for Azure:
+`backend/Dockerfile` builds the image used on Azure:
 
 - On every start it runs `alembic upgrade head`, then uvicorn on `$PORT` (8000 if not set).
 - Health check: `GET /health` (does not touch the database).
@@ -162,15 +162,16 @@ This uses the real database in `backend/.env`, and applies any new migrations to
 
 ### Images for Azure
 
-The workflow `.github/workflows/images.yml` builds both images for `linux/amd64` on every push to
-`main`, or by hand (GitHub > Actions > Images > Run workflow, on `main`). It pushes them to the
-GitHub Container Registry and does **not** deploy anything:
+The workflow `.github/workflows/images.yml` runs on every push to `main`, or by hand (GitHub >
+Actions > Images > Run workflow, on `main`). A push that changes only `.md` files or `docs/` does
+not start it. It runs all tests first, then builds both images for `linux/amd64` and pushes them to
+the GitHub Container Registry:
 
 - `ghcr.io/<owner>/securevision-api`
 - `ghcr.io/<owner>/securevision-web` (live mode)
 
 `<owner>` is the GitHub account in lowercase. Each image gets two tags: the commit SHA and
-`latest`. Use the SHA tag in Azure, so you always know which version is running.
+`latest`. Azure gets the SHA tag, so you always know which version is running.
 
 The web image needs two repository variables (GitHub > Settings > Secrets and variables >
 Actions > **Variables**). They are public addresses, not secrets. Until both are set, the "Web
@@ -192,6 +193,37 @@ Settings for the Container Apps:
 | Environment variables | Everything from `backend/.env`, with secret values stored as Container Apps **secrets**, plus `APP_ENV=production`, `COOKIE_SECURE=true` and `WEB_ORIGIN` = the web app's address | none |
 
 New packages on ghcr.io are private, so Azure needs a GitHub token with `read:packages` to pull them.
+
+### Automatic deployment
+
+After both images are pushed, the "Deploy to Azure" job in the same workflow:
+
+1. Updates `securevision-api` and waits up to 5 minutes for the new version to be ready and for
+   `/health` to return 200 three times in a row.
+2. Only if that worked, updates `securevision-web` and checks `/login` and `/api/v1/health` the
+   same way.
+
+If a test fails, nothing is deployed. If the API check fails, the web app is not changed.
+
+**The job changes only the image.** It never changes settings, secrets, health checks or the number
+of replicas. If new code needs a new setting or secret, **add it in Azure by hand before you merge
+the code**.
+
+The job runs only on `main` and only when these repository variables are set (same place as the two
+above). They are IDs, not secrets; GitHub signs in to Azure without a password (OIDC).
+
+| Variable | Value |
+|---|---|
+| `AZURE_CLIENT_ID` | Client ID of the Azure identity that GitHub uses |
+| `AZURE_TENANT_ID` | Azure tenant ID |
+| `AZURE_SUBSCRIPTION_ID` | Azure subscription ID |
+
+To stop automatic deployment, delete `AZURE_CLIENT_ID`.
+
+**If a check fails**, the job log shows the exact `az containerapp update` command that puts the
+previous image back. Nothing is restored automatically. Restoring an image does not undo database
+migrations: if the new version added a migration, the older API image cannot start, because it does
+not know that migration. In that case fix the code and merge again.
 
 ## Tests
 

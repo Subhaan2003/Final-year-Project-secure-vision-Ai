@@ -77,8 +77,9 @@ implements the same contract.
 
 ## Deploy to Vercel
 
-The backend will be hosted on Azure later (see [Docker image](#docker-image) below for the web
-app's own image); for now it runs locally. The web app is deployed on Vercel, so use **mock mode** there until the backend is hosted.
+The live web app and the backend run on Azure (see [Docker image](#docker-image) below). The
+Vercel site is separate and Azure deployments do not change it. Use **mock mode** on Vercel for a
+demo without the backend.
 
 In Vercel, choose **Add New → Project**, import this GitHub repository and set:
 
@@ -93,7 +94,7 @@ In Vercel, choose **Add New → Project**, import this GitHub repository and set
 Environment variables (Settings → Environment Variables). They are built into the app, so
 **redeploy after every change**.
 
-| Variable | Mock mode (no backend) | Live mode (once the backend is hosted) |
+| Variable | Mock mode (no backend) | Live mode (with the Azure backend) |
 |---|---|---|
 | `NEXT_PUBLIC_API_MODE` | `mock` | `live` |
 | `NEXT_PUBLIC_SITE_URL` | not set | the Vercel address, e.g. `https://secure-vision.vercel.app` |
@@ -130,8 +131,12 @@ docker build -t securevision-web web
 docker run --rm -p 3100:3000 securevision-web
 ```
 
-Then open http://localhost:3100/login. GitHub Actions builds the live image; see
-[Images for Azure](../backend/README.md#images-for-azure).
+Then open http://localhost:3100/login.
+
+Every push to `main` runs the tests, builds the live image and deploys it to Azure, after the API
+(changes to only `.md` files or `docs/` are skipped). Only the image changes: new settings or
+secrets must be added in Azure by hand **before** merging code that needs them. Details:
+[Automatic deployment](../backend/README.md#automatic-deployment).
 
 ## Mock accounts (mock mode only)
 

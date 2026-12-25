@@ -1,11 +1,16 @@
 name: Images
 
-# Builds the two container images and pushes them to the GitHub Container Registry.
-# It does not deploy anything.
+# Runs the tests, builds the two container images, pushes them to the GitHub Container
+# Registry and deploys them to Azure Container Apps (API first, then the web app).
+# Only the image changes in Azure. New settings or secrets must be added there by hand
+# before merging code that needs them.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -17,10 +22,16 @@ concurrency:
   group: images-${{ github.ref }}
 
 jobs:
-  # Separate jobs: the API image needs no variables, and it is deployed first
-  # (its address is the AZURE_API_URL that the web image needs).
+  # If a test fails, nothing is built or deployed.
+  tests:
+    name: Tests
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   api:
     name: API image
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -45,6 +56,7 @@ jobs:
 
   web:
     name: Web image
+    needs: tests
     runs-on: ubuntu-latest
     env:
       AZURE_API_URL: ${{ vars.AZURE_API_URL }}
@@ -83,3 +95,98 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+  # Only on main, and only when the Azure variables are set. Do not add "environment:" here:
+  # it changes the OIDC subject and the Azure login fails.
+  deploy:
+    name: Deploy to Azure
+    needs: [api, web]
+    if: github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Add the Container Apps extension
+        run: az extension add --name containerapp --upgrade --yes --only-show-errors
+      - name: Deploy the API, then the web app
+        shell: bash
+        env:
+          RESOURCE_GROUP: securevision-rg
+          API_URL: ${{ vars.AZURE_API_URL }}
+          WEB_URL: ${{ vars.AZURE_WEB_URL }}
+          WAIT_SECONDS: "300"
+        run: |
+          show() { # app, field
+            az containerapp show -n "$1" -g "$RESOURCE_GROUP" --query "$2" -o tsv
+          }
+
+          replicas() { # app, optional JMESPath filter
+            az containerapp replica list -n "$1" -g "$RESOURCE_GROUP" --query "[${2:-}].name" -o tsv
+          }
+
+          failed() { # app, old image, reason
+            echo "::error::$1: $3"
+            echo "To restore the previous image, run:"
+            echo "  az containerapp update -n $1 -g $RESOURCE_GROUP --image $2"
+            if [[ "$2" == *:latest ]]; then
+              echo "::warning::The previous image used the tag \"latest\", which now points to the new build. Replace \"latest\" in the command with the SHA tag of the last good commit."
+            fi
+            exit 1
+          }
+
+          # Changes only the image, then waits until the new revision is ready and
+          # every address returns 200 three times in a row.
+          deploy() { # app, image, addresses...
+            local app="$1" image="$2" old before ready name fresh url code ok passes=0 deadline
+            shift 2
+            old="$(show "$app" "properties.template.containers[0].image")"
+            echo "$app: current image is $old"
+            echo "$app: deploying $image"
+            before="$(replicas "$app")" || failed "$app" "$old" "could not list the replicas, so nothing was changed."
+            # "-o none": the normal output lists the app's settings.
+            az containerapp update -n "$app" -g "$RESOURCE_GROUP" --image "$image" -o none \
+              || failed "$app" "$old" "Azure could not update the app."
+
+            deadline=$((SECONDS + WAIT_SECONDS))
+            while (( SECONDS < deadline )); do
+              ok=1
+              for url in "$@"; do
+                code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$url")" || true
+                echo "$url -> $code"
+                [[ "$code" == 200 ]] || ok=0
+              done
+              # The old container can still answer while the new one starts, so a 200 alone does not
+              # prove that the new image works. This environment (Express) has no "ready revision"
+              # name, so look for a ready replica that did not exist before the update.
+              if [[ "$ok" == 1 && "$old" != "$image" ]]; then
+                fresh=0
+                ready="$(replicas "$app" '?properties.containers[0].ready')" || ready=""
+                for name in $ready; do
+                  grep -qxF -- "$name" <<< "$before" || fresh=1
+                done
+                if [[ "$fresh" == 0 ]]; then
+                  echo "The new container is not ready yet"
+                  ok=0
+                fi
+              fi
+              if [[ "$ok" == 1 ]]; then passes=$((passes + 1)); else passes=0; fi
+              if [[ "$passes" == 3 ]]; then
+                echo "$app: deployed"
+                return
+              fi
+              sleep 5
+            done
+            failed "$app" "$old" "the checks did not pass within $WAIT_SECONDS seconds."
+          }
+
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          deploy securevision-api "$registry/securevision-api:$GITHUB_SHA" "${API_URL%/}/health"
+          deploy securevision-web "$registry/securevision-web:$GITHUB_SHA" \
+            "${WEB_URL%/}/login" "${WEB_URL%/}/api/v1/health"
