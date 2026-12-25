@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -107,6 +108,7 @@ function EmptyState() {
 /** CM-04 / CM-07 / CM-09 / CM-10: the Homeowner's cameras with live status. Read-only on mobile. */
 export function CamerasList() {
   const { color } = useTheme();
+  const router = useRouter();
   const [filter, setFilter] = useState<CameraFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
   const cameras = useQuery({
@@ -162,7 +164,13 @@ export function CamerasList() {
         testID="cameras-list"
         data={shown}
         keyExtractor={(c) => c.id}
-        renderItem={({ item }) => <CameraCard camera={item} now={cameras.dataUpdatedAt} />}
+        renderItem={({ item }) => (
+          <CameraCard
+            camera={item}
+            now={cameras.dataUpdatedAt}
+            onPress={() => router.push({ pathname: "/cameras/[id]", params: { id: item.id } })}
+          />
+        )}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         ListHeaderComponent={header}
         ListEmptyComponent={

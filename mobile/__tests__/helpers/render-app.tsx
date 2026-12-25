@@ -3,7 +3,9 @@ import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
 import Account from "@/app/(app)/account";
-import Cameras from "@/app/(app)/cameras";
+import CameraDetail from "@/app/(app)/cameras/[id]";
+import CamerasLayout from "@/app/(app)/cameras/_layout";
+import Cameras from "@/app/(app)/cameras/index";
 import AuthLayout from "@/app/(auth)/_layout";
 import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
@@ -23,7 +25,9 @@ export const routes = {
   "(auth)/two-factor": TwoFactor,
   "(auth)/locked": Locked,
   "(app)/_layout": AppLayout,
-  "(app)/cameras": Cameras,
+  "(app)/cameras/_layout": CamerasLayout,
+  "(app)/cameras/index": Cameras,
+  "(app)/cameras/[id]": CameraDetail,
   "(app)/account": Account,
 };
 

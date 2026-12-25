@@ -1,5 +1,5 @@
-import { EyeOff, Video, VideoOff } from "lucide-react-native";
-import { View } from "react-native";
+import { ChevronRight, EyeOff, Video, VideoOff } from "lucide-react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import type { Camera } from "@/lib/api/types";
 import { formatDateTime, formatRelative } from "@/lib/format";
@@ -8,7 +8,7 @@ import { radius, size, space } from "@/theme/tokens";
 import { cameraState, CameraStatusBadge, errorReasonText } from "./camera-parts";
 
 /** When the on-premises machine last received video (CM-04), as on the web camera page. */
-function LastSeen({ camera, now }: { camera: Camera; now: number }) {
+export function LastSeen({ camera, now }: { camera: Camera; now: number }) {
   if (camera.privacy_mode) {
     return (
       <Text variant="small" tone="muted">
@@ -48,17 +48,23 @@ function LastSeen({ camera, now }: { camera: Camera; now: number }) {
  * No video here: live view comes with LM-03. `now` is when the list was fetched, so
  * "Last seen 5 minutes ago" matches the data.
  */
-export function CameraCard({ camera, now }: { camera: Camera; now: number }) {
+export function CameraCard({ camera, now, onPress }: { camera: Camera; now: number; onPress: () => void }) {
   const { color } = useTheme();
   const state = cameraState(camera);
   const Icon = state === "privacy" ? EyeOff : state === "online" ? Video : VideoOff;
   const reason = state !== "privacy" && camera.error_reason ? errorReasonText[camera.error_reason] : null;
   const place = [camera.location_label ?? "No location", camera.property_name].filter(Boolean).join(" · ");
 
+  const statusWord = { online: "Online", offline: "Offline", error: "Error", privacy: "Privacy mode" }[state];
   return (
-    <View
+    <Pressable
       testID={`camera-${camera.id}`}
-      style={{
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${camera.name}, ${statusWord}`}
+      accessibilityHint="Opens the camera's details"
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.8 : 1,
         flexDirection: "row",
         gap: space.md,
         padding: space.md,
@@ -66,7 +72,7 @@ export function CameraCard({ camera, now }: { camera: Camera; now: number }) {
         borderColor: color.border,
         borderWidth: 1,
         borderRadius: radius.card,
-      }}
+      })}
     >
       <View
         style={{
@@ -104,6 +110,7 @@ export function CameraCard({ camera, now }: { camera: Camera; now: number }) {
           </View>
         )}
       </View>
-    </View>
+      <ChevronRight size={20} strokeWidth={1.5} color={color.textMuted} style={{ alignSelf: "center" }} />
+    </Pressable>
   );
 }
