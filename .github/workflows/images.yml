@@ -127,6 +127,10 @@ jobs:
             az containerapp show -n "$1" -g "$RESOURCE_GROUP" --query "$2" -o tsv
           }
 
+          replicas() { # app, optional JMESPath filter
+            az containerapp replica list -n "$1" -g "$RESOURCE_GROUP" --query "[${2:-}].name" -o tsv
+          }
+
           failed() { # app, old image, reason
             echo "::error::$1: $3"
             echo "To restore the previous image, run:"
@@ -140,16 +144,15 @@ jobs:
           # Changes only the image, then waits until the new revision is ready and
           # every address returns 200 three times in a row.
           deploy() { # app, image, addresses...
-            local app="$1" image="$2" old new url code ok passes=0 deadline
+            local app="$1" image="$2" old before ready name fresh url code ok passes=0 deadline
             shift 2
             old="$(show "$app" "properties.template.containers[0].image")"
             echo "$app: current image is $old"
             echo "$app: deploying $image"
+            before="$(replicas "$app")" || before="" # nothing to list when scaled to zero
             # "-o none": the normal output lists the app's settings.
             az containerapp update -n "$app" -g "$RESOURCE_GROUP" --image "$image" -o none \
               || failed "$app" "$old" "Azure could not update the app."
-            new="$(show "$app" properties.latestRevisionName)" \
-              || failed "$app" "$old" "could not read the new revision."
 
             deadline=$((SECONDS + WAIT_SECONDS))
             while (( SECONDS < deadline )); do
@@ -159,11 +162,19 @@ jobs:
                 echo "$url -> $code"
                 [[ "$code" == 200 ]] || ok=0
               done
-              # While a new revision starts, Azure keeps the old one online, so a 200 alone
-              # does not prove that the new image works.
-              if [[ "$ok" == 1 && "$(show "$app" properties.latestReadyRevisionName)" != "$new" ]]; then
-                echo "Revision $new is not ready yet"
-                ok=0
+              # The old container can still answer while the new one starts, so a 200 alone does not
+              # prove that the new image works. This environment (Express) has no "ready revision"
+              # name, so look for a ready replica that did not exist before the update.
+              if [[ "$ok" == 1 && "$old" != "$image" ]]; then
+                fresh=0
+                ready="$(replicas "$app" '?properties.containers[0].ready')" || ready=""
+                for name in $ready; do
+                  grep -qxF -- "$name" <<< "$before" || fresh=1
+                done
+                if [[ "$fresh" == 0 ]]; then
+                  echo "The new container is not ready yet"
+                  ok=0
+                fi
               fi
               if [[ "$ok" == 1 ]]; then passes=$((passes + 1)); else passes=0; fi
               if [[ "$passes" == 3 ]]; then
