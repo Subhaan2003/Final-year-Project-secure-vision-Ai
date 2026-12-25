@@ -7,6 +7,7 @@
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
 import type { Camera, LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
+import { passwordProblem, profileSchema } from "@/lib/validation/account";
 import { aiFeaturesSchema } from "@/lib/validation/ai";
 import { verifyTotp } from "./totp";
 
@@ -212,6 +213,21 @@ function validationError(fields: Record<string, string>): Response {
   return apiError(422, "VALIDATION_ERROR", "Some fields are invalid.", { fields });
 }
 
+function zodFields(issues: { path: PropertyKey[]; message: string }[]): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const issue of issues) fields[issue.path.map(String).join(".") || "form"] ??= issue.message;
+  return fields;
+}
+
+function meResponse(user: MockUser): MeResponse {
+  return { user: toUser(user), preferences: { live_layout: "2x2" }, session_idle_timeout_minutes: 30 };
+}
+
+function bearer(headers: Headers): string {
+  const header = headers.get("Authorization") ?? "";
+  return header.startsWith("Bearer ") ? header.slice(7) : "";
+}
+
 const invalidCredentials = () => apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
 const mfaExpired = () => apiError(401, "MFA_EXPIRED", "Your sign-in attempt has expired. Please sign in again.");
 
@@ -322,11 +338,41 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
   if (method === "GET" && path === "/me") {
     const user = authenticate(headers);
     if (user instanceof Response) return user;
-    return json(200, {
-      user: toUser(user),
-      preferences: { live_layout: "2x2" },
-      session_idle_timeout_minutes: 30,
-    } satisfies MeResponse);
+    return json(200, meResponse(user));
+  }
+
+  // UP-05: the signed-in user edits their full name and phone (as web/src/mocks/handlers/me.ts).
+  if (method === "PATCH" && path === "/me") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if ("email" in body) {
+      return validationError({ email: "Only an Administrator can change your email address." });
+    }
+    const parsed = profileSchema(user.role === "Homeowner").partial().safeParse(body);
+    if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+    Object.assign(user, parsed.data);
+    return json(200, meResponse(user));
+  }
+
+  // UP-05: change password. A wrong current password does not count toward the lockout.
+  if (method === "POST" && path === "/me/password") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if (typeof body.current_password !== "string" || body.current_password !== user.password) {
+      return apiError(400, "INVALID_CURRENT_PASSWORD", "Your current password is not correct.", {
+        fields: { current_password: "Your current password is not correct." },
+      });
+    }
+    const problem = passwordProblem(body.new_password);
+    if (problem) return validationError({ new_password: problem });
+    if (body.new_password === body.current_password) {
+      return validationError({ new_password: "Choose a password different from your current one." });
+    }
+    user.password = body.new_password as string;
+    // Stay signed in here; every other device must sign in again.
+    const keep = bearer(headers);
+    db.accessTokens = db.accessTokens.filter((t) => t.user_id !== user.id || t.token === keep);
+    return new Response(null, { status: 204 });
   }
 
   if (method === "GET" && path === "/cameras") {
@@ -363,11 +409,7 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
     if (method === "PUT" && action === "/ai-features") {
       if (!cam) return notFound();
       const parsed = aiFeaturesSchema.safeParse(body);
-      if (!parsed.success) {
-        const fields: Record<string, string> = {};
-        for (const issue of parsed.error.issues) fields[issue.path.map(String).join(".") || "form"] ??= issue.message;
-        return validationError(fields);
-      }
+      if (!parsed.success) return validationError(zodFields(parsed.error.issues));
       cam.ai_features = parsed.data;
       cam.updated_at = clock.now();
       return json(200, toCamera(cam));

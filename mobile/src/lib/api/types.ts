@@ -111,3 +111,15 @@ export interface Camera {
   created_at: string;
   updated_at: string;
 }
+
+/** PATCH /me (UP-05). Email can only be changed by an Administrator. */
+export interface UpdateProfileRequest {
+  full_name?: string;
+  phone?: string;
+}
+
+/** POST /me/password (UP-05) */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
