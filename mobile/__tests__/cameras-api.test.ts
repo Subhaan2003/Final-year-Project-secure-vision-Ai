@@ -1,5 +1,5 @@
 import { session } from "@/lib/api";
-import { listCameras, pickCamera } from "@/lib/api/cameras";
+import { getCamera, listCameras, pickCamera, setCameraAiFeatures, setCameraPrivacy } from "@/lib/api/cameras";
 import { ApiError } from "@/lib/api/errors";
 import type { Camera, LoginResponse } from "@/lib/api/types";
 import { clock, mockFetch, resetMockDb, SEED_PASSWORDS, SEED_TOTP_SECRET, updateMockCamera } from "@/mocks/server";
@@ -118,4 +118,70 @@ it("drops any field outside the Camera contract, so secrets never reach the scre
   expect(picked).toEqual(camera);
   expect(JSON.stringify(picked)).not.toMatch(/rtsp:|hunter2/);
   expect(allKeys(picked).filter((k) => SECRET_KEY.test(k))).toEqual([]);
+});
+
+describe("one camera (CM-04, CM-05, CM-09)", () => {
+  beforeEach(async () => {
+    await signInAs("ayesha@example.com", SEED_PASSWORDS.homeowner);
+  });
+
+  it("returns one of the Homeowner's cameras", async () => {
+    const camera = await getCamera("cam_front_gate");
+    expect(camera).toMatchObject({ name: "Front gate", property_name: "Home", status: "online" });
+  });
+
+  it("does not show another Homeowner's camera", async () => {
+    await signInAs("bilal@example.com", SEED_PASSWORDS.homeowner);
+    expect((await failure(getCamera("cam_front_gate"))).status).toBe(404);
+    expect((await failure(setCameraPrivacy("cam_front_gate", true))).status).toBe(404);
+  });
+
+  it("turns privacy mode on and off", async () => {
+    const on = await setCameraPrivacy("cam_front_gate", true);
+    expect(on).toMatchObject({ privacy_mode: true, ai_active: false });
+    expect((await getCamera("cam_front_gate")).privacy_mode).toBe(true);
+    const off = await setCameraPrivacy("cam_front_gate", false);
+    expect(off).toMatchObject({ privacy_mode: false, ai_active: true });
+  });
+
+  it("saves the AI switches", async () => {
+    const saved = await setCameraAiFeatures("cam_backyard", {
+      person_tracking: false,
+      unauthorized_entry: false,
+      suspicious_activity: false,
+      fire_smoke: true,
+    });
+    expect(saved.ai_features).toEqual({
+      person_tracking: false,
+      unauthorized_entry: false,
+      suspicious_activity: false,
+      fire_smoke: true,
+    });
+    expect(saved.ai_active).toBe(true);
+  });
+
+  it("refuses entry or suspicious activity without person tracking", async () => {
+    const error = await failure(
+      setCameraAiFeatures("cam_backyard", {
+        person_tracking: false,
+        unauthorized_entry: true,
+        suspicious_activity: false,
+        fire_smoke: true,
+      }),
+    );
+    expect(error.status).toBe(422);
+    expect(error.details).toMatchObject({
+      fields: { unauthorized_entry: "Turn on person detection and tracking first." },
+    });
+  });
+
+  it("turns AI processing off when every feature is off", async () => {
+    const saved = await setCameraAiFeatures("cam_backyard", {
+      person_tracking: false,
+      unauthorized_entry: false,
+      suspicious_activity: false,
+      fire_smoke: false,
+    });
+    expect(saved.ai_active).toBe(false);
+  });
 });

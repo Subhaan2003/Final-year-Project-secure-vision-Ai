@@ -1,5 +1,5 @@
 import { api } from "./index";
-import type { Camera } from "./types";
+import type { Camera, CameraAiFeatures } from "./types";
 
 /**
  * Keeps only the fields of the Camera contract. The API never sends an RTSP URL or
@@ -25,6 +25,23 @@ export function pickCamera(raw: Camera): Camera {
     created_at: raw.created_at,
     updated_at: raw.updated_at,
   };
+}
+
+const cameraPath = (id: string) => `/cameras/${encodeURIComponent(id)}`;
+
+/** GET /cameras/{id}: one camera (CM-04, CM-10). */
+export async function getCamera(id: string): Promise<Camera> {
+  return pickCamera(await api.get<Camera>(cameraPath(id)));
+}
+
+/** POST /cameras/{id}/privacy: privacy mode on or off (CM-09, written to the audit log). */
+export async function setCameraPrivacy(id: string, enabled: boolean): Promise<Camera> {
+  return pickCamera(await api.post<Camera>(`${cameraPath(id)}/privacy`, { enabled }));
+}
+
+/** PUT /cameras/{id}/ai-features: the four AI switches (CM-05). */
+export async function setCameraAiFeatures(id: string, features: CameraAiFeatures): Promise<Camera> {
+  return pickCamera(await api.put<Camera>(`${cameraPath(id)}/ai-features`, features));
 }
 
 /** GET /cameras: the signed-in Homeowner's cameras with live status (CM-04). */

@@ -7,6 +7,7 @@
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
 import type { Camera, LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
+import { aiFeaturesSchema } from "@/lib/validation/ai";
 import { verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
@@ -205,6 +206,12 @@ function apiError(status: number, code: string, message: string, details?: Recor
   return json(status, { error: { code, message, ...(details ? { details } : {}) } });
 }
 
+const notFound = () => apiError(404, "NOT_FOUND", "Not found.");
+
+function validationError(fields: Record<string, string>): Response {
+  return apiError(422, "VALIDATION_ERROR", "Some fields are invalid.", { fields });
+}
+
 const invalidCredentials = () => apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
 const mfaExpired = () => apiError(401, "MFA_EXPIRED", "Your sign-in attempt has expired. Please sign in again.");
 
@@ -330,6 +337,41 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
       .sort((a, b) => a.created_at - b.created_at || a.name.localeCompare(b.name))
       .map(toCamera);
     return json(200, { items } satisfies { items: Camera[] });
+  }
+
+  // CM-04 / CM-05 / CM-09: one of the Homeowner's own cameras. Another owner's camera is "not found".
+  const cameraRoute = path.match(/^\/cameras\/([^/]+)(\/privacy|\/ai-features)?$/);
+  if (cameraRoute) {
+    const owner = authenticate(headers, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const id = decodeURIComponent(cameraRoute[1]);
+    const cam = db.cameras.find((c) => c.id === id && c.owner_id === owner.id);
+    const action = cameraRoute[2] ?? "";
+
+    if (method === "GET" && action === "") return cam ? json(200, toCamera(cam)) : notFound();
+
+    if (method === "POST" && action === "/privacy") {
+      if (!cam) return notFound();
+      if (typeof body.enabled !== "boolean") return validationError({ enabled: "Send true or false." });
+      if (cam.privacy_mode !== body.enabled) {
+        cam.privacy_mode = body.enabled;
+        cam.updated_at = clock.now();
+      }
+      return json(200, toCamera(cam));
+    }
+
+    if (method === "PUT" && action === "/ai-features") {
+      if (!cam) return notFound();
+      const parsed = aiFeaturesSchema.safeParse(body);
+      if (!parsed.success) {
+        const fields: Record<string, string> = {};
+        for (const issue of parsed.error.issues) fields[issue.path.map(String).join(".") || "form"] ??= issue.message;
+        return validationError(fields);
+      }
+      cam.ai_features = parsed.data;
+      cam.updated_at = clock.now();
+      return json(200, toCamera(cam));
+    }
   }
 
   return apiError(404, "NOT_FOUND", "Not found.");
