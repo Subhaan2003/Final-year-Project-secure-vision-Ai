@@ -149,7 +149,7 @@ jobs:
             old="$(show "$app" "properties.template.containers[0].image")"
             echo "$app: current image is $old"
             echo "$app: deploying $image"
-            before="$(replicas "$app")" || before="" # nothing to list when scaled to zero
+            before="$(replicas "$app")" || failed "$app" "$old" "could not list the replicas, so nothing was changed."
             # "-o none": the normal output lists the app's settings.
             az containerapp update -n "$app" -g "$RESOURCE_GROUP" --image "$image" -o none \
               || failed "$app" "$old" "Azure could not update the app."
