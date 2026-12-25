@@ -7,13 +7,15 @@ import { Text } from "./text";
 export interface TextFieldProps extends TextInputProps {
   label: string;
   error?: string;
+  /** Help text under the input, e.g. why it cannot be changed. */
+  hint?: string;
   /** Adds a Show/Hide button and hides the text by default. */
   password?: boolean;
 }
 
 /** DESIGN.md 10.6 forms: label above, 48px input, error text below. */
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField(
-  { label, error, password = false, style, ...rest },
+  { label, error, hint, password = false, style, ...rest },
   ref,
 ) {
   const { color } = useTheme();
@@ -30,7 +32,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           borderRadius: radius.control,
           borderWidth: focused ? 2 : 1,
           borderColor: error ? color.danger : focused ? color.focusRing : color.borderInput,
-          backgroundColor: color.surfaceRaised,
+          backgroundColor: rest.editable === false ? color.surfaceSunken : color.surfaceRaised,
           paddingHorizontal: focused ? space.md - 1 : space.md,
         }}
       >
@@ -38,6 +40,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           ref={ref}
           {...rest}
           accessibilityLabel={label}
+          accessibilityHint={hint}
           secureTextEntry={password && !shown}
           placeholderTextColor={color.textSubtle}
           onFocus={(e) => {
@@ -67,6 +70,11 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           </Pressable>
         )}
       </View>
+      {hint ? (
+        <Text variant="small" tone="muted">
+          {hint}
+        </Text>
+      ) : null}
       {error ? (
         <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
           {error}

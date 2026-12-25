@@ -1,0 +1,24 @@
+import { Stack } from "expo-router";
+import { useTheme } from "@/theme/theme";
+import { fontFamily } from "@/theme/tokens";
+
+/** Account tab: the account summary, plus profile and password screens with a back button. */
+export default function AccountLayout() {
+  const { color } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        contentStyle: { backgroundColor: color.bg },
+        headerStyle: { backgroundColor: color.surface },
+        headerTintColor: color.text,
+        headerTitleStyle: { fontFamily: fontFamily.semibold },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: "minimal",
+      }}
+    >
+      <Stack.Screen name="index" options={{ headerShown: false, title: "Account" }} />
+      <Stack.Screen name="profile" options={{ title: "Edit profile" }} />
+      <Stack.Screen name="password" options={{ title: "Change password" }} />
+    </Stack>
+  );
+}

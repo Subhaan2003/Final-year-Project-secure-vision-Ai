@@ -2,7 +2,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
-import Account from "@/app/(app)/account";
+import AccountLayout from "@/app/(app)/account/_layout";
+import Account from "@/app/(app)/account/index";
+import ChangePassword from "@/app/(app)/account/password";
+import EditProfile from "@/app/(app)/account/profile";
 import CameraDetail from "@/app/(app)/cameras/[id]";
 import CamerasLayout from "@/app/(app)/cameras/_layout";
 import Cameras from "@/app/(app)/cameras/index";
@@ -28,7 +31,10 @@ export const routes = {
   "(app)/cameras/_layout": CamerasLayout,
   "(app)/cameras/index": Cameras,
   "(app)/cameras/[id]": CameraDetail,
-  "(app)/account": Account,
+  "(app)/account/_layout": AccountLayout,
+  "(app)/account/index": Account,
+  "(app)/account/profile": EditProfile,
+  "(app)/account/password": ChangePassword,
 };
 
 function Providers({ children }: { children: ReactNode }) {

@@ -21,6 +21,8 @@ interface AuthState {
   /** Drops a 2FA step that expired, so the user starts again. */
   cancelTotp: () => void;
   logout: () => Promise<void>;
+  /** Shows changed profile details (UP-05) without asking the server again. */
+  applyMe: (profile: MeResponse) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -122,9 +124,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSession("manual");
   }, [clearSession]);
 
+  const applyMe = useCallback((profile: MeResponse) => setMe(profile), []);
+
   const value = useMemo<AuthState>(
-    () => ({ status, me, signOutReason, pendingMfaToken, login, verifyTotp, cancelTotp, logout }),
-    [status, me, signOutReason, pendingMfaToken, login, verifyTotp, cancelTotp, logout],
+    () => ({ status, me, signOutReason, pendingMfaToken, login, verifyTotp, cancelTotp, logout, applyMe }),
+    [status, me, signOutReason, pendingMfaToken, login, verifyTotp, cancelTotp, logout, applyMe],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

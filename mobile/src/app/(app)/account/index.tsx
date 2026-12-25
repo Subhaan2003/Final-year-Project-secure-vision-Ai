@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { ThemeChoice } from "@/components/theme-choice";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ function Row({ label, value }: { label: string; value: string }) {
 /** The signed-in Homeowner's account: who is signed in, theme and sign out. */
 export default function AccountScreen() {
   const { me, logout } = useAuth();
+  const router = useRouter();
   if (!me) return null;
   const { user } = me;
   return (
@@ -30,6 +32,11 @@ export default function AccountScreen() {
         <Row label="Email" value={user.email} />
         {user.phone ? <Row label="Phone" value={user.phone} /> : null}
         <Row label="Two-factor authentication" value={user.totp_enabled ? "On" : "Off"} />
+        <Button title="Edit profile" variant="secondary" onPress={() => router.push("/account/profile")} />
+        <Button title="Change password" variant="secondary" onPress={() => router.push("/account/password")} />
+        <Text variant="small" tone="muted">
+          Two-factor authentication is turned on or off in the web app.
+        </Text>
       </Card>
       <Card>
         <Text variant="sectionTitle">Theme</Text>

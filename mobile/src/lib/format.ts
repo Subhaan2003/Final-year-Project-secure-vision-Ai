@@ -1,3 +1,5 @@
+import { ApiError } from "@/lib/api/errors";
+
 /** Same formats as web/src/lib/format.ts. */
 
 export function formatDateTime(iso: string): string {
@@ -20,4 +22,16 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
     }
   }
   return "just now";
+}
+
+/** Field messages from a 422/400 API response ({ details: { fields } }), as on the web. */
+export function apiFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError)) return {};
+  const fields = error.details?.fields;
+  return fields && typeof fields === "object" ? (fields as Record<string, string>) : {};
+}
+
+/** A message for an API error, or a general one. */
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
