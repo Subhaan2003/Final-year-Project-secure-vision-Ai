@@ -1,17 +1,40 @@
 import { View } from "react-native";
+import { ThemeChoice } from "@/components/theme-choice";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth/auth-context";
 
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text variant="small" tone="muted">
+        {label}
+      </Text>
+      <Text>{value}</Text>
+    </View>
+  );
+}
+
+/** The signed-in Homeowner's account: who is signed in, theme and sign out. */
 export default function HomeScreen() {
   const { me, logout } = useAuth();
+  if (!me) return null;
+  const { user } = me;
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <Text variant="screenTitle">{me?.user.full_name}</Text>
-        <Text tone="muted">{me?.user.email}</Text>
-      </View>
+      <Text variant="screenTitle">Account</Text>
+      <Card>
+        <Row label="Name" value={user.full_name} />
+        <Row label="Email" value={user.email} />
+        {user.phone ? <Row label="Phone" value={user.phone} /> : null}
+        <Row label="Two-factor authentication" value={user.totp_enabled ? "On" : "Off"} />
+      </Card>
+      <Card>
+        <Text variant="sectionTitle">Theme</Text>
+        <ThemeChoice />
+      </Card>
       <Button title="Sign out" variant="secondary" onPress={logout} />
     </Screen>
   );
