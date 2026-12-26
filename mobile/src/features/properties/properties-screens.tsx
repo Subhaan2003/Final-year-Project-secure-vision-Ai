@@ -143,9 +143,19 @@ function PropertyCameras({ propertyId }: { propertyId: string }) {
     queryFn: () => listCameras(propertyId),
     refetchInterval: CAMERA_STATUS_POLL_MS,
   });
+  const addCamera = () => router.push({ pathname: "/cameras/new", params: { property_id: propertyId } });
   return (
     <View style={{ gap: space.md }}>
-      <Text variant="sectionTitle">Cameras at this property</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+        <Text variant="sectionTitle">Cameras at this property</Text>
+        {!!cameras.data?.length && (
+          <Pressable accessibilityRole="button" onPress={addCamera} hitSlop={8}>
+            <Text variant="label" tone="accent">
+              Add camera
+            </Text>
+          </Pressable>
+        )}
+      </View>
       {cameras.isPending && <Loading label="Loading cameras" />}
       {cameras.isError && <Alert tone="error">{errorMessage(cameras.error)}</Alert>}
       {cameras.data?.length === 0 && (
@@ -153,6 +163,7 @@ function PropertyCameras({ propertyId }: { propertyId: string }) {
           <Text variant="label" style={{ textAlign: "center" }}>
             No cameras at this property yet
           </Text>
+          <Button title="Add your first camera" onPress={addCamera} />
         </Card>
       )}
       {cameras.data?.map((c) => (

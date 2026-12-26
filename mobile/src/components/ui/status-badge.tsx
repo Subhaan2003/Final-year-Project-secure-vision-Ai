@@ -1,4 +1,4 @@
-import { Circle, CircleX, EyeOff, RefreshCw, type LucideIcon } from "lucide-react-native";
+import { Circle, CircleDashed, CircleX, EyeOff, RefreshCw, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
@@ -8,8 +8,8 @@ import { Text } from "./text";
  * The status badge from web/src/components/ui/status-badge.tsx (DESIGN.md 2.2): pill,
  * soft tint of the status colour, a dot or icon, and always a word.
  */
-export type StatusKind = "online" | "live" | "offline" | "error" | "privacy" | "reconnecting";
-type Tone = "success" | "neutral" | "danger" | "warning";
+export type StatusKind = "online" | "live" | "offline" | "error" | "privacy" | "reconnecting" | "testing" | "untested";
+type Tone = "success" | "neutral" | "danger" | "warning" | "accent";
 
 const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; dot?: boolean }> = {
   online: { label: "Online", Icon: Circle, tone: "success", dot: true },
@@ -18,6 +18,8 @@ const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; 
   error: { label: "Error", Icon: CircleX, tone: "danger" },
   privacy: { label: "Privacy mode", Icon: EyeOff, tone: "warning" },
   reconnecting: { label: "Reconnecting", Icon: RefreshCw, tone: "warning" },
+  testing: { label: "Testing…", Icon: RefreshCw, tone: "accent" },
+  untested: { label: "Not tested", Icon: CircleDashed, tone: "neutral" },
 };
 
 /** `#RRGGBB` at the given opacity (the badge tint is about 12%). */
@@ -28,9 +30,10 @@ export function withAlpha(hex: string, alpha: number): string {
   return /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}${value}` : hex;
 }
 
-export function StatusBadge({ kind }: { kind: StatusKind }) {
+/** `label` replaces the word, e.g. "Connected" for a passed connection test (as on the web). */
+export function StatusBadge({ kind, label }: { kind: StatusKind; label?: string }) {
   const { scheme, color } = useTheme();
-  const s = styles[kind];
+  const s = { ...styles[kind], label: label ?? styles[kind].label };
   const tone = color[s.tone];
   return (
     <View

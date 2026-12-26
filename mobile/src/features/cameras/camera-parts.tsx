@@ -24,6 +24,14 @@ export const errorReasonText: Record<CameraErrorReason, { title: string; help: s
   },
   wrong_password: {
     title: "Wrong password",
-    help: "The camera rejected the username or password. Update the connection details in the web app.",
+    help: "The camera rejected the username or password. Update the connection details.",
   },
 };
+
+/** CM-03: result of the latest connection test, the same words as the web. */
+export function CameraTestBadge({ test }: { test: Camera["last_test"] }) {
+  if (!test) return <StatusBadge kind="untested" />;
+  if (test.status === "pending") return <StatusBadge kind="testing" />;
+  if (test.status === "success") return <StatusBadge kind="online" label="Connected" />;
+  return <StatusBadge kind="error" label="Failed" />;
+}

@@ -106,12 +106,13 @@ it("picks up a status change when pulled down to refresh", async () => {
   await waitFor(() => expect(card("cam_front_gate").getByText("Offline")).toBeTruthy());
 });
 
-it("tells a Homeowner without cameras that they are added in the web app", async () => {
+it("invites a Homeowner without cameras to add one", async () => {
   resetApp();
   await signedInAs("bilal@example.com", SEED_PASSWORDS.homeowner);
   await renderApp("/");
   expect(await screen.findByText("No cameras yet")).toBeTruthy();
-  expect(screen.getByText(/Cameras are added in the web app/)).toBeTruthy();
+  expect(screen.getByText("Connect an IP or RTSP camera to start monitoring.")).toBeTruthy();
+  expect(screen.getByText("Add your first camera")).toBeTruthy();
   // No filters or counts for an empty list.
   expect(screen.queryByRole("radio", { name: /All/ })).toBeNull();
 });

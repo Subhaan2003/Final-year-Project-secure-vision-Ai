@@ -61,7 +61,8 @@ it("opens a camera from the list and shows its status (CM-04)", async () => {
   expect(screen.getByText("Gate · Home")).toBeTruthy();
   expect(screen.getByText("Last seen: now (streaming)")).toBeTruthy();
   expect(screen.getByLabelText("Privacy mode").props.value).toBe(false);
-  expect(screen.getByText("Name, location and connection details are changed in the web app.")).toBeTruthy();
+  expect(screen.getByText("Saved securely (hidden)")).toBeTruthy();
+  expect(screen.getByText("Not tested")).toBeTruthy();
 });
 
 it("explains why a camera is not streaming (CM-10)", async () => {

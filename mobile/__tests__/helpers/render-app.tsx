@@ -15,6 +15,7 @@ import NewProperty from "@/app/(app)/(tabs)/account/properties/new";
 import CameraDetail from "@/app/(app)/(tabs)/cameras/[id]";
 import CamerasLayout from "@/app/(app)/(tabs)/cameras/_layout";
 import Cameras from "@/app/(app)/(tabs)/cameras/index";
+import NewCamera from "@/app/(app)/(tabs)/cameras/new";
 import AuthLayout from "@/app/(auth)/_layout";
 import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
@@ -39,6 +40,7 @@ export const routes = {
   "(app)/watch/[id]": Watch,
   "(app)/(tabs)/cameras/_layout": CamerasLayout,
   "(app)/(tabs)/cameras/index": Cameras,
+  "(app)/(tabs)/cameras/new": NewCamera,
   "(app)/(tabs)/cameras/[id]": CameraDetail,
   "(app)/(tabs)/account/_layout": AccountLayout,
   "(app)/(tabs)/account/index": Account,

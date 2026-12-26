@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import * as Linking from "expo-linking";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Plus } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,7 +10,6 @@ import { Text } from "@/components/ui/text";
 import { listCameras } from "@/lib/api/cameras";
 import { ApiError } from "@/lib/api/errors";
 import type { Camera } from "@/lib/api/types";
-import { webUrl } from "@/lib/config";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { CameraCard } from "./camera-card";
@@ -88,27 +87,26 @@ function AttentionNotice({ cameras }: { cameras: Camera[] }) {
   );
 }
 
-function EmptyState() {
-  const web = webUrl();
+function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <View style={{ alignItems: "center", paddingVertical: space.xl, gap: space.sm }}>
       <Text variant="sectionTitle">No cameras yet</Text>
       <Text tone="muted" style={{ textAlign: "center" }}>
-        Cameras are added in the web app. They show up here once they are connected.
+        Connect an IP or RTSP camera to start monitoring.
       </Text>
-      {web && (
-        <View style={{ alignSelf: "stretch", marginTop: space.md }}>
-          <Button title="Open the web app" onPress={() => void Linking.openURL(`${web}/homeowner/cameras`)} />
-        </View>
-      )}
+      <View style={{ alignSelf: "stretch", marginTop: space.md }}>
+        <Button title="Add your first camera" onPress={onAdd} />
+      </View>
     </View>
   );
 }
 
-/** CM-04 / CM-07 / CM-09 / CM-10: the Homeowner's cameras with live status. Read-only on mobile. */
+/** CM-04 / CM-07 / CM-09 / CM-10: the Homeowner's cameras with live status, and adding one (CM-01). */
 export function CamerasList() {
   const { color } = useTheme();
   const router = useRouter();
+  const removed = useLocalSearchParams<{ removed?: string }>().removed === "1";
+  const add = () => router.push("/cameras/new");
   const [filter, setFilter] = useState<CameraFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
   const cameras = useQuery({
@@ -133,14 +131,40 @@ export function CamerasList() {
 
   const header = (
     <View style={{ gap: space.md, marginBottom: space.md }}>
-      <View>
-        <Text variant="screenTitle">Cameras</Text>
-        {cameras.data && all.length > 0 && (
-          <Text variant="small" tone="muted">
-            {all.length} {all.length === 1 ? "camera" : "cameras"} · {online} online
-          </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+        <View style={{ flexShrink: 1 }}>
+          <Text variant="screenTitle">Cameras</Text>
+          {cameras.data && all.length > 0 && (
+            <Text variant="small" tone="muted">
+              {all.length} {all.length === 1 ? "camera" : "cameras"} · {online} online
+            </Text>
+          )}
+        </View>
+        {all.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add camera"
+            onPress={add}
+            hitSlop={4}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.xs,
+              minHeight: 44,
+              paddingHorizontal: space.md,
+              borderRadius: radius.control,
+              backgroundColor: color.primary,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Plus size={18} strokeWidth={2} color={color.onPrimary} />
+            <Text variant="label" style={{ color: color.onPrimary }}>
+              Add camera
+            </Text>
+          </Pressable>
         )}
       </View>
+      {removed && <Alert tone="success">Camera removed.</Alert>}
       {cameras.isError && (
         <View style={{ gap: space.sm }}>
           <Alert tone="error">
@@ -177,7 +201,7 @@ export function CamerasList() {
           cameras.isPending ? (
             <ActivityIndicator accessibilityLabel="Loading cameras" color={color.text} style={{ marginTop: space.xl }} />
           ) : cameras.data && all.length === 0 ? (
-            <EmptyState />
+            <EmptyState onAdd={add} />
           ) : cameras.data ? (
             <Text tone="muted" style={{ textAlign: "center", marginTop: space.lg }}>
               No cameras match this filter.
