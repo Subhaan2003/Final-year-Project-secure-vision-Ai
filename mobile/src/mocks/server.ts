@@ -14,13 +14,14 @@ import type {
   Role,
   StreamSession,
   TokenResponse,
+  TotpSetupResponse,
   User,
 } from "@/lib/api/types";
 import { passwordProblem, profileSchema } from "@/lib/validation/account";
 import { aiFeaturesSchema, DEFAULT_AI_FEATURES } from "@/lib/validation/ai";
 import { cameraCredentialsSchema, newCameraSchema, normalizeRtspUrl, parseRtspUrl, updateCameraSchema } from "@/lib/validation/camera";
 import { propertySchema } from "@/lib/validation/property";
-import { verifyTotp } from "./totp";
+import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
 export const MAX_FAILED_LOGINS = 5;
@@ -40,6 +41,8 @@ export const clock = { now: () => Date.now() };
 interface MockUser extends User {
   password: string;
   totp_secret: string | null;
+  /** UP-10: a secret from setup that has not been confirmed with a code yet. */
+  totp_pending_secret: string | null;
   failed_login_count: number;
   locked_until: number | null;
   live_layout: "1x1" | "2x2";
@@ -154,6 +157,7 @@ function seed(): MockDb {
     created_at,
     password: role === "Administrator" ? SEED_PASSWORDS.admin : SEED_PASSWORDS.homeowner,
     totp_secret: null,
+    totp_pending_secret: null,
     failed_login_count: 0,
     locked_until: null,
     live_layout: "2x2",
@@ -517,6 +521,52 @@ function route(
     const parsed = profileSchema(user.role === "Homeowner").partial().safeParse(body);
     if (!parsed.success) return validationError(zodFields(parsed.error.issues));
     Object.assign(user, parsed.data);
+    return json(200, meResponse(user));
+  }
+
+  // UP-10: turn 2FA on (setup, then confirm with a code) or off (password and code),
+  // with the same rules and messages as web/src/mocks/handlers/me.ts and the backend.
+  if (method === "POST" && path === "/me/totp/setup") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if (user.totp_enabled) return apiError(409, "CONFLICT", "Two-factor authentication is already on.");
+    user.totp_pending_secret = generateTotpSecret();
+    return json(200, {
+      secret: user.totp_pending_secret,
+      otpauth_uri: otpauthUri(user.totp_pending_secret, user.email),
+    } satisfies TotpSetupResponse);
+  }
+  if (method === "POST" && path === "/me/totp/enable") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if (user.totp_enabled) return apiError(409, "CONFLICT", "Two-factor authentication is already on.");
+    if (!user.totp_pending_secret) return apiError(409, "CONFLICT", "Start the setup again to get a new QR code.");
+    if (!verifyTotp(user.totp_pending_secret, String(body.code ?? "").trim(), clock.now())) {
+      return apiError(400, "INVALID_TOTP_CODE", "The code is not correct.", {
+        fields: { code: "The code is not correct. Check the time on your phone and try again." },
+      });
+    }
+    user.totp_secret = user.totp_pending_secret;
+    user.totp_pending_secret = null;
+    user.totp_enabled = true;
+    return json(200, meResponse(user));
+  }
+  if (method === "POST" && path === "/me/totp/disable") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if (!user.totp_enabled || !user.totp_secret) {
+      return apiError(409, "CONFLICT", "Two-factor authentication is already off.");
+    }
+    const fields: Record<string, string> = {};
+    if (body.password !== user.password) fields.password = "Your password is not correct.";
+    if (!verifyTotp(user.totp_secret, String(body.code ?? "").trim(), clock.now())) {
+      fields.code = "The code is not correct.";
+    }
+    if (Object.keys(fields).length) {
+      return apiError(400, "VALIDATION_ERROR", "Check your password and code.", { fields });
+    }
+    user.totp_enabled = false;
+    user.totp_secret = null;
     return json(200, meResponse(user));
   }
 

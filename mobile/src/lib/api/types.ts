@@ -55,6 +55,21 @@ export interface TotpLoginRequest {
   code: string;
 }
 
+/**
+ * POST /me/totp/setup (UP-10): a new secret, shown once on the setup screen and then
+ * confirmed with a code. Never stored on the phone.
+ */
+export interface TotpSetupResponse {
+  secret: string;
+  otpauth_uri: string;
+}
+
+/** POST /me/totp/disable (UP-10): password and a current code. */
+export interface DisableTotpRequest {
+  password: string;
+  code: string;
+}
+
 /** CM-04: status reported by the on-premises machine. */
 export type CameraStatus = "online" | "offline" | "error";
 

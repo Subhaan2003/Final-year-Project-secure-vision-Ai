@@ -1,11 +1,13 @@
 import { api } from "./index";
 import type {
   ChangePasswordRequest,
+  DisableTotpRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
   TokenResponse,
   TotpLoginRequest,
+  TotpSetupResponse,
   UpdatePreferencesRequest,
   UpdateProfileRequest,
   User,
@@ -45,3 +47,13 @@ export function changePassword(body: ChangePasswordRequest): Promise<void> {
 export function updatePreferences(body: UpdatePreferencesRequest): Promise<MeResponse> {
   return api.patch<MeResponse>("/me/preferences", body);
 }
+
+/** UP-10: two-factor authentication on or off for the signed-in user (as on the web). */
+export const totpApi = {
+  /** Starts setup: a new secret and the otpauth:// link for an authenticator app. */
+  setup: () => api.post<TotpSetupResponse>("/me/totp/setup"),
+  /** Confirms setup with a code from the app; 2FA is on from then on. */
+  enable: (code: string) => api.post<MeResponse>("/me/totp/enable", { code }),
+  /** Turns 2FA off; needs the password and a current code. */
+  disable: (body: DisableTotpRequest) => api.post<MeResponse>("/me/totp/disable", body),
+};

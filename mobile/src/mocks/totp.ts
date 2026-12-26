@@ -111,3 +111,37 @@ export function verifyTotp(secretBase32: string, code: string, timeMs: number): 
   const step = Math.floor(timeMs / 1000 / TOTP_STEP_SECONDS);
   return [step - 1, step, step + 1].some((s) => hotp(key, s) === code);
 }
+
+export function base32Encode(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out;
+}
+
+/**
+ * A new 160-bit secret for the mock's 2FA setup. MOCK ONLY: Math.random is not a
+ * secure source, but this secret never protects a real account (the backend's
+ * secrets come from Supabase).
+ */
+export function generateTotpSecret(): string {
+  const bytes = new Uint8Array(20);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return base32Encode(bytes);
+}
+
+/** The link authenticator apps understand, the same as web/src/mocks/totp.ts. */
+export function otpauthUri(secretBase32: string, accountEmail: string): string {
+  const issuer = "Secure Vision AI";
+  const label = encodeURIComponent(`${issuer}:${accountEmail}`);
+  return `otpauth://totp/${label}?secret=${secretBase32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=${TOTP_STEP_SECONDS}`;
+}
