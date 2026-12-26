@@ -9,6 +9,9 @@ import AccountLayout from "@/app/(app)/(tabs)/account/_layout";
 import Account from "@/app/(app)/(tabs)/account/index";
 import ChangePassword from "@/app/(app)/(tabs)/account/password";
 import EditProfile from "@/app/(app)/(tabs)/account/profile";
+import PropertyDetail from "@/app/(app)/(tabs)/account/properties/[id]";
+import Properties from "@/app/(app)/(tabs)/account/properties/index";
+import NewProperty from "@/app/(app)/(tabs)/account/properties/new";
 import CameraDetail from "@/app/(app)/(tabs)/cameras/[id]";
 import CamerasLayout from "@/app/(app)/(tabs)/cameras/_layout";
 import Cameras from "@/app/(app)/(tabs)/cameras/index";
@@ -41,6 +44,9 @@ export const routes = {
   "(app)/(tabs)/account/index": Account,
   "(app)/(tabs)/account/profile": EditProfile,
   "(app)/(tabs)/account/password": ChangePassword,
+  "(app)/(tabs)/account/properties/index": Properties,
+  "(app)/(tabs)/account/properties/new": NewProperty,
+  "(app)/(tabs)/account/properties/[id]": PropertyDetail,
 };
 
 function Providers({ children }: { children: ReactNode }) {

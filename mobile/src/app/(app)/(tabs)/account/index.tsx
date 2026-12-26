@@ -18,7 +18,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The signed-in Homeowner's account: who is signed in, theme and sign out. */
+/** The signed-in Homeowner's account: who is signed in, properties, theme and sign out. */
 export default function AccountScreen() {
   const { me, logout } = useAuth();
   const router = useRouter();
@@ -37,6 +37,13 @@ export default function AccountScreen() {
         <Text variant="small" tone="muted">
           Two-factor authentication is turned on or off in the web app.
         </Text>
+      </Card>
+      <Card>
+        <Text variant="sectionTitle">Properties</Text>
+        <Text variant="small" tone="muted">
+          The homes you monitor, with their cameras.
+        </Text>
+        <Button title="Your properties" variant="secondary" onPress={() => router.push("/account/properties")} />
       </Card>
       <Card>
         <Text variant="sectionTitle">Theme</Text>
