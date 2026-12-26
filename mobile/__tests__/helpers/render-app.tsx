@@ -18,6 +18,7 @@ import CamerasLayout from "@/app/(app)/(tabs)/cameras/_layout";
 import Cameras from "@/app/(app)/(tabs)/cameras/index";
 import NewCamera from "@/app/(app)/(tabs)/cameras/new";
 import AuthLayout from "@/app/(auth)/_layout";
+import ForgotPassword from "@/app/(auth)/forgot-password";
 import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
 import TwoFactor from "@/app/(auth)/two-factor";
@@ -35,6 +36,7 @@ export const routes = {
   "(auth)/login": Login,
   "(auth)/two-factor": TwoFactor,
   "(auth)/locked": Locked,
+  "(auth)/forgot-password": ForgotPassword,
   "(app)/_layout": AppLayout,
   "(app)/(tabs)/_layout": TabsLayout,
   "(app)/(tabs)/live": Live,

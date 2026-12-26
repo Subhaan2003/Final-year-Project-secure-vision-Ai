@@ -6,6 +6,7 @@
  *
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
+import { z } from "zod";
 import type {
   Camera,
   LoginResponse,
@@ -103,6 +104,8 @@ interface MockDb {
   accessTokens: { token: string; user_id: string; expires_at: number }[];
   mfaTokens: { token: string; user_id: string; expires_at: number }[];
   streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
+  /** UP-07: who a reset link was sent to (stands in for the email outbox; never returned by the API). */
+  passwordLinks: { user_id: string; kind: "reset" | "set"; at: number }[];
 }
 
 let db: MockDb = seed();
@@ -199,6 +202,7 @@ function seed(): MockDb {
     accessTokens: [],
     mfaTokens: [],
     streamTokens: [],
+    passwordLinks: [],
   };
 }
 
@@ -344,6 +348,15 @@ function toCamera(c: MockCamera): Camera {
   };
 }
 
+/** Tests: the password links the mock "emailed" (who and when, never a token). */
+export function sentPasswordLinks(): { email: string; kind: "reset" | "set"; at: number }[] {
+  return db.passwordLinks.map((l) => ({
+    email: db.users.find((u) => u.id === l.user_id)?.email ?? "",
+    kind: l.kind,
+    at: l.at,
+  }));
+}
+
 /** Puts the demo data back (used by tests). */
 export function resetMockDb(): void {
   db = seed();
@@ -458,6 +471,18 @@ function route(
   body: Record<string, unknown>,
   query: URLSearchParams = new URLSearchParams(),
 ): Response {
+  // UP-07: always the same answer, so it never reveals whether an account exists
+  // (as web/src/mocks/handlers/password.ts and the backend). The link itself only goes by email.
+  if (method === "POST" && path === "/auth/password/forgot") {
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!z.email().safeParse(email).success) return validationError({ email: "Enter a valid email address." });
+    const user = db.users.find((u) => u.email === email);
+    if (user && user.status !== "deactivated") {
+      db.passwordLinks.push({ user_id: user.id, kind: user.status === "invited" ? "set" : "reset", at: clock.now() });
+    }
+    return new Response(null, { status: 202 });
+  }
+
   if (method === "POST" && path === "/auth/login") {
     const fields: Record<string, string> = {};
     if (typeof body.email !== "string" || !body.email.trim()) fields.email = "Email is required.";

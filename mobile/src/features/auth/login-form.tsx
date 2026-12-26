@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -11,7 +10,6 @@ import { Text } from "@/components/ui/text";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/errors";
 import { useAuth, type SignOutReason } from "@/lib/auth/auth-context";
-import { webUrl } from "@/lib/config";
 import { size } from "@/theme/tokens";
 
 /** Same rules and messages as web/src/features/auth/login-form.tsx. */
@@ -35,16 +33,16 @@ export function loginErrorMessage(error: unknown): string {
   return "Sign-in failed. Please try again.";
 }
 
-export function LoginForm({ onLocked }: { onLocked?: (error: ApiError) => void }) {
+export function LoginForm({ onLocked }: { onLocked?: (error: ApiError, email: string) => void }) {
   const router = useRouter();
   const { login, signOutReason } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const forgotUrl = webUrl() ? `${webUrl()}/forgot-password` : null;
 
   const {
     control,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
 
@@ -55,7 +53,7 @@ export function LoginForm({ onLocked }: { onLocked?: (error: ApiError) => void }
       if (outcome === "totpRequired") router.push("/two-factor");
     } catch (error) {
       if (error instanceof ApiError && error.code === "ACCOUNT_LOCKED" && onLocked) {
-        onLocked(error);
+        onLocked(error, email);
         return;
       }
       setFormError(error instanceof ApiError && error.code === "ACCOUNT_LOCKED" ? error.message : loginErrorMessage(error));
@@ -114,17 +112,18 @@ export function LoginForm({ onLocked }: { onLocked?: (error: ApiError) => void }
         )}
       />
 
-      {forgotUrl ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => Linking.openURL(forgotUrl)}
-          style={{ alignSelf: "flex-end", minHeight: size.touchTarget, justifyContent: "center" }}
-        >
-          <Text variant="label" tone="accent">
-            Forgot password?
-          </Text>
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => {
+          const email = getValues("email").trim();
+          router.push({ pathname: "/forgot-password", params: email ? { email } : {} });
+        }}
+        style={{ alignSelf: "flex-end", minHeight: size.touchTarget, justifyContent: "center" }}
+      >
+        <Text variant="label" tone="accent">
+          Forgot password?
+        </Text>
+      </Pressable>
 
       <Button title="Sign in" loading={isSubmitting} onPress={() => void submitForm()} />
 

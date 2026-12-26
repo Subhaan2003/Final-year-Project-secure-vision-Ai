@@ -7,7 +7,7 @@ export default function LoginScreen() {
   const router = useRouter();
   return (
     <AuthShell>
-      <LoginForm onLocked={(error) => router.push(lockedRoute(error))} />
+      <LoginForm onLocked={(error, email) => router.push(lockedRoute(error, email))} />
     </AuthShell>
   );
 }

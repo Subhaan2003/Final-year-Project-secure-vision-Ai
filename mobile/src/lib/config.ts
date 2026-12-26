@@ -16,9 +16,3 @@ export function apiBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   return (url || "http://localhost:8000/api/v1").replace(/\/+$/, "");
 }
-
-/** Web app address for pages the phone opens in the browser (forgot password). */
-export function webUrl(): string | null {
-  const url = process.env.EXPO_PUBLIC_WEB_URL?.trim();
-  return url ? url.replace(/\/+$/, "") : null;
-}

@@ -57,3 +57,11 @@ export const totpApi = {
   /** Turns 2FA off; needs the password and a current code. */
   disable: (body: DisableTotpRequest) => api.post<MeResponse>("/me/totp/disable", body),
 };
+
+/**
+ * POST /auth/password/forgot (UP-07): emails a single-use reset link that expires
+ * after 15 minutes. Always succeeds, so it never reveals whether an email exists.
+ */
+export function requestPasswordReset(email: string): Promise<void> {
+  return api.post<void>("/auth/password/forgot", { email }, { auth: false });
+}
