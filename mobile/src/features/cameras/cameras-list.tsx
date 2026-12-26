@@ -113,7 +113,7 @@ export function CamerasList() {
   const [refreshing, setRefreshing] = useState(false);
   const cameras = useQuery({
     queryKey: camerasQueryKey,
-    queryFn: listCameras,
+    queryFn: () => listCameras(),
     // Status changes (camera unreachable / back again) show up without pulling down.
     refetchInterval: CAMERA_STATUS_POLL_MS,
   });

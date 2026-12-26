@@ -92,7 +92,7 @@ export function LiveGrid() {
   const [location, setLocation] = useState(ALL);
   const [property, setProperty] = useState(ALL);
   const [page, setPage] = useState(0);
-  const cameras = useQuery({ queryKey: camerasQueryKey, queryFn: listCameras, refetchInterval: CAMERA_STATUS_POLL_MS });
+  const cameras = useQuery({ queryKey: camerasQueryKey, queryFn: () => listCameras(), refetchInterval: CAMERA_STATUS_POLL_MS });
   const layout: GridLayout = chosen ?? me?.preferences.live_layout ?? "2x2";
 
   async function changeLayout(next: GridLayout) {

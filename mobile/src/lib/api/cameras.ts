@@ -44,8 +44,9 @@ export async function setCameraAiFeatures(id: string, features: CameraAiFeatures
   return pickCamera(await api.put<Camera>(`${cameraPath(id)}/ai-features`, features));
 }
 
-/** GET /cameras: the signed-in Homeowner's cameras with live status (CM-04). */
-export async function listCameras(): Promise<Camera[]> {
-  const res = await api.get<{ items: Camera[] }>("/cameras");
+/** GET /cameras: the signed-in Homeowner's cameras with live status (CM-04), optionally for one property. */
+export async function listCameras(propertyId?: string): Promise<Camera[]> {
+  const query = propertyId ? `?property_id=${encodeURIComponent(propertyId)}` : "";
+  const res = await api.get<{ items: Camera[] }>(`/cameras${query}`);
   return res.items.map(pickCamera);
 }

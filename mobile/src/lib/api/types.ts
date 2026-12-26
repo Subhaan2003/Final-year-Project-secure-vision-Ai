@@ -148,3 +148,19 @@ export interface GatewayState {
 export interface UpdatePreferencesRequest {
   live_layout: UserPreferences["live_layout"];
 }
+
+/** A Homeowner's property (UP-04). A Homeowner can have several. */
+export interface Property {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PropertyRequest {
+  name: string;
+  address: string;
+  city: string;
+}

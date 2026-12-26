@@ -6,9 +6,19 @@
  *
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
-import type { Camera, LoginResponse, MeResponse, Role, StreamSession, TokenResponse, User } from "@/lib/api/types";
+import type {
+  Camera,
+  LoginResponse,
+  MeResponse,
+  Property,
+  Role,
+  StreamSession,
+  TokenResponse,
+  User,
+} from "@/lib/api/types";
 import { passwordProblem, profileSchema } from "@/lib/validation/account";
 import { aiFeaturesSchema } from "@/lib/validation/ai";
+import { propertySchema } from "@/lib/validation/property";
 import { verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
@@ -41,6 +51,10 @@ interface MockProperty {
   id: string;
   owner_id: string;
   name: string;
+  address: string;
+  city: string;
+  created_at: number;
+  updated_at: number;
 }
 
 /**
@@ -77,6 +91,15 @@ let db: MockDb = seed();
 function seed(): MockDb {
   const t = clock.now();
   const created_at = new Date(t).toISOString();
+  const property = (id: string, owner_id: string, name: string, address: string, city: string): MockProperty => ({
+    id,
+    owner_id,
+    name,
+    address,
+    city,
+    created_at: t,
+    updated_at: t,
+  });
   const camera = (
     id: string,
     property_id: string,
@@ -128,9 +151,9 @@ function seed(): MockDb {
     ],
     // The same demo properties and cameras as the web mock (web/src/mocks/db.ts).
     properties: [
-      { id: "prp_ayesha_home", owner_id: "usr_ayesha", name: "Home" },
-      { id: "prp_ayesha_parents", owner_id: "usr_ayesha", name: "Parents' house" },
-      { id: "prp_bilal_home", owner_id: "usr_bilal", name: "Home" },
+      property("prp_ayesha_home", "usr_ayesha", "Home", "House 12, Street 4, DHA Phase 5", "Lahore"),
+      property("prp_ayesha_parents", "usr_ayesha", "Parents' house", "45-B, Block C, Model Town", "Lahore"),
+      property("prp_bilal_home", "usr_bilal", "Home", "House 7, Street 22, F-8/3", "Islamabad"),
     ],
     cameras: [
       camera("cam_front_gate", "prp_ayesha_home", "Front gate", "Gate", {
@@ -167,6 +190,19 @@ export function updateMockCamera(
   }
   Object.assign(cam, change);
 }
+
+function toProperty(p: MockProperty): Property {
+  return {
+    id: p.id,
+    name: p.name,
+    address: p.address,
+    city: p.city,
+    created_at: new Date(p.created_at).toISOString(),
+    updated_at: new Date(p.updated_at).toISOString(),
+  };
+}
+
+let nextId = 1;
 
 /** Public view of a camera, worked out like web/src/mocks/handlers/cameras.ts toCamera(). */
 function toCamera(c: MockCamera): Camera {
@@ -299,7 +335,13 @@ function readBody(init?: RequestInit): Record<string, unknown> {
   }
 }
 
-function route(method: string, path: string, headers: Headers, body: Record<string, unknown>): Response {
+function route(
+  method: string,
+  path: string,
+  headers: Headers,
+  body: Record<string, unknown>,
+  query: URLSearchParams = new URLSearchParams(),
+): Response {
   if (method === "POST" && path === "/auth/login") {
     const fields: Record<string, string> = {};
     if (typeof body.email !== "string" || !body.email.trim()) fields.email = "Email is required.";
@@ -419,11 +461,45 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
     return new Response(null, { status: 204 });
   }
 
+  // UP-04: a Homeowner only ever sees their own properties; others are "not found". No delete.
+  if (path === "/properties" && (method === "GET" || method === "POST")) {
+    const owner = authenticate(headers, "Homeowner");
+    if (owner instanceof Response) return owner;
+    if (method === "GET") {
+      const items = db.properties
+        .filter((p) => p.owner_id === owner.id)
+        .sort((a, b) => a.created_at - b.created_at || a.name.localeCompare(b.name))
+        .map(toProperty);
+      return json(200, { items } satisfies { items: Property[] });
+    }
+    const parsed = propertySchema.safeParse(body);
+    if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+    const now = clock.now();
+    const created: MockProperty = { id: `prp_new_${nextId++}`, owner_id: owner.id, ...parsed.data, created_at: now, updated_at: now };
+    db.properties.push(created);
+    return json(201, toProperty(created));
+  }
+  const propertyRoute = path.match(/^\/properties\/([^/]+)$/);
+  if (propertyRoute && (method === "GET" || method === "PATCH")) {
+    const owner = authenticate(headers, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const id = decodeURIComponent(propertyRoute[1]);
+    const prop = db.properties.find((p) => p.id === id && p.owner_id === owner.id);
+    if (!prop) return notFound();
+    if (method === "GET") return json(200, toProperty(prop));
+    const parsed = propertySchema.partial().safeParse(body);
+    if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+    Object.assign(prop, parsed.data, { updated_at: clock.now() });
+    return json(200, toProperty(prop));
+  }
+
   if (method === "GET" && path === "/cameras") {
     const owner = authenticate(headers, "Homeowner");
     if (owner instanceof Response) return owner;
+    const propertyId = query.get("property_id");
     const items = db.cameras
       .filter((c) => c.owner_id === owner.id)
+      .filter((c) => !propertyId || c.property_id === propertyId)
       .sort((a, b) => a.created_at - b.created_at || a.name.localeCompare(b.name))
       .map(toCamera);
     return json(200, { items } satisfies { items: Camera[] });
@@ -485,8 +561,9 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
 /** A `fetch` replacement that answers /api/v1 calls from the mock data. */
 export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const href = typeof input === "string" ? input : "href" in input ? input.href : input.url;
-  // Path only, without host or query (no URL parsing: older React Native URL lacks pathname).
+  // Path and query, without host (no URL parsing: older React Native URL lacks pathname).
   const path = (href.match(/^[a-z]+:\/\/[^/]+(\/[^?#]*)?/i)?.[1] ?? "/").replace(/^\/api\/v1/, "");
+  const query = new URLSearchParams(href.match(/\?([^#]*)/)?.[1] ?? "");
   const method = (init?.method ?? "GET").toUpperCase();
-  return route(method, path, new Headers(init?.headers), readBody(init));
+  return route(method, path, new Headers(init?.headers), readBody(init), query);
 }
