@@ -112,6 +112,33 @@ export interface Camera {
   updated_at: string;
 }
 
+/**
+ * POST /cameras (CM-01). The RTSP URL, username and password are sent once and never
+ * come back from the API.
+ */
+export interface NewCameraRequest {
+  property_id: string;
+  name: string;
+  location_label?: string;
+  rtsp_url: string;
+  username: string;
+  password: string;
+}
+
+/** PATCH /cameras/{id} (CM-02, CM-07): name, location and property only. */
+export interface UpdateCameraRequest {
+  name?: string;
+  location_label?: string;
+  property_id?: string;
+}
+
+/** POST /cameras/{id}/connection-change (CM-06): new, write-only connection details. */
+export interface CameraConnectionRequest {
+  rtsp_url: string;
+  username: string;
+  password: string;
+}
+
 /** PATCH /me (UP-05). Email can only be changed by an Administrator. */
 export interface UpdateProfileRequest {
   full_name?: string;

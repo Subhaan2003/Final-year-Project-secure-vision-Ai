@@ -50,3 +50,11 @@ export const aiFeaturesSchema = z
       if (v[key]) ctx.addIssue({ code: "custom", path: [key], message: NEEDS_TRACKING_MESSAGE });
     }
   });
+
+/** CM-05: new cameras start with all four features on (team decision). */
+export const DEFAULT_AI_FEATURES = {
+  person_tracking: true,
+  unauthorized_entry: true,
+  suspicious_activity: true,
+  fire_smoke: true,
+} as const;

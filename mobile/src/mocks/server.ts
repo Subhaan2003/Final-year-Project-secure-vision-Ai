@@ -17,7 +17,8 @@ import type {
   User,
 } from "@/lib/api/types";
 import { passwordProblem, profileSchema } from "@/lib/validation/account";
-import { aiFeaturesSchema } from "@/lib/validation/ai";
+import { aiFeaturesSchema, DEFAULT_AI_FEATURES } from "@/lib/validation/ai";
+import { cameraCredentialsSchema, newCameraSchema, normalizeRtspUrl, parseRtspUrl, updateCameraSchema } from "@/lib/validation/camera";
 import { propertySchema } from "@/lib/validation/property";
 import { verifyTotp } from "./totp";
 
@@ -58,8 +59,9 @@ interface MockProperty {
 }
 
 /**
- * A mock camera. The mobile mock never holds an RTSP URL or credentials: the phone
- * cannot add cameras, and the API never returns them.
+ * A mock camera. MOCK ONLY: like the web mock, it keeps the RTSP URL and credentials
+ * in memory to stand in for the server, which stores them encrypted. toCamera() never
+ * returns them, the same as the real API.
  */
 interface MockCamera {
   id: string;
@@ -69,8 +71,22 @@ interface MockCamera {
   location_label: string | null;
   privacy_mode: boolean;
   ai_features: Camera["ai_features"];
+  rtsp_url: string;
+  username: string;
+  password: string;
   health: CameraHealth;
   health_changed_at: number;
+  /** CM-03: the latest test by the (simulated) on-premises machine. */
+  last_test: { requested_at: number; completes_at: number; outcome: "success" | "failed"; message: string } | null;
+  /** CM-06: new connection details waiting for the on-premises machine's test. */
+  connection_change: {
+    candidate: { rtsp_url: string; username: string; password: string } | null;
+    requested_at: number;
+    completes_at: number;
+    outcome: "success" | "failed";
+    message: string;
+    settled: boolean;
+  } | null;
   /** Tests: the gateway cannot be reached for this camera (a network interruption, LM-08). */
   gateway_down: boolean;
   created_at: number;
@@ -106,6 +122,8 @@ function seed(): MockDb {
     name: string,
     location_label: string,
     ai_features: Camera["ai_features"],
+    rtsp_url: string,
+    password: string,
   ): MockCamera => ({
     id,
     owner_id: "usr_ayesha",
@@ -114,8 +132,13 @@ function seed(): MockDb {
     location_label,
     privacy_mode: false,
     ai_features,
+    rtsp_url,
+    username: "viewer",
+    password,
     health: "ok",
     health_changed_at: t,
+    last_test: null,
+    connection_change: null,
     gateway_down: false,
     created_at: t,
     updated_at: t,
@@ -161,13 +184,13 @@ function seed(): MockDb {
         unauthorized_entry: true,
         suspicious_activity: true,
         fire_smoke: true,
-      }),
+      }, "rtsp://192.168.1.20:554/stream1", "cam-pass-1"),
       camera("cam_backyard", "prp_ayesha_home", "Backyard", "Lawn", {
         person_tracking: true,
         unauthorized_entry: false,
         suspicious_activity: false,
         fire_smoke: true,
-      }),
+      }, "rtsp://192.168.1.21:554/stream1", "cam-pass-2"),
     ],
     accessTokens: [],
     mfaTokens: [],
@@ -204,25 +227,114 @@ function toProperty(p: MockProperty): Property {
 
 let nextId = 1;
 
+/** How long the simulated on-premises machine takes to report a result (as on the web). */
+export const SIMULATED_TEST_MS = 2000;
+
+/**
+ * MOCK ONLY: stands in for the on-premises machine, which opens the RTSP stream on the
+ * home network and reports to the backend (team decision for CM-03). Demo rules, as on
+ * the web: a host containing "unreachable" or ending in ".invalid" does not respond; the
+ * password "wrong" is rejected; anything else connects.
+ */
+function probeCamera(details: { rtsp_url: string; password: string }): CameraHealth {
+  const host = parseRtspUrl(details.rtsp_url)?.hostname ?? "";
+  if (host.includes("unreachable") || host.endsWith(".invalid")) return "no_response";
+  if (details.password === "wrong") return "auth_failed";
+  return "ok";
+}
+
+const testMessages: Record<CameraHealth, string> = {
+  ok: "The on-premises machine connected to the camera stream.",
+  no_response: "The camera did not respond to the on-premises machine (connection timed out).",
+  auth_failed: "The camera rejected the username or password.",
+};
+
+function setHealth(c: MockCamera, health: CameraHealth): void {
+  if (c.health === health) return;
+  c.health = health;
+  c.health_changed_at = clock.now();
+}
+
+/** CM-06: once tested, apply new details on success or drop them on failure. */
+function settleConnectionChange(c: MockCamera): void {
+  const change = c.connection_change;
+  if (!change || change.settled || clock.now() < change.completes_at) return;
+  if (change.outcome === "success" && change.candidate) {
+    Object.assign(c, change.candidate);
+    setHealth(c, "ok");
+    c.last_test = {
+      requested_at: change.requested_at,
+      completes_at: change.completes_at,
+      outcome: "success",
+      message: testMessages.ok,
+    };
+    c.updated_at = change.completes_at;
+  }
+  change.candidate = null; // never keep untested or rejected secrets around
+  change.settled = true;
+}
+
+function toConnectionChange(c: MockCamera): Camera["connection_change"] {
+  const change = c.connection_change;
+  if (!change) return null;
+  const status = !change.settled ? "pending" : change.outcome === "success" ? "applied" : "rejected";
+  return {
+    status,
+    message:
+      status === "pending"
+        ? "The on-premises machine is testing the new connection details…"
+        : status === "applied"
+          ? "The new connection details passed the test and are now in use."
+          : `The new details failed the test: ${change.message} Your current connection details were kept.`,
+    requested_at: new Date(change.requested_at).toISOString(),
+    completed_at: change.settled ? new Date(change.completes_at).toISOString() : null,
+  };
+}
+
+/**
+ * CM-08: the same stream may not be added twice at one property (homes reuse private
+ * IPs, so the check is per property). Names the existing camera, never the address.
+ */
+function duplicateStream(propertyId: string, rtspUrl: string, exceptCameraId?: string): Response | null {
+  const wanted = normalizeRtspUrl(rtspUrl);
+  const existing = db.cameras.find(
+    (c) => c.property_id === propertyId && c.id !== exceptCameraId && normalizeRtspUrl(c.rtsp_url) === wanted,
+  );
+  if (!existing) return null;
+  const property = db.properties.find((p) => p.id === propertyId);
+  const message = `This stream is already added as “${existing.name}” at ${property?.name ?? "this property"}. Nothing was saved.`;
+  return apiError(409, "DUPLICATE_STREAM", message, { fields: { rtsp_url: message } });
+}
+
+const choosePropertyError = { property_id: "Choose one of your properties." };
+
 /** Public view of a camera, worked out like web/src/mocks/handlers/cameras.ts toCamera(). */
 function toCamera(c: MockCamera): Camera {
+  settleConnectionChange(c);
   const property = db.properties.find((p) => p.id === c.property_id);
+  const t = c.last_test;
+  const done = t !== null && clock.now() >= t.completes_at;
   return {
     id: c.id,
     property_id: c.property_id,
     property_name: property?.name ?? "",
     name: c.name,
     location_label: c.location_label,
-    has_credentials: true,
+    has_credentials: Boolean(c.rtsp_url && c.username && c.password),
     status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
     // While streaming the camera is seen continuously; otherwise when it stopped.
     last_seen_at: new Date(c.health === "ok" ? clock.now() : c.health_changed_at).toISOString(),
     error_reason: c.health === "no_response" ? "no_response" : c.health === "auth_failed" ? "wrong_password" : null,
-    last_test: null,
+    last_test: t && {
+      status: done ? t.outcome : "pending",
+      message: done ? t.message : "Waiting for the on-premises machine to test the camera…",
+      requested_at: new Date(t.requested_at).toISOString(),
+      completed_at: done ? new Date(t.completes_at).toISOString() : null,
+    },
     ai_features: { ...c.ai_features },
     privacy_mode: c.privacy_mode,
     ai_active: !c.privacy_mode && c.health === "ok" && Object.values(c.ai_features).some(Boolean),
-    connection_change: null,
+    connection_change: toConnectionChange(c),
     created_at: new Date(c.created_at).toISOString(),
     updated_at: new Date(c.updated_at).toISOString(),
   };
@@ -505,8 +617,40 @@ function route(
     return json(200, { items } satisfies { items: Camera[] });
   }
 
-  // CM-04 / CM-05 / CM-09: one of the Homeowner's own cameras. Another owner's camera is "not found".
-  const cameraRoute = path.match(/^\/cameras\/([^/]+)(\/privacy|\/ai-features|\/stream-session)?$/);
+  // CM-01 / CM-08: add a camera at one of the Homeowner's own properties.
+  if (method === "POST" && path === "/cameras") {
+    const owner = authenticate(headers, "Homeowner");
+    if (owner instanceof Response) return owner;
+    const parsed = newCameraSchema.safeParse(body);
+    if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+    const ownProperty = db.properties.some((p) => p.id === parsed.data.property_id && p.owner_id === owner.id);
+    if (!ownProperty) return validationError(choosePropertyError);
+    const duplicate = duplicateStream(parsed.data.property_id, parsed.data.rtsp_url);
+    if (duplicate) return duplicate;
+    const now = clock.now();
+    const created: MockCamera = {
+      id: `cam_new_${nextId++}`,
+      owner_id: owner.id,
+      ...parsed.data,
+      location_label: parsed.data.location_label || null,
+      privacy_mode: false,
+      ai_features: { ...DEFAULT_AI_FEATURES },
+      health: probeCamera(parsed.data),
+      health_changed_at: now,
+      gateway_down: false,
+      last_test: null,
+      connection_change: null,
+      created_at: now,
+      updated_at: now,
+    };
+    db.cameras.push(created);
+    return json(201, toCamera(created));
+  }
+
+  // CM-02 to CM-09: one of the Homeowner's own cameras. Another owner's camera is "not found".
+  const cameraRoute = path.match(
+    /^\/cameras\/([^/]+)(\/privacy|\/ai-features|\/stream-session|\/test|\/connection-change)?$/,
+  );
   if (cameraRoute) {
     const owner = authenticate(headers, "Homeowner");
     if (owner instanceof Response) return owner;
@@ -515,6 +659,74 @@ function route(
     const action = cameraRoute[2] ?? "";
 
     if (method === "GET" && action === "") return cam ? json(200, toCamera(cam)) : notFound();
+
+    // CM-02 / CM-07: name, location and property. Moving must not create a duplicate.
+    if (method === "PATCH" && action === "") {
+      if (!cam) return notFound();
+      const parsed = updateCameraSchema.safeParse(body);
+      if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+      const { name, location_label, property_id } = parsed.data;
+      if (property_id !== undefined && !db.properties.some((p) => p.id === property_id && p.owner_id === owner.id)) {
+        return validationError(choosePropertyError);
+      }
+      const duplicate = duplicateStream(property_id ?? cam.property_id, cam.rtsp_url, cam.id);
+      if (duplicate) return duplicate;
+      if (name !== undefined) cam.name = name;
+      if (location_label !== undefined) cam.location_label = location_label || null;
+      if (property_id !== undefined) cam.property_id = property_id;
+      cam.updated_at = clock.now();
+      return json(200, toCamera(cam));
+    }
+
+    // CM-02: remove the camera together with its stored connection details.
+    if (method === "DELETE" && action === "") {
+      if (!cam) return notFound();
+      db.cameras = db.cameras.filter((c) => c !== cam);
+      db.streamTokens = db.streamTokens.filter((t) => t.camera_id !== cam.id);
+      return new Response(null, { status: 204 });
+    }
+
+    // CM-03: the on-premises machine tests the camera as it is now and reports back.
+    if (method === "POST" && action === "/test") {
+      if (!cam) return notFound();
+      if (cam.last_test && clock.now() < cam.last_test.completes_at) {
+        return apiError(409, "CONFLICT", "A connection test is already running for this camera.");
+      }
+      const now = clock.now();
+      const health = probeCamera(cam);
+      setHealth(cam, health);
+      cam.last_test = {
+        requested_at: now,
+        completes_at: now + SIMULATED_TEST_MS,
+        outcome: health === "ok" ? "success" : "failed",
+        message: testMessages[health],
+      };
+      return json(202, toCamera(cam));
+    }
+
+    // CM-06: new connection details, used only if the on-premises machine's test passes.
+    if (method === "POST" && action === "/connection-change") {
+      if (!cam) return notFound();
+      settleConnectionChange(cam);
+      if (cam.connection_change && !cam.connection_change.settled) {
+        return apiError(409, "CONFLICT", "New connection details are already being tested.");
+      }
+      const parsed = cameraCredentialsSchema.strict().safeParse(body);
+      if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+      const duplicate = duplicateStream(cam.property_id, parsed.data.rtsp_url, cam.id);
+      if (duplicate) return duplicate;
+      const now = clock.now();
+      const health = probeCamera(parsed.data);
+      cam.connection_change = {
+        candidate: parsed.data,
+        requested_at: now,
+        completes_at: now + SIMULATED_TEST_MS,
+        outcome: health === "ok" ? "success" : "failed",
+        message: testMessages[health],
+        settled: false,
+      };
+      return json(202, toCamera(cam));
+    }
 
     if (method === "POST" && action === "/privacy") {
       if (!cam) return notFound();
