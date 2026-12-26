@@ -2,13 +2,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
-import AccountLayout from "@/app/(app)/account/_layout";
-import Account from "@/app/(app)/account/index";
-import ChangePassword from "@/app/(app)/account/password";
-import EditProfile from "@/app/(app)/account/profile";
-import CameraDetail from "@/app/(app)/cameras/[id]";
-import CamerasLayout from "@/app/(app)/cameras/_layout";
-import Cameras from "@/app/(app)/cameras/index";
+import TabsLayout from "@/app/(app)/(tabs)/_layout";
+import Live from "@/app/(app)/(tabs)/live";
+import Watch from "@/app/(app)/watch/[id]";
+import AccountLayout from "@/app/(app)/(tabs)/account/_layout";
+import Account from "@/app/(app)/(tabs)/account/index";
+import ChangePassword from "@/app/(app)/(tabs)/account/password";
+import EditProfile from "@/app/(app)/(tabs)/account/profile";
+import CameraDetail from "@/app/(app)/(tabs)/cameras/[id]";
+import CamerasLayout from "@/app/(app)/(tabs)/cameras/_layout";
+import Cameras from "@/app/(app)/(tabs)/cameras/index";
 import AuthLayout from "@/app/(auth)/_layout";
 import Locked from "@/app/(auth)/locked";
 import Login from "@/app/(auth)/login";
@@ -28,13 +31,16 @@ export const routes = {
   "(auth)/two-factor": TwoFactor,
   "(auth)/locked": Locked,
   "(app)/_layout": AppLayout,
-  "(app)/cameras/_layout": CamerasLayout,
-  "(app)/cameras/index": Cameras,
-  "(app)/cameras/[id]": CameraDetail,
-  "(app)/account/_layout": AccountLayout,
-  "(app)/account/index": Account,
-  "(app)/account/profile": EditProfile,
-  "(app)/account/password": ChangePassword,
+  "(app)/(tabs)/_layout": TabsLayout,
+  "(app)/(tabs)/live": Live,
+  "(app)/watch/[id]": Watch,
+  "(app)/(tabs)/cameras/_layout": CamerasLayout,
+  "(app)/(tabs)/cameras/index": Cameras,
+  "(app)/(tabs)/cameras/[id]": CameraDetail,
+  "(app)/(tabs)/account/_layout": AccountLayout,
+  "(app)/(tabs)/account/index": Account,
+  "(app)/(tabs)/account/profile": EditProfile,
+  "(app)/(tabs)/account/password": ChangePassword,
 };
 
 function Providers({ children }: { children: ReactNode }) {

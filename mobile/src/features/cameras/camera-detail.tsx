@@ -222,6 +222,12 @@ export function CameraDetail({ id }: { id: string }) {
           {place}
         </Text>
       </View>
+      {!c.privacy_mode && (
+        <Button
+          title="Open live view"
+          onPress={() => router.push({ pathname: "/watch/[id]", params: { id: c.id } })}
+        />
+      )}
       <StatusCard camera={c} now={camera.dataUpdatedAt} />
       <PrivacyCard camera={c} />
       <AiCard camera={c} />
