@@ -16,6 +16,8 @@ import Account from "@/app/(app)/(tabs)/account/index";
 import ChangePassword from "@/app/(app)/(tabs)/account/password";
 import EditProfile from "@/app/(app)/(tabs)/account/profile";
 import TwoFactorSettings from "@/app/(app)/(tabs)/account/security";
+import AiSettings from "@/app/(app)/(tabs)/account/ai-settings";
+import Zones from "@/app/(app)/(tabs)/account/zones";
 import PropertyDetail from "@/app/(app)/(tabs)/account/properties/[id]";
 import Properties from "@/app/(app)/(tabs)/account/properties/index";
 import NewProperty from "@/app/(app)/(tabs)/account/properties/new";
@@ -65,6 +67,8 @@ export const routes = {
   "(app)/(tabs)/account/properties/index": Properties,
   "(app)/(tabs)/account/properties/new": NewProperty,
   "(app)/(tabs)/account/properties/[id]": PropertyDetail,
+  "(app)/(tabs)/account/zones": Zones,
+  "(app)/(tabs)/account/ai-settings": AiSettings,
 };
 
 function Providers({ children }: { children: ReactNode }) {

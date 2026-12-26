@@ -34,7 +34,7 @@ export type StatusKind =
   | "locked"
   | "deactivated"
   | "twoFactor";
-type Tone = "success" | "neutral" | "danger" | "warning" | "accent";
+export type Tone = "success" | "neutral" | "danger" | "warning" | "accent";
 
 const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; dot?: boolean }> = {
   online: { label: "Online", Icon: Circle, tone: "success", dot: true },
@@ -62,9 +62,15 @@ export function withAlpha(hex: string, alpha: number): string {
 
 /** `label` replaces the word, e.g. "Connected" for a passed connection test (as on the web). */
 export function StatusBadge({ kind, label }: { kind: StatusKind; label?: string }) {
+  const s = styles[kind];
+  return <ToneBadge tone={s.tone} Icon={s.Icon} label={label ?? s.label} dot={s.dot} />;
+}
+
+/** A badge with any tone, icon and word (the web's ToneBadge). */
+export function ToneBadge({ tone: toneName, Icon, label, dot = false }: { tone: Tone; Icon: LucideIcon; label: string; dot?: boolean }) {
   const { scheme, color } = useTheme();
-  const s = { ...styles[kind], label: label ?? styles[kind].label };
-  const tone = color[s.tone];
+  const s = { Icon, label, dot };
+  const tone = color[toneName];
   return (
     <View
       accessible

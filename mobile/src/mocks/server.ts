@@ -29,6 +29,7 @@ import { cameraCredentialsSchema, newCameraSchema, normalizeRtspUrl, parseRtspUr
 import { homeownerSchema } from "@/lib/validation/homeowner";
 import { propertySchema } from "@/lib/validation/property";
 import { settingsSchema } from "@/lib/validation/settings";
+import { isPreviewPath, previewRoute, resetPreviewData, type PreviewCamera } from "./preview";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
@@ -587,6 +588,7 @@ export function sentPasswordLinks(): { email: string; kind: "reset" | "set"; at:
 /** Puts the demo data back (used by tests). */
 export function resetMockDb(): void {
   db = seed();
+  resetPreviewData();
 }
 
 function newToken(): string {
@@ -704,6 +706,28 @@ function route(
 ): Response {
   const admin = adminRoute(method, path, headers, body, query);
   if (admin) return admin;
+
+  // PREVIEW: zones and AI settings answered with demo data (as the web mock).
+  if (isPreviewPath(path)) {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    const cameras: PreviewCamera[] = db.cameras.map((c) => ({
+      id: c.id,
+      owner_id: c.owner_id,
+      name: c.name,
+      ai_features: { ...c.ai_features },
+      privacy_mode: c.privacy_mode,
+      health: c.health,
+      health_changed_at: c.health_changed_at,
+      updated_at: c.updated_at,
+    }));
+    return previewRoute(method, path, body, query, {
+      user: { id: user.id, role: user.role },
+      cameras,
+      now: clock.now(),
+      reseedOnChange: false,
+    }) ?? notFound();
+  }
 
   // UP-07: always the same answer, so it never reveals whether an account exists
   // (as web/src/mocks/handlers/password.ts and the backend). The link itself only goes by email.

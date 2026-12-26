@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { Text } from "@/components/ui/text";
+import { PreviewChip } from "@/features/preview/common";
 import { useAuth } from "@/lib/auth/auth-context";
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -47,6 +48,16 @@ export default function AccountScreen() {
             The homes you monitor, with their cameras.
           </Text>
           <Button title="Your properties" variant="secondary" onPress={() => router.push("/account/properties")} />
+        </Card>
+      )}
+      {user.role === "Homeowner" && (
+        <Card>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text variant="sectionTitle">AI setup</Text>
+            <PreviewChip />
+          </View>
+          <Button title="Zones" variant="secondary" onPress={() => router.push("/account/zones")} />
+          <Button title="AI settings" variant="secondary" onPress={() => router.push("/account/ai-settings")} />
         </Card>
       )}
       <Card>

@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import { useTheme } from "@/theme/theme";
 import { fontFamily } from "@/theme/tokens";
 
-/** Account tab: the account summary, plus profile, password, two-factor (UP-10) and property (UP-04) screens with a back button. */
+/** Account tab: the account summary, plus profile, password, two-factor (UP-10), property (UP-04) and preview (zones, AI settings) screens with a back button. */
 export default function AccountLayout() {
   const { color } = useTheme();
   return (
@@ -23,6 +23,8 @@ export default function AccountLayout() {
       <Stack.Screen name="properties/index" options={{ title: "Properties" }} />
       <Stack.Screen name="properties/new" options={{ title: "Add property" }} />
       <Stack.Screen name="properties/[id]" options={{ title: "Property" }} />
+      <Stack.Screen name="zones" options={{ title: "Zones" }} />
+      <Stack.Screen name="ai-settings" options={{ title: "AI settings" }} />
     </Stack>
   );
 }
