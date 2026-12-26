@@ -6,6 +6,7 @@ import type {
   MeResponse,
   TokenResponse,
   TotpLoginRequest,
+  UpdatePreferencesRequest,
   UpdateProfileRequest,
   User,
 } from "./types";
@@ -38,4 +39,9 @@ export function updateProfile(body: UpdateProfileRequest): Promise<MeResponse> {
 /** POST /me/password: needs the current password; signs out the user's other devices. */
 export function changePassword(body: ChangePasswordRequest): Promise<void> {
   return api.post<void>("/me/password", body);
+}
+
+/** PATCH /me/preferences: e.g. the live layout, kept across devices (LM-06). */
+export function updatePreferences(body: UpdatePreferencesRequest): Promise<MeResponse> {
+  return api.patch<MeResponse>("/me/preferences", body);
 }

@@ -123,3 +123,28 @@ export interface ChangePasswordRequest {
   current_password: string;
   new_password: string;
 }
+
+/**
+ * POST /cameras/{id}/stream-session (LM-01, LM-04). The app gets ONLY a short-lived
+ * token and a gateway address: never the camera's RTSP URL or credentials.
+ */
+export interface StreamSession {
+  token: string;
+  /** Lifetime in seconds (5 minutes = 300). */
+  expires_in: number;
+  expires_at: string;
+  /** Gateway address: a path on the API (test-pattern gateway) or a full URL (MediaMTX later). */
+  gateway_url: string;
+  /** "mock" = test pattern until MediaMTX is set up. */
+  protocol: "webrtc" | "mock";
+}
+
+/** What the gateway reports for a stream (test-pattern gateway contract). */
+export interface GatewayState {
+  state: "live" | "offline" | "error";
+}
+
+/** PATCH /me/preferences (LM-06). */
+export interface UpdatePreferencesRequest {
+  live_layout: UserPreferences["live_layout"];
+}

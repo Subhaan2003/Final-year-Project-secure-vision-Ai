@@ -6,7 +6,7 @@
  *
  * MOCK ONLY: passwords are plain text here. The real backend never stores them.
  */
-import type { Camera, LoginResponse, MeResponse, Role, TokenResponse, User } from "@/lib/api/types";
+import type { Camera, LoginResponse, MeResponse, Role, StreamSession, TokenResponse, User } from "@/lib/api/types";
 import { passwordProblem, profileSchema } from "@/lib/validation/account";
 import { aiFeaturesSchema } from "@/lib/validation/ai";
 import { verifyTotp } from "./totp";
@@ -16,6 +16,8 @@ export const MAX_FAILED_LOGINS = 5;
 export const LOCK_DURATION_MS = 15 * MINUTE;
 export const MFA_TOKEN_TTL_MS = 5 * MINUTE;
 export const ACCESS_TOKEN_TTL_MS = 15 * MINUTE;
+/** Project rule: live-view tokens live for 5 minutes. */
+export const STREAM_TOKEN_TTL_MS = 5 * MINUTE;
 
 /** Demo accounts: the same as the web mock (web/README.md). */
 export const SEED_PASSWORDS = { admin: "Admin@12345", homeowner: "Homeowner@123" } as const;
@@ -29,6 +31,7 @@ interface MockUser extends User {
   totp_secret: string | null;
   failed_login_count: number;
   locked_until: number | null;
+  live_layout: "1x1" | "2x2";
 }
 
 /** How the simulated on-premises machine sees a camera (as in web/src/mocks/db.ts). */
@@ -54,6 +57,8 @@ interface MockCamera {
   ai_features: Camera["ai_features"];
   health: CameraHealth;
   health_changed_at: number;
+  /** Tests: the gateway cannot be reached for this camera (a network interruption, LM-08). */
+  gateway_down: boolean;
   created_at: number;
   updated_at: number;
 }
@@ -64,6 +69,7 @@ interface MockDb {
   cameras: MockCamera[];
   accessTokens: { token: string; user_id: string; expires_at: number }[];
   mfaTokens: { token: string; user_id: string; expires_at: number }[];
+  streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
 }
 
 let db: MockDb = seed();
@@ -87,6 +93,7 @@ function seed(): MockDb {
     ai_features,
     health: "ok",
     health_changed_at: t,
+    gateway_down: false,
     created_at: t,
     updated_at: t,
   });
@@ -103,6 +110,7 @@ function seed(): MockDb {
     totp_secret: null,
     failed_login_count: 0,
     locked_until: null,
+    live_layout: "2x2",
   });
   return {
     users: [
@@ -140,6 +148,7 @@ function seed(): MockDb {
     ],
     accessTokens: [],
     mfaTokens: [],
+    streamTokens: [],
   };
 }
 
@@ -149,7 +158,7 @@ function seed(): MockDb {
  */
 export function updateMockCamera(
   id: string,
-  change: Partial<Pick<MockCamera, "health" | "health_changed_at" | "privacy_mode" | "location_label">>,
+  change: Partial<Pick<MockCamera, "health" | "health_changed_at" | "privacy_mode" | "location_label" | "gateway_down">>,
 ): void {
   const cam = db.cameras.find((c) => c.id === id);
   if (!cam) throw new Error(`No mock camera ${id}`);
@@ -220,8 +229,11 @@ function zodFields(issues: { path: PropertyKey[]; message: string }[]): Record<s
 }
 
 function meResponse(user: MockUser): MeResponse {
-  return { user: toUser(user), preferences: { live_layout: "2x2" }, session_idle_timeout_minutes: 30 };
+  return { user: toUser(user), preferences: { live_layout: user.live_layout }, session_idle_timeout_minutes: 30 };
 }
+
+/** Test-pattern gateway path, as the backend gives it (a path on the API server, not a full URL). */
+const gatewayPath = (cameraId: string) => `/api/v1/gateway/test-pattern/${encodeURIComponent(cameraId)}`;
 
 function bearer(headers: Headers): string {
   const header = headers.get("Authorization") ?? "";
@@ -354,6 +366,38 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
     return json(200, meResponse(user));
   }
 
+  // LM-06: the live layout follows the user across devices.
+  if (method === "PATCH" && path === "/me/preferences") {
+    const user = authenticate(headers);
+    if (user instanceof Response) return user;
+    if (body.live_layout !== "1x1" && body.live_layout !== "2x2") {
+      return validationError({ live_layout: "Choose 1x1 or 2x2." });
+    }
+    user.live_layout = body.live_layout;
+    return json(200, meResponse(user));
+  }
+
+  // Stand-in for MediaMTX (as backend test_pattern_gateway): checks the stream token, then
+  // reports the feed state. The app draws a test pattern; there is no real video yet.
+  const gatewayRoute = path.match(/^\/gateway\/test-pattern\/([^/]+)\/session$/);
+  if (method === "GET" && gatewayRoute) {
+    const cameraId = decodeURIComponent(gatewayRoute[1]);
+    const token = bearer(headers);
+    const grant = db.streamTokens.find((t) => t.token === token);
+    const denied = () => apiError(401, "STREAM_TOKEN_INVALID", "This live-view link is not valid or has expired.");
+    // LM-04: a token opens only the one camera it was issued for, and only for 5 minutes.
+    if (!grant || grant.camera_id !== cameraId || grant.expires_at <= clock.now()) return denied();
+    const cam = db.cameras.find((c) => c.id === cameraId);
+    const viewer = db.users.find((u) => u.id === grant.user_id);
+    if (!cam || !viewer || viewer.status !== "active" || cam.owner_id !== viewer.id) return denied();
+    if (cam.privacy_mode) {
+      return apiError(403, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.");
+    }
+    if (cam.gateway_down) return apiError(503, "STREAM_INTERRUPTED", "The stream was interrupted.");
+    const state = cam.health === "ok" ? "live" : cam.health === "no_response" ? "offline" : "error";
+    return json(200, { state });
+  }
+
   // UP-05: change password. A wrong current password does not count toward the lockout.
   if (method === "POST" && path === "/me/password") {
     const user = authenticate(headers);
@@ -386,7 +430,7 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
   }
 
   // CM-04 / CM-05 / CM-09: one of the Homeowner's own cameras. Another owner's camera is "not found".
-  const cameraRoute = path.match(/^\/cameras\/([^/]+)(\/privacy|\/ai-features)?$/);
+  const cameraRoute = path.match(/^\/cameras\/([^/]+)(\/privacy|\/ai-features|\/stream-session)?$/);
   if (cameraRoute) {
     const owner = authenticate(headers, "Homeowner");
     if (owner instanceof Response) return owner;
@@ -404,6 +448,25 @@ function route(method: string, path: string, headers: Headers, body: Record<stri
         cam.updated_at = clock.now();
       }
       return json(200, toCamera(cam));
+    }
+
+    // LM-01 / LM-04: a 5-minute token for this one camera. Never the RTSP URL or credentials.
+    if (method === "POST" && action === "/stream-session") {
+      if (!cam) return notFound();
+      if (cam.privacy_mode) {
+        return apiError(409, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.");
+      }
+      db.streamTokens = db.streamTokens.filter((t) => t.expires_at > clock.now());
+      const token = newToken();
+      const expires_at = clock.now() + STREAM_TOKEN_TTL_MS;
+      db.streamTokens.push({ token, camera_id: cam.id, user_id: owner.id, expires_at });
+      return json(200, {
+        token,
+        expires_in: STREAM_TOKEN_TTL_MS / 1000,
+        expires_at: new Date(expires_at).toISOString(),
+        gateway_url: gatewayPath(cam.id),
+        protocol: "mock",
+      } satisfies StreamSession);
     }
 
     if (method === "PUT" && action === "/ai-features") {

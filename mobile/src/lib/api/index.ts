@@ -23,9 +23,12 @@ export const session = {
   },
 };
 
+/** The phone's fetch, or the in-app mock API in mock mode. */
+export const appFetch: typeof fetch = apiMode() === "mock" ? mockFetch : (input, init) => fetch(input, init);
+
 export const api = createApiClient({
   baseUrl: apiBaseUrl(),
   getAccessToken: session.getAccessToken,
   onUnauthorized: () => unauthorizedListeners.forEach((listener) => listener()),
-  fetchImpl: apiMode() === "mock" ? mockFetch : undefined,
+  fetchImpl: appFetch,
 });
