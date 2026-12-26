@@ -2,6 +2,12 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import AppLayout from "@/app/(app)/_layout";
+import AuditLog from "@/app/(app)/(tabs)/audit-log";
+import HomeownerDetail from "@/app/(app)/(tabs)/homeowners/[id]";
+import HomeownersLayout from "@/app/(app)/(tabs)/homeowners/_layout";
+import Homeowners from "@/app/(app)/(tabs)/homeowners/index";
+import NewHomeowner from "@/app/(app)/(tabs)/homeowners/new";
+import Settings from "@/app/(app)/(tabs)/settings";
 import TabsLayout from "@/app/(app)/(tabs)/_layout";
 import Live from "@/app/(app)/(tabs)/live";
 import Watch from "@/app/(app)/watch/[id]";
@@ -40,6 +46,12 @@ export const routes = {
   "(app)/_layout": AppLayout,
   "(app)/(tabs)/_layout": TabsLayout,
   "(app)/(tabs)/live": Live,
+  "(app)/(tabs)/homeowners/_layout": HomeownersLayout,
+  "(app)/(tabs)/homeowners/index": Homeowners,
+  "(app)/(tabs)/homeowners/new": NewHomeowner,
+  "(app)/(tabs)/homeowners/[id]": HomeownerDetail,
+  "(app)/(tabs)/settings": Settings,
+  "(app)/(tabs)/audit-log": AuditLog,
   "(app)/watch/[id]": Watch,
   "(app)/(tabs)/cameras/_layout": CamerasLayout,
   "(app)/(tabs)/cameras/index": Cameras,

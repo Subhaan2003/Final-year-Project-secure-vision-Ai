@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { RoleGate } from "@/components/role-gate";
 import { useTheme } from "@/theme/theme";
 import { fontFamily } from "@/theme/tokens";
 
@@ -6,7 +7,8 @@ import { fontFamily } from "@/theme/tokens";
 export default function CamerasLayout() {
   const { color } = useTheme();
   return (
-    <Stack
+    <RoleGate role="Homeowner">
+      <Stack
       screenOptions={{
         contentStyle: { backgroundColor: color.bg },
         headerStyle: { backgroundColor: color.surface },
@@ -19,6 +21,7 @@ export default function CamerasLayout() {
       <Stack.Screen name="index" options={{ headerShown: false, title: "Cameras" }} />
       <Stack.Screen name="new" options={{ title: "Add camera" }} />
       <Stack.Screen name="[id]" options={{ title: "Camera" }} />
-    </Stack>
+      </Stack>
+    </RoleGate>
   );
 }

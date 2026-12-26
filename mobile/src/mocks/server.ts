@@ -8,7 +8,12 @@
  */
 import { z } from "zod";
 import type {
+  AuditAction,
+  AuditEntry,
   Camera,
+  Homeowner,
+  Page,
+  PlatformSettings,
   LoginResponse,
   MeResponse,
   Property,
@@ -21,7 +26,9 @@ import type {
 import { passwordProblem, profileSchema } from "@/lib/validation/account";
 import { aiFeaturesSchema, DEFAULT_AI_FEATURES } from "@/lib/validation/ai";
 import { cameraCredentialsSchema, newCameraSchema, normalizeRtspUrl, parseRtspUrl, updateCameraSchema } from "@/lib/validation/camera";
+import { homeownerSchema } from "@/lib/validation/homeowner";
 import { propertySchema } from "@/lib/validation/property";
+import { settingsSchema } from "@/lib/validation/settings";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
 const MINUTE = 60_000;
@@ -106,6 +113,16 @@ interface MockDb {
   streamTokens: { token: string; camera_id: string; user_id: string; expires_at: number }[];
   /** UP-07: who a reset link was sent to (stands in for the email outbox; never returned by the API). */
   passwordLinks: { user_id: string; kind: "reset" | "set"; at: number }[];
+  /** UP-02 / UP-06 / CM-09: audit log, newest first (as web/src/mocks/audit.ts). */
+  audit: AuditEntry[];
+  /** UP-06: platform settings. */
+  settings: {
+    retention_days: number;
+    session_idle_timeout_minutes: number;
+    alert_cooldown_minutes: number;
+    updated_at: number;
+    updated_by: string | null;
+  };
 }
 
 let db: MockDb = seed();
@@ -203,6 +220,14 @@ function seed(): MockDb {
     mfaTokens: [],
     streamTokens: [],
     passwordLinks: [],
+    audit: [],
+    settings: {
+      retention_days: 30,
+      session_idle_timeout_minutes: 30,
+      alert_cooldown_minutes: 5,
+      updated_at: t,
+      updated_by: null,
+    },
   };
 }
 
@@ -348,6 +373,208 @@ function toCamera(c: MockCamera): Camera {
   };
 }
 
+/** UP-02: a Homeowner as an Administrator sees them (lock shown only while it lasts). */
+function toHomeowner(u: MockUser): Homeowner {
+  return {
+    ...(toUser(u) as Homeowner),
+    locked_until: u.locked_until !== null && u.locked_until > clock.now() ? new Date(u.locked_until).toISOString() : null,
+  };
+}
+
+/** Appends an audit-log entry, newest first (as web/src/mocks/audit.ts). */
+function addAudit(
+  actor: MockUser,
+  action: AuditAction,
+  target: { type: AuditEntry["target_type"]; id: string | null; label: string },
+  details: Record<string, unknown> = {},
+): void {
+  db.audit.unshift({
+    id: `aud_${nextId++}`,
+    at: new Date(clock.now()).toISOString(),
+    actor_id: actor.id,
+    actor_name: actor.full_name,
+    action,
+    target_type: target.type,
+    target_id: target.id,
+    target_label: target.label,
+    details,
+  });
+}
+
+/** { field: { from, to } } for fields whose value changed. */
+function diff<T extends object>(before: T, after: Partial<T>): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    if (after[key] !== undefined && after[key] !== before[key]) {
+      changes[key as string] = { from: before[key], to: after[key] };
+    }
+  }
+  return changes;
+}
+
+export const ADMIN_PAGE_SIZE = 20;
+
+function paginate<T>(items: T[], pageParam: string | null): Page<T> {
+  const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
+  return {
+    items: items.slice((page - 1) * ADMIN_PAGE_SIZE, page * ADMIN_PAGE_SIZE),
+    total: items.length,
+    page,
+    page_size: ADMIN_PAGE_SIZE,
+  };
+}
+
+function toSettings(): PlatformSettings {
+  const st = db.settings;
+  return {
+    retention_days: st.retention_days,
+    session_idle_timeout_minutes: st.session_idle_timeout_minutes,
+    alert_cooldown_minutes: st.alert_cooldown_minutes,
+    updated_at: new Date(st.updated_at).toISOString(),
+    updated_by_name: db.users.find((u) => u.id === st.updated_by)?.full_name ?? null,
+  };
+}
+
+/**
+ * UP-02 / UP-06 / UP-09 / UP-10: Administrator routes, the same rules, messages and
+ * audit entries as web/src/mocks/handlers/homeowners.ts and settings.ts.
+ */
+function adminRoute(
+  method: string,
+  path: string,
+  headers: Headers,
+  body: Record<string, unknown>,
+  query: URLSearchParams,
+): Response | null {
+  if (!path.startsWith("/admin/")) return null;
+  const admin = authenticate(headers, "Administrator");
+  if (admin instanceof Response) return admin;
+
+  const target = (u: MockUser) => ({ type: "user" as const, id: u.id, label: `${u.full_name} (${u.email})` });
+  const emailTaken = () =>
+    apiError(409, "EMAIL_TAKEN", "An account with this email already exists.", {
+      fields: { email: "An account with this email already exists." },
+    });
+
+  if (path === "/admin/settings") {
+    if (method === "GET") return json(200, toSettings());
+    if (method === "PATCH") {
+      const parsed = settingsSchema.partial().strict().safeParse(body);
+      if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+      const changes = diff(db.settings, parsed.data);
+      if (Object.keys(changes).length > 0) {
+        Object.assign(db.settings, parsed.data, { updated_at: clock.now(), updated_by: admin.id });
+        addAudit(admin, "settings.updated", { type: "settings", id: null, label: "Platform settings" }, changes);
+      }
+      return json(200, toSettings());
+    }
+  }
+
+  if (method === "GET" && path === "/admin/audit-log") {
+    const targetId = query.get("target_id");
+    const items = db.audit.filter((e) => !targetId || e.target_id === targetId);
+    return json(200, paginate(items, query.get("page")));
+  }
+
+  if (path === "/admin/homeowners") {
+    if (method === "GET") {
+      const search = (query.get("search") ?? "").trim().toLowerCase();
+      const status = query.get("status");
+      const items = db.users
+        .filter((u) => u.role === "Homeowner")
+        .filter((u) => !status || u.status === status)
+        .filter((u) => !search || [u.full_name, u.email, u.phone].some((v) => v.toLowerCase().includes(search)))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.full_name.localeCompare(b.full_name))
+        .map(toHomeowner);
+      return json(200, paginate(items, query.get("page")));
+    }
+    if (method === "POST") {
+      const parsed = homeownerSchema.safeParse(body);
+      if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+      if (db.users.some((u) => u.email === parsed.data.email)) return emailTaken();
+      const user: MockUser = {
+        id: `usr_new_${nextId++}`,
+        role: "Homeowner",
+        ...parsed.data,
+        status: "invited",
+        totp_enabled: false,
+        created_at: new Date(clock.now()).toISOString(),
+        password: "", // none yet: the Homeowner sets it from the emailed link
+        totp_secret: null,
+        totp_pending_secret: null,
+        failed_login_count: 0,
+        locked_until: null,
+        live_layout: "2x2",
+      };
+      db.users.push(user);
+      db.passwordLinks.push({ user_id: user.id, kind: "set", at: clock.now() });
+      addAudit(admin, "homeowner.created", target(user), { ...parsed.data });
+      return json(201, toHomeowner(user));
+    }
+  }
+
+  const m = path.match(/^\/admin\/homeowners\/([^/]+)(\/deactivate|\/reactivate|\/reset-2fa|\/send-password-link)?$/);
+  if (!m) return apiError(404, "NOT_FOUND", "Not found.");
+  const user = db.users.find((u) => u.id === decodeURIComponent(m[1]) && u.role === "Homeowner");
+  if (!user) return notFound();
+  const action = m[2] ?? "";
+
+  if (method === "GET" && action === "") return json(200, toHomeowner(user));
+
+  if (method === "PATCH" && action === "") {
+    const parsed = homeownerSchema.partial().safeParse(body);
+    if (!parsed.success) return validationError(zodFields(parsed.error.issues));
+    const changes = parsed.data;
+    if (changes.email && changes.email !== user.email && db.users.some((u) => u.email === changes.email)) {
+      return emailTaken();
+    }
+    const details = diff(user, changes);
+    if (Object.keys(details).length > 0) {
+      Object.assign(user, changes);
+      addAudit(admin, "homeowner.updated", target(user), details);
+    }
+    return json(200, toHomeowner(user));
+  }
+
+  if (method !== "POST") return apiError(404, "NOT_FOUND", "Not found.");
+
+  if (action === "/deactivate") {
+    if (user.status === "deactivated") return apiError(409, "CONFLICT", "This account is already deactivated.");
+    user.status = "deactivated";
+    db.accessTokens = db.accessTokens.filter((t) => t.user_id !== user.id);
+    db.mfaTokens = db.mfaTokens.filter((t) => t.user_id !== user.id);
+    addAudit(admin, "homeowner.deactivated", target(user));
+    return json(200, toHomeowner(user));
+  }
+  if (action === "/reactivate") {
+    if (user.status !== "deactivated") return apiError(409, "CONFLICT", "This account is not deactivated.");
+    // Back to active, or to invited if they never set a password.
+    user.status = user.password ? "active" : "invited";
+    user.failed_login_count = 0;
+    user.locked_until = null;
+    addAudit(admin, "homeowner.reactivated", target(user));
+    return json(200, toHomeowner(user));
+  }
+  if (action === "/reset-2fa") {
+    if (!user.totp_enabled) {
+      return apiError(409, "CONFLICT", "Two-factor authentication is already off for this account.");
+    }
+    user.totp_enabled = false;
+    user.totp_secret = null;
+    user.totp_pending_secret = null;
+    db.mfaTokens = db.mfaTokens.filter((t) => t.user_id !== user.id);
+    addAudit(admin, "homeowner.2fa_reset", target(user));
+    return json(200, toHomeowner(user));
+  }
+  // send-password-link
+  if (user.status !== "invited") {
+    return apiError(409, "CONFLICT", "This Homeowner has already set a password. They can use “Forgot password”.");
+  }
+  db.passwordLinks.push({ user_id: user.id, kind: "set", at: clock.now() });
+  addAudit(admin, "homeowner.password_link_sent", target(user));
+  return new Response(null, { status: 204 });
+}
+
 /** Tests: the password links the mock "emailed" (who and when, never a token). */
 export function sentPasswordLinks(): { email: string; kind: "reset" | "set"; at: number }[] {
   return db.passwordLinks.map((l) => ({
@@ -394,7 +621,11 @@ function zodFields(issues: { path: PropertyKey[]; message: string }[]): Record<s
 }
 
 function meResponse(user: MockUser): MeResponse {
-  return { user: toUser(user), preferences: { live_layout: user.live_layout }, session_idle_timeout_minutes: 30 };
+  return {
+    user: toUser(user),
+    preferences: { live_layout: user.live_layout },
+    session_idle_timeout_minutes: db.settings.session_idle_timeout_minutes,
+  };
 }
 
 /** Test-pattern gateway path, as the backend gives it (a path on the API server, not a full URL). */
@@ -471,6 +702,9 @@ function route(
   body: Record<string, unknown>,
   query: URLSearchParams = new URLSearchParams(),
 ): Response {
+  const admin = adminRoute(method, path, headers, body, query);
+  if (admin) return admin;
+
   // UP-07: always the same answer, so it never reveals whether an account exists
   // (as web/src/mocks/handlers/password.ts and the backend). The link itself only goes by email.
   if (method === "POST" && path === "/auth/password/forgot") {
@@ -809,6 +1043,12 @@ function route(
       if (cam.privacy_mode !== body.enabled) {
         cam.privacy_mode = body.enabled;
         cam.updated_at = clock.now();
+        const property = db.properties.find((p) => p.id === cam.property_id);
+        addAudit(owner, body.enabled ? "camera.privacy_on" : "camera.privacy_off", {
+          type: "camera",
+          id: cam.id,
+          label: `${cam.name} (${property?.name ?? "property"})`,
+        });
       }
       return json(200, toCamera(cam));
     }

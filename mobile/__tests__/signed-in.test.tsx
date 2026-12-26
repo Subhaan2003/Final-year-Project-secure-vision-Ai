@@ -58,12 +58,16 @@ it("changes and remembers the theme", async () => {
   expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
 });
 
-it("tells an Administrator to use the web app", async () => {
+it("opens the Administrator's own tabs after sign-in (UP-03)", async () => {
   await renderApp("/login");
   await signIn("admin@securevision.test", SEED_PASSWORDS.admin);
-  expect(await screen.findByText("Please use the web app")).toBeTruthy();
-  expect(screen.queryByText("Account")).toBeNull();
-  await fireEvent.press(screen.getByText("Sign out"));
+  expect(await screen.findByText("Ayesha Khan")).toBeTruthy();
+  expect(screen).toHavePathname("/homeowners");
+  expect(screen.getByLabelText(/^Homeowners, tab/)).toBeTruthy();
+  expect(screen.getByLabelText(/^Audit log, tab/)).toBeTruthy();
+  expect(screen.queryByLabelText(/^Cameras, tab/)).toBeNull();
+  await fireEvent.press(screen.getByLabelText(/^Account, tab/));
+  await fireEvent.press(await screen.findByText("Sign out"));
   expect(await screen.findByText("You have signed out.")).toBeTruthy();
 });
 

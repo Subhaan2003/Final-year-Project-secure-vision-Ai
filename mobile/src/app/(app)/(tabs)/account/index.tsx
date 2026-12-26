@@ -18,7 +18,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The signed-in Homeowner's account: who is signed in, properties, theme and sign out. */
+/** The signed-in user's account: who is signed in, properties (Homeowners), theme and sign out. */
 export default function AccountScreen() {
   const { me, logout } = useAuth();
   const router = useRouter();
@@ -40,13 +40,15 @@ export default function AccountScreen() {
           onPress={() => router.push("/account/security")}
         />
       </Card>
-      <Card>
-        <Text variant="sectionTitle">Properties</Text>
-        <Text variant="small" tone="muted">
-          The homes you monitor, with their cameras.
-        </Text>
-        <Button title="Your properties" variant="secondary" onPress={() => router.push("/account/properties")} />
-      </Card>
+      {user.role === "Homeowner" && (
+        <Card>
+          <Text variant="sectionTitle">Properties</Text>
+          <Text variant="small" tone="muted">
+            The homes you monitor, with their cameras.
+          </Text>
+          <Button title="Your properties" variant="secondary" onPress={() => router.push("/account/properties")} />
+        </Card>
+      )}
       <Card>
         <Text variant="sectionTitle">Theme</Text>
         <ThemeChoice />

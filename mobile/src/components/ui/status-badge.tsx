@@ -1,4 +1,16 @@
-import { Circle, CircleDashed, CircleX, EyeOff, RefreshCw, type LucideIcon } from "lucide-react-native";
+import {
+  Ban,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  EyeOff,
+  Lock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react-native";
 import { View } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
@@ -8,7 +20,20 @@ import { Text } from "./text";
  * The status badge from web/src/components/ui/status-badge.tsx (DESIGN.md 2.2): pill,
  * soft tint of the status colour, a dot or icon, and always a word.
  */
-export type StatusKind = "online" | "live" | "offline" | "error" | "privacy" | "reconnecting" | "testing" | "untested";
+export type StatusKind =
+  | "online"
+  | "live"
+  | "offline"
+  | "error"
+  | "privacy"
+  | "reconnecting"
+  | "testing"
+  | "untested"
+  | "active"
+  | "invited"
+  | "locked"
+  | "deactivated"
+  | "twoFactor";
 type Tone = "success" | "neutral" | "danger" | "warning" | "accent";
 
 const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; dot?: boolean }> = {
@@ -20,6 +45,11 @@ const styles: Record<StatusKind, { label: string; Icon: LucideIcon; tone: Tone; 
   reconnecting: { label: "Reconnecting", Icon: RefreshCw, tone: "warning" },
   testing: { label: "Testing…", Icon: RefreshCw, tone: "accent" },
   untested: { label: "Not tested", Icon: CircleDashed, tone: "neutral" },
+  active: { label: "Active", Icon: CircleCheck, tone: "success" },
+  invited: { label: "Invited", Icon: Mail, tone: "neutral" },
+  locked: { label: "Locked", Icon: Lock, tone: "danger" },
+  deactivated: { label: "Deactivated", Icon: Ban, tone: "danger" },
+  twoFactor: { label: "2FA", Icon: ShieldCheck, tone: "accent" },
 };
 
 /** `#RRGGBB` at the given opacity (the badge tint is about 12%). */
