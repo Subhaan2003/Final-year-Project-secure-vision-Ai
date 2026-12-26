@@ -9,6 +9,7 @@ import AccountLayout from "@/app/(app)/(tabs)/account/_layout";
 import Account from "@/app/(app)/(tabs)/account/index";
 import ChangePassword from "@/app/(app)/(tabs)/account/password";
 import EditProfile from "@/app/(app)/(tabs)/account/profile";
+import TwoFactorSettings from "@/app/(app)/(tabs)/account/security";
 import PropertyDetail from "@/app/(app)/(tabs)/account/properties/[id]";
 import Properties from "@/app/(app)/(tabs)/account/properties/index";
 import NewProperty from "@/app/(app)/(tabs)/account/properties/new";
@@ -46,6 +47,7 @@ export const routes = {
   "(app)/(tabs)/account/index": Account,
   "(app)/(tabs)/account/profile": EditProfile,
   "(app)/(tabs)/account/password": ChangePassword,
+  "(app)/(tabs)/account/security": TwoFactorSettings,
   "(app)/(tabs)/account/properties/index": Properties,
   "(app)/(tabs)/account/properties/new": NewProperty,
   "(app)/(tabs)/account/properties/[id]": PropertyDetail,
