@@ -213,7 +213,13 @@ export interface CameraAiFeatures {
   suspicious_activity: boolean;
   fire_smoke: boolean;
 }
-export type CameraErrorReason = "no_response" | "wrong_password";
+export type CameraErrorReason =
+  | "no_response"
+  | "wrong_password"
+  /** The machine reported before, but not in the last 2 minutes. */
+  | "machine_offline"
+  /** No machine has checked this camera yet. */
+  | "waiting_for_machine";
 
 export interface Camera {
   id: string;
@@ -234,7 +240,7 @@ export interface Camera {
   ai_features: CameraAiFeatures;
   /** CM-09: live view and AI processing are stopped while this is on. */
   privacy_mode: boolean;
-  /** Whether AI processing is running (off in privacy mode or when not online). */
+  /** Whether AI processing is running. Always false until a machine reports AI status. */
   ai_active: boolean;
   /** Latest request to change the connection details (CM-06). */
   connection_change: ConnectionChange | null;

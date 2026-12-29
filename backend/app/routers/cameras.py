@@ -15,11 +15,13 @@ from app.auth import Db, HomeownerUser
 from app.cameras import (
     check_duplicate,
     credentials_of,
+    current_status,
     own_camera,
     own_property,
     parse_id,
     pending_job,
     set_credentials,
+    to_ai_settings,
     to_camera,
 )
 from app.config import get_settings
@@ -28,6 +30,8 @@ from app.errors import ApiError, validation_error
 from app.models import AiSettings, Camera, CameraJob, EvidenceFile, Profile, Property, StreamToken
 from app.schemas import (
     AiFeatures,
+    AiSettingsOut,
+    AiSettingsRequest,
     CameraList,
     CameraOut,
     ConnectionChangeRequest,
@@ -154,9 +158,28 @@ def set_ai_features(owner: HomeownerUser, db: Db, camera_id: str, body: AiFeatur
             raise validation_error(fields)
     for key, value in body.model_dump().items():
         setattr(camera.ai, key, value)
+    if not body.suspicious_activity:
+        camera.ai.face_obscured = False  # part of suspicious activity (SA-08)
     camera.updated_at = clock.now()
     db.commit()
     return to_camera(db, camera)
+
+
+@router.get("/cameras/{camera_id}/ai-settings", response_model=AiSettingsOut)
+def get_ai_settings(owner: HomeownerUser, db: Db, camera_id: str) -> AiSettingsOut:
+    """PD-04, PD-06, SA-08: sensitivity, face-obscured indicator and AI status."""
+    return to_ai_settings(own_camera(db, owner, camera_id))
+
+
+@router.put("/cameras/{camera_id}/ai-settings", response_model=AiSettingsOut)
+def set_ai_settings(owner: HomeownerUser, db: Db, camera_id: str, body: AiSettingsRequest) -> AiSettingsOut:
+    camera = own_camera(db, owner, camera_id)
+    if body.face_obscured and not camera.ai.suspicious_activity:
+        raise validation_error({"face_obscured": "Turn on suspicious activity for this camera first."})
+    camera.ai.sensitivity, camera.ai.face_obscured = body.sensitivity, body.face_obscured
+    camera.updated_at = clock.now()
+    db.commit()
+    return to_ai_settings(camera)
 
 
 @router.post("/cameras/{camera_id}/privacy", response_model=CameraOut)
@@ -219,5 +242,5 @@ def test_pattern_gateway(request: Request, db: Db, camera_id: str) -> GatewaySta
         raise _stream_denied()
     if camera.privacy_mode:
         raise ApiError(403, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.")
-    state = {"online": "live", "offline": "offline", "error": "error"}[camera.status]
+    state = {"online": "live", "offline": "offline", "error": "error"}[current_status(camera)[0]]
     return GatewayState(state=state)

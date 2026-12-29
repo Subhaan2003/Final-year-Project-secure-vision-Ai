@@ -15,11 +15,12 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 
 | Part | Status |
 |---|---|
-| Sign-in, lockout, sessions, 2FA, password links, roles, profiles, properties, cameras, privacy mode, audit log, settings | **Real** (Supabase Auth + PostgreSQL) |
+| Sign-in, lockout, sessions, 2FA, password links, roles, profiles, properties, cameras, zones, AI settings, privacy mode, audit log, settings | **Real** (Supabase Auth + PostgreSQL) |
 | Camera credentials | **Real**: Fernet-encrypted, never returned to web or mobile |
 | Live-view tokens (5 minutes, one camera, owner check) | **Real** |
 | Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a demo picture tagged "Demo video". |
-| Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). |
+| Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). After 2 minutes without a report a camera shows as offline. |
+| AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
 | Evidence storage (private bucket, signed URLs, retention cleanup) | **Real**. Events themselves are Sprint 5. |
 
@@ -249,7 +250,7 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | Path | Contents |
 |---|---|
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
-| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. live tokens and the test-pattern gateway), `machine` (on-premises machine), `evidence` |
+| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `machine` (on-premises machine), `evidence` |
 | `app/auth.py` | Sessions, role checks, lockout |
 | `app/mailer.py` | Password links and their emails (outbox or SMTP) |
 | `app/supabase.py` | The only code that talks to Supabase |

@@ -78,6 +78,8 @@ describe("role-based routing (UP-03)", () => {
       "Live monitoring",
       "Cameras",
       "Properties",
+      "Zones",
+      "AI settings",
     ]);
   });
 

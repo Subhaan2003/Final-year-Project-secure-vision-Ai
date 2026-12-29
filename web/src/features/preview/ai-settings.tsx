@@ -6,17 +6,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { textLink } from "@/components/ui/link-styles";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Skeleton, SkeletonRows } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { aiSettingsApi } from "@/lib/api/endpoints/preview";
+import { aiSettingsApi } from "@/lib/api/endpoints/zones";
 import type { CameraAiSettings, Sensitivity } from "@/lib/api/preview-types";
 import type { Camera, CameraAiFeatures } from "@/lib/api/types";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
-import { PipelineBadge, PreviewHeader } from "./common";
+import { PipelineBadge } from "./common";
 import { camerasQuery } from "./queries";
 
 const FEATURES: { key: keyof CameraAiFeatures; label: string; text: string }[] = [
@@ -100,7 +100,7 @@ function SettingsForm({ camera, settings }: { camera: Camera; settings: CameraAi
       )}
       {save.isSuccess && !changed && (
         <Alert tone="success" className="mt-4">
-          Saved. The on-premises machine uses the new settings within a minute.
+          Saved. The on-premises machine gets the new settings the next time it asks for them.
         </Alert>
       )}
       <Button type="submit" className="mt-4" loading={save.isPending} disabled={!changed}>
@@ -124,7 +124,7 @@ export function AiSettingsScreen() {
 
   return (
     <>
-      <PreviewHeader title="AI settings" description="Choose how each camera detects. You stay in control." />
+      <PageHeader title="AI settings" description="Choose how each camera detects. You stay in control." />
       <Alert tone="info" title="AI assists. People decide." className="mb-6">
         Every detection starts as potential and waits for your review. Accuracy depends on lighting, placement and the scene.
       </Alert>
@@ -154,9 +154,11 @@ export function AiSettingsScreen() {
                   <div className="mt-3 space-y-2">
                     <PipelineBadge status={settings.data.pipeline.status} />
                     <p className="text-sm text-text">{settings.data.pipeline.message}</p>
-                    <p className="text-xs text-text-muted">
-                      Since <RelativeTime iso={settings.data.pipeline.since} /> · reported by the on-premises machine
-                    </p>
+                    {settings.data.pipeline.since && (
+                      <p className="text-xs text-text-muted">
+                        Since <RelativeTime iso={settings.data.pipeline.since} /> · reported by the on-premises machine
+                      </p>
+                    )}
                   </div>
                 )}
               </Card>

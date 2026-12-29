@@ -10,8 +10,20 @@ from app import clock
 from app.config import get_settings
 from app.crypto import decrypt_camera_secret, encrypt_camera_secret
 from app.errors import ApiError, not_found
-from app.models import Camera, CameraCredentials, CameraJob, Profile, Property
-from app.schemas import AiFeatures, CameraOut, CameraTestResult, ConnectionChange, normalize_rtsp_url
+from app.models import AiSettings, Camera, CameraCredentials, CameraJob, Profile, Property, Zone
+from app.schemas import (
+    AiFeatures,
+    AiSettingsOut,
+    CameraOut,
+    CameraTestResult,
+    ConnectionChange,
+    Pipeline,
+    ZoneOut,
+    normalize_rtsp_url,
+)
+
+# Without a report for this long, the last known status is no longer true.
+STATUS_VALID_FOR = timedelta(minutes=2)
 
 # What the on-premises machine found, in words the Homeowner understands.
 TEST_MESSAGES = {
@@ -122,6 +134,7 @@ def finish_job(job: CameraJob, status: str, message: str) -> None:
 def apply_health(camera: Camera, health: str) -> None:
     """CM-04 / CM-10: status, last-seen time and a simple error reason."""
     now = clock.now()
+    camera.last_report_at = now
     if health == "ok":
         camera.status, camera.error_reason, camera.last_seen_at = "online", None, now
     elif health == "no_response":
@@ -130,13 +143,59 @@ def apply_health(camera: Camera, health: str) -> None:
         camera.status, camera.error_reason = "error", "wrong_password"
 
 
+def current_status(camera: Camera) -> tuple[str, str | None]:
+    """Status and reason to show now. The stored ones are what the machine said last; after two
+    minutes without a report the camera counts as offline."""
+    if camera.last_report_at is None or (camera.status == "offline" and camera.error_reason is None):
+        return "offline", "waiting_for_machine"  # nobody has checked this camera yet
+    if clock.now() - camera.last_report_at > STATUS_VALID_FOR:
+        return "offline", "machine_offline"
+    return camera.status, camera.error_reason
+
+
+def note_report(camera: Camera) -> None:
+    """The machine reported about this camera, but not how the camera itself is doing (e.g. new
+    connection details failed). An outdated status must not become valid again because of that."""
+    _, reason = current_status(camera)
+    if reason in ("machine_offline", "waiting_for_machine"):
+        camera.status, camera.error_reason = "offline", None
+    camera.last_report_at = clock.now()
+
+
+def ai_features(ai: AiSettings) -> AiFeatures:
+    return AiFeatures(person_tracking=ai.person_tracking, unauthorized_entry=ai.unauthorized_entry,
+                      suspicious_activity=ai.suspicious_activity, fire_smoke=ai.fire_smoke)
+
+
+def face_obscured_on(ai: AiSettings) -> bool:
+    """SA-08 is part of suspicious activity: never on without it."""
+    return ai.face_obscured and ai.suspicious_activity
+
+
+def to_ai_settings(camera: Camera) -> AiSettingsOut:
+    # No machine reports AI status yet, so this never claims that AI is running.
+    if camera.privacy_mode:
+        pipeline = Pipeline(status="stopped", message="Privacy mode is on, so no video is analysed.", since=None)
+    elif not any(ai_features(camera.ai).model_dump().values()):
+        pipeline = Pipeline(status="stopped", message="All AI features are off for this camera.", since=None)
+    else:
+        pipeline = Pipeline(status="not_set_up", since=None,
+                            message="No machine has reported AI for this camera, so no video is analysed yet.")
+    return AiSettingsOut(camera_id=str(camera.id), sensitivity=camera.ai.sensitivity,
+                         face_obscured=face_obscured_on(camera.ai), pipeline=pipeline)
+
+
+def to_zone(zone: Zone) -> ZoneOut:
+    return ZoneOut(id=str(zone.id), camera_id=str(zone.camera_id), name=zone.name, kind=zone.kind,
+                   points=zone.points, direction=zone.direction,
+                   created_at=clock.iso(zone.created_at) or "", updated_at=clock.iso(zone.updated_at) or "")
+
+
 def to_camera(db: Session, camera: Camera) -> CameraOut:
     expire_stale_jobs(db, camera)
     test = _latest_job(db, camera, "test")
     change = _latest_job(db, camera, "connection_change")
-    ai = camera.ai
-    features = AiFeatures(person_tracking=ai.person_tracking, unauthorized_entry=ai.unauthorized_entry,
-                          suspicious_activity=ai.suspicious_activity, fire_smoke=ai.fire_smoke)
+    status_now, reason_now = current_status(camera)
     last_test = None
     if test is not None:
         last_test = CameraTestResult(
@@ -166,14 +225,13 @@ def to_camera(db: Session, camera: Camera) -> CameraOut:
         name=camera.name,
         location_label=camera.location_label,
         has_credentials=camera.credentials is not None,
-        status=camera.status,
+        status=status_now,
         last_seen_at=clock.iso(camera.last_seen_at),
-        error_reason=camera.error_reason,
+        error_reason=reason_now,
         last_test=last_test,
-        ai_features=features,
+        ai_features=ai_features(camera.ai),
         privacy_mode=camera.privacy_mode,
-        ai_active=not camera.privacy_mode and camera.status == "online"
-        and any(features.model_dump().values()),
+        ai_active=False,  # until a machine reports that its AI is running
         connection_change=connection_change,
         created_at=clock.iso(camera.created_at) or "",
         updated_at=clock.iso(camera.updated_at) or "",

@@ -114,7 +114,6 @@ function validateZone(body: Record<string, unknown>, owner: MockUser, exceptId?:
   const direction = kind === "line" ? body.direction : null;
   if (kind === "line" && !["in", "out", "both"].includes(direction as string)) errors.direction = "Choose a direction.";
   const camera = findOwnCamera(owner, body.camera_id);
-  if (!camera) errors.camera_id = "Choose one of your cameras.";
   if (
     camera &&
     name &&
@@ -132,6 +131,7 @@ const zoneHandlers = [
     const owner = authenticate(request, "Homeowner");
     if (owner instanceof Response) return owner;
     const cameraId = new URL(request.url).searchParams.get("camera_id");
+    if (cameraId && !findOwnCamera(owner, cameraId)) return notFound();
     const items = preview()
       .zones.filter((z) => z.owner_id === owner.id && (!cameraId || z.camera_id === cameraId))
       .sort((a, b) => a.created_at - b.created_at)
@@ -142,7 +142,9 @@ const zoneHandlers = [
   http.post(apiUrl("/zones"), async ({ request }) => {
     const owner = authenticate(request, "Homeowner");
     if (owner instanceof Response) return owner;
-    const { errors, value } = validateZone(await readJson<Record<string, unknown>>(request), owner);
+    const body = await readJson<Record<string, unknown>>(request);
+    if (!findOwnCamera(owner, body.camera_id)) return notFound();
+    const { errors, value } = validateZone(body, owner);
     if (Object.keys(errors).length) return validationError(errors);
     const zone: MockZone = { id: newId("zon"), owner_id: owner.id, ...value, created_at: clock.now(), updated_at: clock.now() };
     preview().zones.push(zone);
@@ -183,19 +185,15 @@ function aiSettingsFor(owner: MockUser, cameraId: unknown): CameraAiSettings | n
   const saved = (data.aiSettings[camera.id] ??= { sensitivity: "medium", face_obscured: false });
   const anyOn = Object.values(camera.ai_features).some(Boolean);
   const pipeline: CameraAiSettings["pipeline"] = camera.privacy_mode
-    ? { status: "stopped", message: "Privacy mode is on, so no video is analysed.", since: iso(camera.updated_at) }
+    ? { status: "stopped", message: "Privacy mode is on, so no video is analysed.", since: null }
     : !anyOn
-      ? { status: "stopped", message: "All AI features are off for this camera.", since: iso(camera.updated_at) }
-      : camera.health !== "ok"
-        ? {
-            status: "error",
-            message:
-              camera.health === "auth_failed"
-                ? "The camera rejected its login, so there is no video to analyse."
-                : "The camera is not responding, so there is no video to analyse.",
-            since: iso(camera.health_changed_at),
-          }
-        : { status: "running", message: "Analysing video on the on-premises machine.", since: iso(camera.health_changed_at) };
+      ? { status: "stopped", message: "All AI features are off for this camera.", since: null }
+      : {
+          // Like the backend: never "running" until a machine reports its AI status.
+          status: "not_set_up",
+          message: "No machine has reported AI for this camera, so no video is analysed yet.",
+          since: null,
+        };
   return { camera_id: camera.id, ...saved, pipeline };
 }
 

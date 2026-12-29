@@ -146,6 +146,38 @@ def chosen_property(value: Any) -> str:
     return value.strip()
 
 
+def zone_name(value: Any) -> str:
+    return _length(_text(value).strip(), 1, 60, "Enter a name.", "Use 60 characters or fewer.")
+
+
+def zone_points(value: Any) -> list[tuple[float, float]]:
+    """Fractions of the camera image, so zones fit any resolution. How many are needed depends on the kind."""
+
+    def inside(v: Any) -> bool:
+        return isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= 1
+
+    if not isinstance(value, list) or not all(
+        isinstance(p, list) and len(p) == 2 and all(inside(v) for v in p) for p in value
+    ):
+        raise ValueError("Draw the shape inside the camera image.")
+    return [(float(x), float(y)) for x, y in value]
+
+
+def _choice(message: str, *allowed: str) -> Any:
+    def check(value: Any) -> str:
+        if not isinstance(value, str) or value not in allowed:
+            raise ValueError(message)
+        return value
+
+    return check
+
+
+def _on_off(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError("Choose on or off.")
+    return value
+
+
 def _setting(low: int, high: int, unit: str) -> Any:
     message = f"Enter a whole number from {low} to {high} {unit}."
 
@@ -374,6 +406,63 @@ class AiFeatures(Strict):
     fire_smoke: bool
 
 
+Sensitivity = Literal["low", "medium", "high"]
+
+
+class AiSettingsRequest(Strict):
+    sensitivity: Annotated[Sensitivity, BeforeValidator(
+        _choice("Choose Low, Medium or High.", "low", "medium", "high"))]
+    face_obscured: Annotated[bool, BeforeValidator(_on_off)]
+
+
+class Pipeline(BaseModel):
+    """PD-06. Only a machine's own AI report may ever say "running"; none exists yet."""
+
+    status: Literal["not_set_up", "stopped"]
+    message: str
+    since: str | None
+
+
+class AiSettingsOut(BaseModel):
+    camera_id: str
+    sensitivity: Sensitivity
+    face_obscured: bool
+    pipeline: Pipeline
+
+
+ZoneKind = Literal["restricted", "line", "loitering", "exclusion"]
+LineDirection = Literal["in", "out", "both"]
+Points = Annotated[list[tuple[float, float]], BeforeValidator(zone_points)]
+
+
+class ZoneOut(BaseModel):
+    id: str
+    camera_id: str
+    name: str
+    kind: ZoneKind
+    points: list[tuple[float, float]]
+    direction: LineDirection | None
+    created_at: str
+    updated_at: str
+
+
+class ZoneList(BaseModel):
+    items: list[ZoneOut]
+
+
+class ZoneFields(Strict):
+    name: Annotated[str, BeforeValidator(zone_name)]
+    kind: Annotated[ZoneKind, BeforeValidator(
+        _choice("Choose a type.", "restricted", "line", "loitering", "exclusion"))]
+    points: Points
+    # "in", "out" or "both"; used and checked for lines only.
+    direction: str | None = None
+
+
+class CreateZoneRequest(ZoneFields):
+    camera_id: str
+
+
 class CameraTestResult(BaseModel):
     status: Literal["pending", "success", "failed"]
     message: str
@@ -399,7 +488,8 @@ class CameraOut(BaseModel):
     has_credentials: bool
     status: Literal["online", "offline", "error"]
     last_seen_at: str | None
-    error_reason: Literal["no_response", "wrong_password"] | None
+    # machine_offline: reports stopped. waiting_for_machine: this camera was never checked.
+    error_reason: Literal["no_response", "wrong_password", "machine_offline", "waiting_for_machine"] | None
     last_test: CameraTestResult | None
     ai_features: AiFeatures
     privacy_mode: bool
@@ -461,6 +551,14 @@ class Health(BaseModel):
 CameraHealth = Literal["ok", "no_response", "auth_failed"]
 
 
+class MachineZone(BaseModel):
+    id: str
+    name: str
+    kind: ZoneKind
+    points: list[tuple[float, float]]
+    direction: LineDirection | None
+
+
 class MachineCamera(BaseModel):
     """For the on-premises machine ONLY (authenticated with its machine token)."""
 
@@ -468,6 +566,9 @@ class MachineCamera(BaseModel):
     name: str
     privacy_mode: bool
     ai_features: AiFeatures
+    sensitivity: Sensitivity
+    face_obscured: bool
+    zones: list[MachineZone]
     rtsp_url: str
     username: str
     password: str

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { errorReasonText } from "@/features/cameras/camera-parts";
+import type { CameraErrorReason } from "@/lib/api/types";
 import type { FeedState } from "./stream-sources";
 import { useLiveStream } from "./use-live-stream";
 
@@ -67,15 +69,19 @@ export function LivePlayer({
   name,
   location,
   privacy = false,
+  reason,
 }: {
   cameraId: string;
   name: string;
   location?: string | null;
   privacy?: boolean;
+  /** Why the camera is offline (CM-10), when the camera data says so. */
+  reason?: CameraErrorReason | null;
 }) {
   // Privacy-mode cameras never request a stream at all (CM-09).
   const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
   const state: FeedState = privacy ? "privacy" : streamState;
+  const why = state === "offline" && reason ? errorReasonText[reason] : null;
   const overlay = overlays[state];
   const showsVideo = state === "live" || state === "reconnecting";
   const frameRef = useRef<HTMLElement>(null);
@@ -123,7 +129,7 @@ export function LivePlayer({
           >
             {overlay.icon}
             <p className="font-medium text-text">{overlay.title}</p>
-            <p className="text-sm text-text-muted">{overlay.text}</p>
+            <p className="text-sm text-text-muted">{why ? `${why.title}. ${why.help}` : overlay.text}</p>
           </div>
         )}
 

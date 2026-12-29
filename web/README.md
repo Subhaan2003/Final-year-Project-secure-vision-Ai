@@ -20,7 +20,7 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 
 Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
-Menu items under **Security · preview**, **AI setup · preview** and **Reports · preview** (and
+Menu items under **Security · preview** and **Reports · preview** (and
 **System · preview** for the Administrator) are a clickable prototype of later sprints. Each page
 shows a small **Preview** chip next to its title.
 Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**
@@ -67,7 +67,8 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 - camera status comes from the simulated on-premises machine
   (`python scripts/onprem_simulator.py`), and live view shows a demo picture
   (tagged "Demo video") until MediaMTX is set up;
-- the preview pages (Sprints 3–6) have no backend yet. Their requests are answered inside
+- zones are drawn on an empty, labelled area, because there is no camera picture yet;
+- the preview pages (see the table below) have no backend yet. Their requests are answered inside
   the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
   uses the signed-in Homeowner's real camera names (read from `GET /cameras`) and is kept
   only for the browser tab (sessionStorage).
@@ -181,6 +182,8 @@ Mock-only behaviour to know about:
 | `/homeowner/cameras`, `/homeowner/cameras/new`, `/homeowner/cameras/[id]` | Homeowner | CM-01–04, CM-06–10 |
 | `/homeowner/cameras/[id]/ai` | Homeowner | CM-05 |
 | `/homeowner/live`, `/homeowner/live/[id]` | Homeowner | LM-01, LM-02, LM-04–08 |
+| `/homeowner/zones` | Homeowner | UE-01, UE-02, UE-06–09, SA-01, PD-05 |
+| `/homeowner/ai-settings` | Homeowner | PD-04, PD-06, SA-08 |
 | `/dev/mailbox` | mock mode only | dev aid |
 
 ### Clickable prototype (Sprints 3–6, demo data only)
@@ -190,8 +193,6 @@ and live mode; images are drawn placeholders, not real footage.
 
 | Route | Who | Sprint | Stories |
 |---|---|---|---|
-| `/homeowner/zones` | Homeowner | 3 | UE-01, UE-02, UE-06–09, SA-01, PD-05 |
-| `/homeowner/ai-settings` | Homeowner | 3–4 | PD-04, PD-06, SA-08 |
 | `/homeowner/events`, `/homeowner/events/[id]`, `/homeowner/events/timeline` | Homeowner | 5 | EE-01–04, EE-06, EE-07, EE-09, UE-10, SA-06, SA-07, FS-07 |
 | `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | 5 | IM-01–08 |
 | `/homeowner/retention` | Homeowner | 5 | EE-08 |

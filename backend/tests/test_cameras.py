@@ -46,6 +46,7 @@ def test_add_camera_defaults(client: TestClient, owner: dict[str, str], home: di
                                   "suspicious_activity": True, "fire_smoke": True}
     # Nothing has reported yet.
     assert cam["status"] == "offline" and cam["last_seen_at"] is None and cam["ai_active"] is False
+    assert cam["error_reason"] == "waiting_for_machine"
     assert cam["last_test"] is None and cam["connection_change"] is None
 
 
@@ -219,7 +220,8 @@ def test_status_reports_set_status_last_seen_and_reason(client: TestClient, owne
                                            {"camera_id": "00000000-0000-0000-0000-000000000000", "health": "ok"}]})
     assert report.json() == {"updated": 1, "ignored": 1}
     online = client.get(f"{API}/cameras/{cam['id']}", headers=owner).json()
-    assert online["status"] == "online" and online["last_seen_at"] and online["ai_active"] is True
+    assert online["status"] == "online" and online["last_seen_at"] and online["error_reason"] is None
+    assert online["ai_active"] is False  # no machine reports AI yet, so the API never claims it runs
     clock.advance(timedelta(minutes=3))
     client.post(f"{API}/machine/status", headers=machine, json={"cameras": [{"camera_id": cam["id"],
                                                                              "health": "no_response"}]})

@@ -33,7 +33,7 @@ describe("privacy mode API (CM-09, mock)", () => {
       target_label: "Front gate (Home)",
     });
     const off = await setPrivacy("cam_front_gate", false);
-    expect(off.body).toMatchObject({ privacy_mode: false, ai_active: true });
+    expect(off.body).toMatchObject({ privacy_mode: false, ai_active: false });
     expect(getDb().audit[0].action).toBe("camera.privacy_off");
   });
 

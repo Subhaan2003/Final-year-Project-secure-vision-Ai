@@ -58,6 +58,8 @@ export function AiSettings() {
     try {
       const updated = await camerasApi.setAiFeatures(id, features);
       queryClient.setQueryData(["cameras", id], updated);
+      // Turning suspicious activity off also turns the face-obscured indicator off on the server.
+      queryClient.removeQueries({ queryKey: ["ai-settings", id] });
       await queryClient.invalidateQueries({ queryKey: ["cameras"] });
       setDraft(null);
       setNotice({ tone: "success", text: "AI settings saved for this camera." });

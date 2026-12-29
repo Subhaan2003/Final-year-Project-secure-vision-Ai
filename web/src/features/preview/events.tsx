@@ -16,7 +16,7 @@ import { eventsApi } from "@/lib/api/endpoints/preview";
 import { EVENT_TYPES, type EventQuery, type EventType, type SecurityEvent } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
 import { EVENT_SHORT, EventTypeLabel, PreviewHeader, ReviewBadge, dayRange, percent } from "./common";
-import { camerasQuery, zonesQuery } from "./queries";
+import { camerasQuery, previewZonesQuery } from "./queries";
 import { EventThumb } from "./scene";
 
 /** One event per row: thumbnail, type, camera/zone, time, confidence, review state. */
@@ -70,7 +70,7 @@ export function EventsList() {
   const [sort, setSort] = useState<NonNullable<EventQuery["sort"]>>("newest");
   const [page, setPage] = useState(1);
   const cameras = useQuery(camerasQuery);
-  const zones = useQuery(zonesQuery(cameraId || undefined));
+  const zones = useQuery(previewZonesQuery(cameraId || undefined));
 
   const query: EventQuery = {
     type: type || undefined,
