@@ -158,6 +158,7 @@ export function LiveGrid({
               name={c.name}
               location={c.location_label}
               privacy={c.privacy_mode}
+              reason={c.error_reason}
             />
           ))}
         </div>

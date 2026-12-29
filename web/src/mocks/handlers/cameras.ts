@@ -13,6 +13,7 @@ import { clock } from "../clock";
 import { getDb, newId, saveDb, type CameraHealth, type MockCamera, type MockUser } from "../db";
 import { addAudit } from "../audit";
 import { apiError, authenticate, notFound, readJson, validationError } from "../http";
+import { preview } from "../preview/store";
 import { findOwnProperty } from "./properties";
 
 /**
@@ -33,7 +34,7 @@ export function toCamera(c: MockCamera): Camera {
     location_label: c.location_label,
     ai_features: { ...c.ai_features },
     privacy_mode: c.privacy_mode,
-    ai_active: !c.privacy_mode && c.health === "ok" && Object.values(c.ai_features).some(Boolean),
+    ai_active: false, // like the backend: until a machine reports that its AI is running
     has_credentials: Boolean(c.rtsp_url && c.username && c.password),
     status: c.health === "ok" ? "online" : c.health === "no_response" ? "offline" : "error",
     // While streaming the camera is seen continuously; otherwise it was last
@@ -291,6 +292,9 @@ export const cameraHandlers = [
     const parsed = aiFeaturesSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(fieldErrors(parsed.error));
     camera.ai_features = parsed.data;
+    // The face-obscured indicator is part of suspicious activity (SA-08).
+    const saved = preview().aiSettings[camera.id];
+    if (saved && !parsed.data.suspicious_activity) saved.face_obscured = false;
     camera.updated_at = clock.now();
     saveDb();
     return HttpResponse.json<Camera>(toCamera(camera));

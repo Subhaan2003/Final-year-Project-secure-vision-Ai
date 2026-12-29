@@ -21,7 +21,7 @@ import {
 } from "@/lib/api/preview-types";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
 import { PreviewChip, ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
-import { zonesQuery } from "./queries";
+import { previewZonesQuery } from "./queries";
 import { EventMedia } from "./scene";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -206,7 +206,7 @@ function CreateIncident({ event }: { event: SecurityEvent }) {
 export function EventDetail() {
   const { id } = useParams<{ id: string }>();
   const event = useQuery({ queryKey: ["events", id], queryFn: () => eventsApi.get(id) });
-  const zones = useQuery({ ...zonesQuery(event.data?.camera_id), enabled: Boolean(event.data?.zone_id) });
+  const zones = useQuery({ ...previewZonesQuery(event.data?.camera_id), enabled: Boolean(event.data?.zone_id) });
 
   if (event.isPending) return <LoadingState />;
   if (event.isError) {

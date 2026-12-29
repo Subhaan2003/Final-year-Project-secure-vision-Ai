@@ -103,19 +103,25 @@ describe("prototype zones API (UE-01, UE-02, UE-06..08, SA-01, PD-05)", () => {
     expect(await bad({ kind: "line", points: [[0, 0], [1, 1]], direction: "sideways" })).toHaveProperty("direction");
     expect(await bad({ name: "lawn" })).toHaveProperty("name"); // same name on this camera
     expect(await bad({ kind: "face_recognition" })).toHaveProperty("kind");
-    expect((await call("POST", "/zones", { camera_id: "cam_backyard", name: "Y", kind: "restricted", points: square }, "usr_bilal")).body.error.details.fields).toHaveProperty("camera_id");
+    expect((await call("POST", "/zones", { camera_id: "cam_backyard", name: "Y", kind: "restricted", points: square }, "usr_bilal")).status).toBe(404);
+    expect((await call("GET", "/zones?camera_id=cam_backyard", undefined, "usr_bilal")).status).toBe(404);
   });
 });
 
 describe("prototype AI settings API (PD-04, PD-06, SA-08)", () => {
-  it("defaults to medium sensitivity with the face-obscured indicator off, and reports the pipeline", async () => {
+  it("defaults to medium sensitivity with the face-obscured indicator off, and never says the AI is running", async () => {
     const res = await call("GET", "/cameras/cam_front_gate/ai-settings");
-    expect(res.body).toMatchObject({ sensitivity: "medium", face_obscured: false, pipeline: { status: "running" } });
+    expect(res.body).toMatchObject({ sensitivity: "medium", face_obscured: false, pipeline: { status: "not_set_up", since: null } });
     const cam = getDb().cameras.find((c) => c.id === "cam_front_gate")!;
-    cam.health = "no_response";
-    expect((await call("GET", "/cameras/cam_front_gate/ai-settings")).body.pipeline.status).toBe("error");
     cam.privacy_mode = true;
     expect((await call("GET", "/cameras/cam_front_gate/ai-settings")).body.pipeline.status).toBe("stopped");
+  });
+
+  it("turns the face-obscured indicator off together with suspicious activity", async () => {
+    await call("PUT", "/cameras/cam_front_gate/ai-settings", { sensitivity: "high", face_obscured: true });
+    const features = { person_tracking: true, unauthorized_entry: true, suspicious_activity: false, fire_smoke: true };
+    expect((await call("PUT", "/cameras/cam_front_gate/ai-features", features)).status).toBe(200);
+    expect((await call("GET", "/cameras/cam_front_gate/ai-settings")).body).toMatchObject({ sensitivity: "high", face_obscured: false });
   });
 
   it("needs suspicious activity on before the face-obscured indicator can be turned on", async () => {

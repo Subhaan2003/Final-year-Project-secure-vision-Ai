@@ -5,20 +5,25 @@ import { Check, MousePointer2, PenLine, Plus, Trash2, Undo2 } from "lucide-react
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SelectField, TextField } from "@/components/ui/field";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { Skeleton, SkeletonRows } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { LivePlayer } from "@/features/live/live-player";
-import { zonesApi } from "@/lib/api/endpoints/preview";
+import { zonesApi } from "@/lib/api/endpoints/zones";
 import type { LineDirection, Point, Zone, ZoneKind } from "@/lib/api/preview-types";
 import type { Camera } from "@/lib/api/types";
+import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
-import { PreviewHeader, ZONE_KIND_HELP, ZONE_KIND_LABEL } from "./common";
+import { ZONE_KIND_HELP, ZONE_KIND_LABEL } from "./common";
 import { camerasQuery, zonesQuery } from "./queries";
 import { CameraScene, H, W, ZONE_STYLE, ZoneShape, ZoneShapes } from "./scene";
+
+// Live mode has no camera pictures yet (they come with the streaming gateway), so zones are drawn on
+// a plain labelled area and the live tab, which could only show a demo picture, is hidden.
+const HAS_PICTURES = config.apiMode === "mock";
 
 const KINDS = Object.keys(ZONE_KIND_LABEL) as ZoneKind[];
 const DIRECTION_LABEL: Record<LineDirection, string> = { in: "In only", out: "Out only", both: "Both directions" };
@@ -48,7 +53,19 @@ export function ruleSummary(z: Pick<Zone, "kind" | "direction">): string {
   }
 }
 
-/** UE-01, UE-02, UE-06, UE-08, SA-01, PD-05 (PID05): draw zones and lines on a camera snapshot. */
+/** The drawing area while there is no camera picture: a plain grid that says so. */
+function NoPicture() {
+  return (
+    <div className="absolute inset-0 bg-[#56626e] bg-[linear-gradient(rgb(255_255_255/0.08)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.08)_1px,transparent_1px)] bg-[size:10%_10%] p-4 text-on-video">
+      <p className="text-sm font-medium">No camera picture yet</p>
+      <p className="mt-1 max-w-sm text-xs">
+        This empty area stands for the full camera image. Draw where the zone would be in the camera&apos;s view.
+      </p>
+    </div>
+  );
+}
+
+/** UE-01, UE-02, UE-06, UE-08, SA-01, PD-05 (PID05): draw zones and lines on the camera image. */
 function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
   const queryClient = useQueryClient();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -212,10 +229,14 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
           <div
             tabIndex={0}
             onKeyDown={onKey}
-            aria-label={`Snapshot of ${camera.name}. ${hint}`}
+            aria-label={`${HAS_PICTURES ? "Snapshot of" : "Drawing area for"} ${camera.name}. ${hint}`}
             className={`relative aspect-video overflow-hidden rounded-[var(--radius-button)] bg-surface-sunken ${drawing ? "cursor-crosshair" : ""}`}
           >
-            <CameraScene cameraId={camera.id} stamp={camera.name} title={`Snapshot of ${camera.name} (generated placeholder)`} />
+            {HAS_PICTURES ? (
+              <CameraScene cameraId={camera.id} stamp={camera.name} title={`Snapshot of ${camera.name} (generated placeholder)`} />
+            ) : (
+              <NoPicture />
+            )}
             <svg
               ref={svgRef}
               viewBox={`0 0 ${W} ${H}`}
@@ -278,7 +299,7 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
         <Card>
           <h2 className="text-[15px] font-medium">Zone rules</h2>
           {!draft ? (
-            <p className="mt-3 text-sm text-text-muted">Select a zone on the image or in the list below, or add a new one.</p>
+            <p className="mt-3 text-sm text-text-muted">Select a drawn zone or one in the list below, or add a new one.</p>
           ) : (
             <form
               className="mt-4 space-y-4"
@@ -338,7 +359,7 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
         {zones.length === 0 ? (
           <div className="p-8 text-center text-sm text-text-muted">
             <p className="font-medium text-text">No zones yet</p>
-            <p className="mt-1">Without zones the camera still detects people and fire or smoke in the whole image.</p>
+            <p className="mt-1">Without zones, detection covers the whole image.</p>
             <Button className="mt-4" onClick={() => start()}>
               <Plus className="size-4" aria-hidden="true" />
               Draw your first zone
@@ -422,7 +443,7 @@ export function ZonesScreen() {
 
   return (
     <>
-      <PreviewHeader title="Zones" description="Mark the areas and lines that matter at each camera." />
+      <PageHeader title="Zones" description="Mark the areas and lines that matter at each camera." />
       {cameras.isError && <Alert tone="error">{errorMessage(cameras.error)}</Alert>}
       {cameras.isPending && <Skeleton className="aspect-video w-full max-w-4xl rounded-[var(--radius-card)]" />}
       {cameras.data?.length === 0 && (
@@ -442,15 +463,17 @@ export function ZonesScreen() {
                 </option>
               ))}
             </SelectField>
-            <PillTabs<View>
-              label="View"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "edit", label: "Edit on snapshot" },
-                { value: "live", label: "Live view with zones" },
-              ]}
-            />
+            {HAS_PICTURES && (
+              <PillTabs<View>
+                label="View"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "edit", label: "Edit on snapshot" },
+                  { value: "live", label: "Live view with zones" },
+                ]}
+              />
+            )}
           </div>
           {zones.isPending && <SkeletonRows rows={2} />}
           {zones.isError && <Alert tone="error">{errorMessage(zones.error)}</Alert>}

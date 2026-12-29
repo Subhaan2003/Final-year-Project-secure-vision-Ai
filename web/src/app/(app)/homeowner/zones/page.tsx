@@ -6,8 +6,7 @@ import { ZonesScreen } from "@/features/preview/zones";
 // Needs the browser-only session; see (app)/layout.tsx.
 export const instant = false;
 
-// Clickable UI prototype (mock data only).
-export const metadata: Metadata = { title: "Zones (preview) · Secure Vision AI" };
+export const metadata: Metadata = { title: "Zones · Secure Vision AI" };
 
 export default function ZonesPage() {
   return (

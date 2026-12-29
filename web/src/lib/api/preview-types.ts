@@ -1,6 +1,6 @@
 /**
- * API types for the clickable UI prototype (Sprints 3–6). These screens run
- * on the mock API only; the shapes are a proposal for the FastAPI backend.
+ * API types for the clickable UI prototype (Sprints 3–6). The backend has the
+ * zone and AI settings endpoints; the other shapes are a proposal for it.
  */
 
 /** The four AI features produce these event types (no other kinds exist). */
@@ -112,7 +112,8 @@ export interface ZoneRequest {
 }
 
 export type Sensitivity = "low" | "medium" | "high";
-export type PipelineStatus = "running" | "stopped" | "error";
+/** "running" and "error" only when a machine reports its AI status; none does yet. */
+export type PipelineStatus = "running" | "stopped" | "error" | "not_set_up";
 
 export interface CameraAiSettings {
   camera_id: string;
@@ -120,8 +121,8 @@ export interface CameraAiSettings {
   sensitivity: Sensitivity;
   /** SA-08: off by default. */
   face_obscured: boolean;
-  /** PD-06: reported by the on-premises machine. */
-  pipeline: { status: PipelineStatus; message: string; since: string };
+  /** PD-06. `since` is null when no machine reported it. */
+  pipeline: { status: PipelineStatus; message: string; since: string | null };
 }
 
 export type IncidentStatus = "open" | "under_review" | "closed";

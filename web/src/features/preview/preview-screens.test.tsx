@@ -28,8 +28,6 @@ describe("prototype pages", () => {
     ["Daily timeline", <DailyTimeline key="t" />],
     ["Notifications", <NotificationsList key="n" />],
     ["Notification settings", <NotificationSettingsScreen key="ns" />],
-    ["Zones", <ZonesScreen key="z" />],
-    ["AI settings", <AiSettingsScreen key="a" />],
     ["Analytics", <AnalyticsScreen key="an" />],
     ["Evidence retention", <RetentionScreen key="r" />],
   ])("%s shows only a small Preview chip, no developer notes", async (title, ui) => {
@@ -37,6 +35,15 @@ describe("prototype pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText("Preview")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/planned for Sprint|Demo data|mock|simulat/i);
+  });
+
+  it.each([
+    ["Zones", <ZonesScreen key="z" />],
+    ["AI settings", <AiSettingsScreen key="a" />],
+  ])("%s is a finished page without the Preview chip", async (title, ui) => {
+    await homeowner(ui);
+    expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(screen.queryByText("Preview")).not.toBeInTheDocument();
   });
 
   it("System health is labelled and shows each machine (DR-04)", async () => {
@@ -49,11 +56,13 @@ describe("prototype pages", () => {
 
   it("adds grouped preview menu items under the working ones, per role", () => {
     const homeownerItems = previewNavByRole.Homeowner.flatMap((g) => g.items.map((i) => i.href));
-    expect(homeownerItems).toEqual(expect.arrayContaining(["/homeowner/dashboard", "/homeowner/events", "/homeowner/zones"]));
+    expect(homeownerItems).toEqual(expect.arrayContaining(["/homeowner/dashboard", "/homeowner/events"]));
+    expect(homeownerItems).not.toContain("/homeowner/zones");
+    expect(homeownerItems).not.toContain("/homeowner/ai-settings");
     expect(homeownerItems.every((h) => h.startsWith("/homeowner/"))).toBe(true);
     expect(previewNavByRole.Administrator.flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin/system-health"]);
-    // The Sprint 1–2 menu is unchanged.
-    expect(navByRole.Homeowner.map((i) => i.label)).toEqual(["Live monitoring", "Cameras", "Properties"]);
+    // Finished pages are in the working menu.
+    expect(navByRole.Homeowner.map((i) => i.label)).toEqual(["Live monitoring", "Cameras", "Properties", "Zones", "AI settings"]);
   });
 });
 
@@ -129,6 +138,13 @@ describe("notifications and AI settings", () => {
     await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText(/Saved\. The on-premises machine/)).toBeInTheDocument();
     expect(preview().aiSettings.cam_front_gate).toEqual({ sensitivity: "high", face_obscured: true });
+  });
+
+  it("shows the AI as not set up, never as running (PD-06)", async () => {
+    await homeowner(<AiSettingsScreen />);
+    expect(await screen.findByText("Not set up")).toBeInTheDocument();
+    expect(screen.queryByText("Running")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Since/)).not.toBeInTheDocument();
   });
 
   it("does not offer the face-obscured indicator without suspicious activity", async () => {

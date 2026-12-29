@@ -26,6 +26,14 @@ export const errorReasonText: Record<CameraErrorReason, { title: string; help: s
     title: "Wrong password",
     help: "The camera rejected the username or password. Update the connection details.",
   },
+  machine_offline: {
+    title: "No report from the on-premises machine",
+    help: "The machine in your home has not reported for over 2 minutes, so the camera counts as offline. Check that the machine is on and connected to the internet.",
+  },
+  waiting_for_machine: {
+    title: "Waiting for the on-premises machine",
+    help: "The machine in your home has not checked this camera yet.",
+  },
 };
 
 /** How often camera screens refresh status from the API. */

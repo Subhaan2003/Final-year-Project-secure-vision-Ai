@@ -146,6 +146,7 @@ const pipeline: Record<PipelineStatus, [Tone, LucideIcon, string]> = {
   running: ["success", CircleCheck, "Running"],
   stopped: ["neutral", CircleDot, "Stopped"],
   error: ["danger", CircleX, "Error"],
+  not_set_up: ["neutral", CircleDot, "Not set up"],
 };
 
 export function PipelineBadge({ status }: { status: PipelineStatus }) {

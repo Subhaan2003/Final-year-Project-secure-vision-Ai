@@ -41,7 +41,7 @@ export function LiveView() {
         />
       </div>
       <div className="max-w-5xl">
-        <LivePlayer key={c.id} cameraId={c.id} name={c.name} location={c.location_label} privacy={c.privacy_mode} />
+        <LivePlayer key={c.id} cameraId={c.id} name={c.name} location={c.location_label} privacy={c.privacy_mode} reason={c.error_reason} />
         <p className="mt-3 text-xs text-text-muted">
           Video is streamed securely from your home. Your browser never receives the camera&apos;s address
           or password. Audio is off.
