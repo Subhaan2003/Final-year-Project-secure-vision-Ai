@@ -16,11 +16,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
     Text,
     false,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -230,7 +232,11 @@ class Camera(Base):
     location_label: Mapped[str | None] = mapped_column(String(40), default=None)
     # Reported by the on-premises machine (CM-04, CM-10).
     status: Mapped[str] = mapped_column(String(10), default="offline")
+    # Last time video was received.
     last_seen_at: Mapped[datetime | None] = _ts(nullable=True)
+    # Last time a machine reported anything about this camera. Status and reason are only valid
+    # for a short time after it: read them with cameras.current_status(), never directly.
+    last_report_at: Mapped[datetime | None] = _ts(nullable=True)
     error_reason: Mapped[str | None] = mapped_column(String(20), default=None)
     privacy_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _ts()
@@ -256,7 +262,8 @@ class CameraCredentials(Base):
 
 
 class AiSettings(Base):
-    """CM-05: the four AI switches. Entry and suspicious activity need person tracking."""
+    """CM-05: the four AI switches (entry and suspicious activity need person tracking), and
+    PD-04 / SA-08: sensitivity and the face-obscured indicator."""
 
     __tablename__ = "ai_settings"
     __table_args__ = (
@@ -264,6 +271,7 @@ class AiSettings(Base):
             "person_tracking or (not unauthorized_entry and not suspicious_activity)",
             name="needs_person_tracking",
         ),
+        CheckConstraint("sensitivity in ('low','medium','high')", name="sensitivity_valid"),
     )
 
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True)
@@ -271,6 +279,34 @@ class AiSettings(Base):
     unauthorized_entry: Mapped[bool] = mapped_column(Boolean, default=True)
     suspicious_activity: Mapped[bool] = mapped_column(Boolean, default=True)
     fire_smoke: Mapped[bool] = mapped_column(Boolean, default=True)
+    sensitivity: Mapped[str] = mapped_column(String(10), default="medium", server_default="medium")
+    face_obscured: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class Zone(Base):
+    """An area or boundary line drawn on one camera's image. Points are fractions (0-1) of the image."""
+
+    __tablename__ = "zones"
+    __table_args__ = (
+        CheckConstraint("kind in ('restricted','line','loitering','exclusion')", name="kind_valid"),
+        CheckConstraint(
+            "case when kind = 'line' then direction is not null and direction in ('in','out','both') "
+            "else direction is null end", name="direction_valid"),
+        CheckConstraint(
+            "case when kind = 'line' then jsonb_array_length(points) = 2 "
+            "else jsonb_array_length(points) between 3 and 20 end", name="points_count_valid"),
+        # Two requests at the same moment cannot both save the same name.
+        Index("uq_zones_camera_name", "camera_id", text("lower(name)"), unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(20))
+    points: Mapped[list[list[float]]] = mapped_column(JSONB)
+    direction: Mapped[str | None] = mapped_column(String(10), default=None)
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
 
 
 class CameraJob(Base):

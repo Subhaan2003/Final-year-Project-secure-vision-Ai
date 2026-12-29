@@ -16,19 +16,29 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.cameras import TEST_MESSAGES, apply_health, credentials_of, finish_job, parse_id, set_credentials
+from app.cameras import (
+    TEST_MESSAGES,
+    ai_features,
+    apply_health,
+    credentials_of,
+    face_obscured_on,
+    finish_job,
+    note_report,
+    parse_id,
+    set_credentials,
+)
 from app.config import get_settings
 from app.crypto import decrypt_camera_secret, hash_token
 from app.db import get_db
 from app.errors import ApiError, not_found
-from app.models import Camera, CameraJob, EvidenceFile, OnPremMachine
+from app.models import Camera, CameraJob, EvidenceFile, OnPremMachine, Zone
 from app.schemas import (
-    AiFeatures,
     JobResultRequest,
     MachineCamera,
     MachineCameraList,
     MachineJob,
     MachineJobList,
+    MachineZone,
     StatusReportRequest,
     StatusReportResponse,
     UploadUrlRequest,
@@ -69,17 +79,22 @@ def _machine_camera(db: Session, machine: OnPremMachine, camera_id: str) -> Came
 
 @router.get("/cameras", response_model=MachineCameraList)
 def machine_cameras(machine: Machine, db: Db) -> MachineCameraList:
-    """The cameras to watch, with their connection details and switches."""
+    """The cameras to watch, with their connection details, AI settings and zones."""
     items = []
-    for c in _cameras(db, machine):
+    cameras = _cameras(db, machine)
+    zones: dict[uuid.UUID, list[MachineZone]] = {}
+    for z in db.scalars(select(Zone).where(Zone.camera_id.in_([c.id for c in cameras]))
+                        .order_by(Zone.created_at, Zone.id)):
+        zones.setdefault(z.camera_id, []).append(
+            MachineZone(id=str(z.id), name=z.name, kind=z.kind, points=z.points, direction=z.direction))
+    for c in cameras:
         if c.credentials is None:
             continue
         url, user, pw = credentials_of(c)
-        ai = c.ai
         items.append(MachineCamera(
             id=str(c.id), name=c.name, privacy_mode=c.privacy_mode, rtsp_url=url, username=user, password=pw,
-            ai_features=AiFeatures(person_tracking=ai.person_tracking, unauthorized_entry=ai.unauthorized_entry,
-                                   suspicious_activity=ai.suspicious_activity, fire_smoke=ai.fire_smoke),
+            ai_features=ai_features(c.ai), sensitivity=c.ai.sensitivity, face_obscured=face_obscured_on(c.ai),
+            zones=zones.get(c.id, []),
         ))
     db.commit()
     return MachineCameraList(items=items)
@@ -142,6 +157,8 @@ def job_result(machine: Machine, db: Db, job_id: str, body: JobResultRequest) ->
             camera.updated_at = clock.now()
             db.add(CameraJob(camera_id=camera.id, kind="test", status="success", message=TEST_MESSAGES["ok"],
                              completed_at=clock.now()))
+        else:  # the new details failed; that says nothing about the camera with its current details
+            note_report(camera)
     else:
         apply_health(camera, body.health)
     finish_job(job, "success" if ok else "failed", TEST_MESSAGES[body.health])

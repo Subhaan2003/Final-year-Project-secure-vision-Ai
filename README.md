@@ -40,6 +40,7 @@ public sign-up). A **Homeowner** manages their own properties and cameras.
 | Secure sign-in | Login with optional two-factor authentication (2FA), account lock after 5 failed attempts, password reset by email link | Done (emails are captured by default; SMTP sending can be turned on) |
 | Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done (camera status and tests are simulated until the on-premises machine exists) |
 | Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
+| Zones and AI settings | Draw zones and boundary lines per camera; sensitivity, AI switches and the face-obscured indicator | Done: saved on the server and sent to the on-premises machine. Zones are drawn on an empty area until camera pictures exist, and nothing is detected until the AI is built |
 | Events and incidents | Review potential detections, group them into incidents, dashboard and analytics | Clickable preview on demo data |
 | AI detection | The four AI features below | Planned |
 
