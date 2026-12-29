@@ -5,7 +5,7 @@ Final Year Project, BSSE, University of Management and Technology (UMT).
 
 ## Live demo
 
-**[final-year-project-secure-vision-ai.vercel.app](https://final-year-project-secure-vision-ai.vercel.app/)**
+**[final-year-project-secure-vision-ai.vercel.app]([https://final-year-project-secure-vision-ai.vercel.app/](https://securevision-web.proudforest-0b7f8fa3.uaenorth.azurecontainerapps.io/login))**
 
 The online demo runs on **demo data** inside your browser: there are no real cameras and no
 real video (live feeds show a test picture tagged "Demo video"). Nothing you change affects
