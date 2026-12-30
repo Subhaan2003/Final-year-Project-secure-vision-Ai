@@ -11,7 +11,8 @@ import { Card } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { textLink } from "@/components/ui/link-styles";
 import { LoadingState } from "@/components/ui/spinner";
-import { eventsApi, incidentsApi } from "@/lib/api/endpoints/preview";
+import { eventsApi } from "@/lib/api/endpoints/events";
+import { incidentsApi } from "@/lib/api/endpoints/preview";
 import { ApiError } from "@/lib/api/errors";
 import {
   EVENT_LABELS,
@@ -19,10 +20,11 @@ import {
   type SecurityEvent,
   type Severity,
 } from "@/lib/api/preview-types";
+import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
-import { PreviewChip, ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
-import { previewZonesQuery } from "./queries";
-import { EventMedia } from "./scene";
+import { ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
+import { EventEvidence, SimulatedTag } from "./evidence";
+import { zonesQuery } from "./queries";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -134,6 +136,9 @@ function ReviewPanel({ event }: { event: SecurityEvent }) {
   );
 }
 
+/** Incidents have no backend yet, so a real event cannot start one. */
+const HAS_INCIDENTS = config.apiMode === "mock";
+
 /** IM-01: start an incident from this event. */
 function CreateIncident({ event }: { event: SecurityEvent }) {
   const router = useRouter();
@@ -206,14 +211,16 @@ function CreateIncident({ event }: { event: SecurityEvent }) {
 export function EventDetail() {
   const { id } = useParams<{ id: string }>();
   const event = useQuery({ queryKey: ["events", id], queryFn: () => eventsApi.get(id) });
-  const zones = useQuery({ ...previewZonesQuery(event.data?.camera_id), enabled: Boolean(event.data?.zone_id) });
+  const zones = useQuery({
+    ...zonesQuery(event.data?.camera_id ?? undefined),
+    enabled: Boolean(event.data?.camera_id && event.data.zone_id),
+  });
 
   if (event.isPending) return <LoadingState />;
   if (event.isError) {
     const missing = event.error instanceof ApiError && event.error.status === 404;
     return (
       <Alert tone="error" title={missing ? "Event not found" : errorMessage(event.error)}>
-        {missing && "It may have been deleted at the end of the retention period. "}
         <Link href="/homeowner/events" className="font-medium underline">
           Back to events
         </Link>
@@ -236,7 +243,7 @@ export function EventDetail() {
               <h1 className="text-2xl font-semibold tracking-tight text-text">
                 <span className="font-mono">{e.id}</span> / {EVENT_LABELS[e.type]}
               </h1>
-              <PreviewChip />
+              {e.simulated && <SimulatedTag />}
             </div>
             <p className="mt-1 text-sm text-text-muted">Review the evidence before taking action.</p>
           </div>
@@ -247,13 +254,16 @@ export function EventDetail() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card>
           <h2 className="mb-4 text-[15px] font-medium">Snapshot and clip</h2>
-          <EventMedia event={e} zone={zone} />
+          <EventEvidence event={e} zone={zone} />
         </Card>
         <Card>
           <h2 className="text-[15px] font-medium">Event context</h2>
           <dl className="mt-4 space-y-4">
             <Fact label="Property">{e.property_name}</Fact>
-            <Fact label="Camera">{e.camera_name}</Fact>
+            <Fact label="Camera">
+              {e.camera_name}
+              {e.camera_id === null && <span className="text-text-muted"> (removed)</span>}
+            </Fact>
             <Fact label="Detected at">
               <span className="font-mono tabular-nums">{formatDateTime(e.occurred_at)}</span>
             </Fact>
@@ -273,10 +283,12 @@ export function EventDetail() {
           <h2 className="mb-4 text-[15px] font-medium">Your review, your decision</h2>
           <ReviewPanel key={`${e.id}-${e.review.status}`} event={e} />
         </Card>
-        <Card>
-          <h2 className="mb-4 text-[15px] font-medium">Incident</h2>
-          <CreateIncident event={e} />
-        </Card>
+        {HAS_INCIDENTS && (
+          <Card>
+            <h2 className="mb-4 text-[15px] font-medium">Incident</h2>
+            <CreateIncident event={e} />
+          </Card>
+        )}
       </div>
     </>
   );

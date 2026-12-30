@@ -1,6 +1,7 @@
 /**
- * API types for the clickable UI prototype (Sprints 3–6). The backend has the
- * zone and AI settings endpoints; the other shapes are a proposal for it.
+ * API types for zones, AI settings and events, which the backend has, and for
+ * the preview pages (incidents, notifications, reports, system health), whose
+ * shapes are a proposal for it.
  */
 
 /** The four AI features produce these event types (no other kinds exist). */
@@ -46,7 +47,8 @@ export type ReviewStatus = "unreviewed" | "confirmed" | "false_alarm";
 export interface SecurityEvent {
   id: string;
   type: EventType;
-  camera_id: string;
+  /** null: the camera was removed. Its name, and the zone's, are the ones at the time of the event. */
+  camera_id: string | null;
   camera_name: string;
   property_name: string;
   zone_id: string | null;
@@ -56,8 +58,11 @@ export interface SecurityEvent {
   confidence: number;
   /** SA-06: how long the person stayed (loitering events only). */
   loitering_seconds: number | null;
-  /** Evidence: a still snapshot or a short clip. */
-  media: { kind: "snapshot" } | { kind: "clip"; seconds: number };
+  /** Evidence: a still snapshot, a short clip or nothing. `evidence_id` is null once the file is deleted. */
+  media:
+    | { kind: "none" }
+    | { kind: "snapshot"; evidence_id: string | null }
+    | { kind: "clip"; seconds: number; evidence_id: string | null };
   review: {
     status: ReviewStatus;
     reason: string | null;
@@ -65,6 +70,8 @@ export interface SecurityEvent {
     reviewed_at: string | null;
   };
   incident_id: string | null;
+  /** Test data from the simulator, not a real detection. */
+  simulated: boolean;
 }
 
 export interface EventQuery {

@@ -229,6 +229,13 @@ export const cameraHandlers = [
     const camera = findOwnCamera(owner, params.id);
     if (!camera) return notFound();
     getDb().cameras = getDb().cameras.filter((c) => c !== camera);
+    // Its events stay; their snapshots and clips are deleted.
+    for (const e of getDb().preview?.events ?? []) {
+      if (e.camera_id !== camera.id) continue;
+      e.camera_id = null;
+      e.zone_id = null;
+      if (e.media.kind !== "none") e.media = { ...e.media, evidence_id: null };
+    }
     saveDb();
     return new HttpResponse(null, { status: 204 });
   }),

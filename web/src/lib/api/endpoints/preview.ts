@@ -5,17 +5,14 @@ import type { Page } from "@/lib/api/types";
 import type {
   Analytics,
   AppNotification,
-  EventQuery,
   Incident,
   IncidentQuery,
   IncidentStatus,
   NotificationSettings,
   RetentionInfo,
-  ReviewRequest,
   SecurityEvent,
   Severity,
   SystemHealth,
-  Zone,
 } from "@/lib/api/preview-types";
 
 const enc = encodeURIComponent;
@@ -39,20 +36,9 @@ function createPreviewClient(): ApiClient {
 
 const api = createPreviewClient();
 
-/**
- * The zones that belong to the demo events (names and shapes on the event pages).
- * The Zones page uses the real API: see ./zones.
- */
-export const previewZonesApi = {
-  list: (cameraId?: string) =>
-    api.get<{ items: Zone[] }>("/zones", { query: { camera_id: cameraId } }).then((r) => r.items),
-};
-
-/** PROTOTYPE (Sprints 3–6): endpoints behind the preview screens (no backend yet). */
-export const eventsApi = {
-  list: (q: EventQuery = {}) => api.get<Page<SecurityEvent>>("/events", { query: { ...q } }),
+/** The demo event behind a demo incident. The Events pages use the real API: see ./events. */
+export const previewEventsApi = {
   get: (id: string) => api.get<SecurityEvent>(`/events/${enc(id)}`),
-  review: (id: string, body: ReviewRequest) => api.post<SecurityEvent>(`/events/${enc(id)}/review`, body),
 };
 
 export const incidentsApi = {

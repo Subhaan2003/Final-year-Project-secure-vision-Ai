@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import install_error_handlers
-from app.routers import admin, auth, cameras, evidence, machine, me, properties, zones
+from app.routers import admin, auth, cameras, events, evidence, machine, me, properties, zones
 from app.schemas import Health
 
 API_PREFIX = "/api/v1"
@@ -44,7 +44,7 @@ def create_app() -> FastAPI:
     def health() -> Health:
         return Health()
 
-    for module in (auth, me, admin, properties, cameras, zones, machine, evidence):
+    for module in (auth, me, admin, properties, cameras, zones, events, machine, evidence):
         api.include_router(module.router)
     app.include_router(api)
 

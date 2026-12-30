@@ -60,6 +60,17 @@ def own_camera(db: Session, owner: Profile, camera_id: str) -> Camera:
     return camera
 
 
+def own_zone(db: Session, owner: Profile, zone_id: str) -> Zone:
+    key = parse_id(zone_id)
+    zone = db.scalar(
+        select(Zone).join(Camera, Camera.id == Zone.camera_id).join(Property, Property.id == Camera.property_id)
+        .where(Zone.id == key, Property.owner_id == owner.id)
+    ) if key else None
+    if zone is None:
+        raise not_found()
+    return zone
+
+
 def set_credentials(camera: Camera, rtsp_url: str, username: str, password: str) -> None:
     values = {
         "rtsp_url_enc": encrypt_camera_secret(rtsp_url),

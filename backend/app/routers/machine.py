@@ -11,7 +11,7 @@ The real machine does not exist yet; `scripts/onprem_simulator.py` stands in for
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,11 +31,14 @@ from app.config import get_settings
 from app.crypto import decrypt_camera_secret, hash_token
 from app.db import get_db
 from app.errors import ApiError, not_found
+from app.events import camera_not_found, event_label, privacy_mode_on, save_event
 from app.models import Camera, CameraJob, EvidenceFile, OnPremMachine, Zone
 from app.schemas import (
     JobResultRequest,
     MachineCamera,
     MachineCameraList,
+    MachineEventRequest,
+    MachineEventResponse,
     MachineJob,
     MachineJobList,
     MachineZone,
@@ -73,7 +76,7 @@ def _machine_camera(db: Session, machine: OnPremMachine, camera_id: str) -> Came
     key = parse_id(camera_id)
     camera = db.get(Camera, key) if key else None
     if camera is None or camera.property_id != machine.property_id:
-        raise not_found()
+        raise camera_not_found()
     return camera
 
 
@@ -169,6 +172,8 @@ def job_result(machine: Machine, db: Db, job_id: str, body: JobResultRequest) ->
 def evidence_upload_url(machine: Machine, db: Db, supabase: Supa, body: UploadUrlRequest) -> UploadUrlResponse:
     """A one-time signed URL to upload one snapshot or clip into the PRIVATE "evidence" bucket."""
     camera = _machine_camera(db, machine, body.camera_id)
+    if camera.privacy_mode:
+        raise privacy_mode_on()
     ext = {"image/jpeg": "jpg", "image/png": "png", "video/mp4": "mp4"}[body.content_type]
     evidence_id = uuid.uuid4()
     now = clock.now()
@@ -181,3 +186,22 @@ def evidence_upload_url(machine: Machine, db: Db, supabase: Supa, body: UploadUr
                         content_type=body.content_type, captured_at=now))
     db.commit()
     return UploadUrlResponse(evidence_id=str(evidence_id), path=path, upload_url=url)
+
+
+@router.post("/events", response_model=MachineEventResponse, status_code=201, responses={
+    200: {"model": MachineEventResponse, "description": "Already saved by an earlier request (`duplicate` is true)"},
+    404: {"description": "Drop the event. CAMERA_NOT_FOUND"},
+    409: {"description": "Drop the event. PRIVACY_MODE, FEATURE_OFF"},
+    422: {"description": "Drop the event. EVENT_IN_FUTURE, EVENT_TOO_OLD, ZONE_NOT_FOUND, ZONE_MISMATCH, "
+                         "EVIDENCE_NOT_FOUND, VALIDATION_ERROR"},
+    401: {"description": "Keep the event and fix the machine token. UNAUTHORIZED"},
+    503: {"description": "Keep the event and send it again later, with the same event_id. SERVER_ERROR"},
+})
+def report_event(machine: Machine, db: Db, response: Response, body: MachineEventRequest) -> MachineEventResponse:
+    """One detection. Send it again with the same `event_id` after no answer or any 5xx answer: it is
+    never saved twice."""
+    event, duplicate = save_event(db, machine, body)
+    db.commit()
+    if duplicate:
+        response.status_code = 200
+    return MachineEventResponse(id=event_label(event), duplicate=duplicate)

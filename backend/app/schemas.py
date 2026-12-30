@@ -5,11 +5,12 @@ Security rule: no response model contains an RTSP URL or camera credentials.
 """
 
 import re
+import uuid
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import BaseModel, BeforeValidator, ConfigDict
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
 
 # ---------------------------------------------------------------------------
 # Field rules (same messages as the web forms)
@@ -528,6 +529,75 @@ class PrivacyRequest(BaseModel):
     enabled: Any = None
 
 
+# ---------------------------------------------------------------------------
+# Events and their review
+# ---------------------------------------------------------------------------
+
+EventType = Literal["person", "zone_entry", "line_crossing", "loitering", "face_obscured", "fire_smoke"]
+
+
+class NoMedia(BaseModel):
+    """The machine sent no snapshot or clip with this event."""
+
+    kind: Literal["none"] = "none"
+
+
+class SnapshotMedia(BaseModel):
+    kind: Literal["snapshot"] = "snapshot"
+    # null: the file was deleted (retention period, or its camera was removed).
+    evidence_id: str | None
+
+
+class ClipMedia(BaseModel):
+    kind: Literal["clip"] = "clip"
+    seconds: int
+    evidence_id: str | None
+
+
+class EventReview(BaseModel):
+    status: Literal["unreviewed", "confirmed", "false_alarm"]
+    reason: str | None
+    note: str | None
+    reviewed_at: str | None
+
+
+class EventOut(BaseModel):
+    id: str
+    type: EventType
+    # null: the camera was removed. Its name, and the zone's, are the ones at the time of the event.
+    camera_id: str | None
+    camera_name: str
+    property_name: str
+    zone_id: str | None
+    zone_name: str | None
+    occurred_at: str
+    confidence: float
+    loitering_seconds: int | None
+    media: Annotated[NoMedia | SnapshotMedia | ClipMedia, Field(discriminator="kind")]
+    review: EventReview
+    incident_id: str | None
+    simulated: bool
+
+
+class EventPage(BaseModel):
+    items: list[EventOut]
+    total: int
+    page: int
+    page_size: int
+
+
+def review_note(value: Any) -> str:
+    return _length(_text(value).strip(), 0, 500, "", "Use 500 characters or fewer.")
+
+
+class ReviewRequest(Strict):
+    status: Annotated[Literal["confirmed", "false_alarm"], BeforeValidator(
+        _choice("Choose confirm or false alarm.", "confirmed", "false_alarm"))]
+    # Checked for false alarms only; the allowed reasons depend on the event type.
+    reason: str | None = None
+    note: Annotated[str, BeforeValidator(review_note)] = ""
+
+
 class StreamSession(BaseModel):
     token: str
     expires_in: int
@@ -621,7 +691,44 @@ class UploadUrlResponse(BaseModel):
     upload_url: str
 
 
+class MachineEventRequest(Strict):
+    """One detection. `event_id` is made by the machine and stays the same when it sends the event again."""
+
+    event_id: uuid.UUID
+    type: EventType
+    camera_id: str
+    # When it happened (with a time zone), not when it was sent.
+    occurred_at: AwareDatetime
+    confidence: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    # Needed for zone_entry, line_crossing and loitering; not allowed for the others.
+    zone_id: str | None = None
+    # Needed for loitering; not allowed for the others.
+    loitering_seconds: Annotated[int, Field(ge=60, le=86_400)] | None = None
+    # From POST /machine/evidence/upload-url. `clip_seconds` is needed for clips only.
+    evidence_id: str | None = None
+    clip_seconds: Annotated[int, Field(ge=1, le=300)] | None = None
+    # Test data from the simulator. The web app labels it.
+    simulated: bool = False
+
+
+class MachineEventResponse(BaseModel):
+    id: str
+    # True: this event was already saved by an earlier request.
+    duplicate: bool
+
+
 class ViewUrlResponse(BaseModel):
     url: str
     expires_in: int
     expires_at: str
+
+
+class EvidenceUrl(BaseModel):
+    evidence_id: str
+    # null: the file was registered but never uploaded.
+    url: str | None
+
+
+class ViewUrlsResponse(BaseModel):
+    items: list[EvidenceUrl]
+    expires_in: int

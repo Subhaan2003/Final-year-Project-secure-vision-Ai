@@ -16,6 +16,7 @@ import { SkeletonRows } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { notificationsApi } from "@/lib/api/endpoints/preview";
 import { EVENT_TYPES, type AppNotification, type EventType, type NotificationSettings } from "@/lib/api/preview-types";
+import { config } from "@/lib/config";
 import { errorMessage } from "@/lib/format";
 import { EVENT_ICONS, EVENT_SHORT, PreviewHeader } from "./common";
 import { camerasQuery } from "./queries";
@@ -42,7 +43,8 @@ export function NotificationsList() {
 
   function open(n: AppNotification) {
     if (!n.read) setRead.mutate({ id: n.id, read: true });
-    if (n.event_id) router.push(`/homeowner/events/${n.event_id}`);
+    // Live mode: demo notifications, and the same number can be one of the real events.
+    if (n.event_id && config.apiMode === "mock") router.push(`/homeowner/events/${n.event_id}`);
   }
 
   const unread = list.data?.unread ?? 0;

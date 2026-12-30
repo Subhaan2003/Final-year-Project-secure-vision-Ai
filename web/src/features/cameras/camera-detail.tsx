@@ -232,7 +232,8 @@ export function CameraDetail() {
         <Card>
           <h2 className="text-lg font-semibold">Remove camera</h2>
           <p className="mt-1 text-sm text-text-muted">
-            The camera is removed from your account and its stored connection details are deleted.
+            The camera is removed from your account and its stored connection details, zones, snapshots and
+            clips are deleted. Past events stay in your event history.
           </p>
           <Button variant="danger" className="mt-4" onClick={() => setConfirmRemove(true)}>
             Remove camera
@@ -249,7 +250,7 @@ export function CameraDetail() {
         onConfirm={() => remove.mutate()}
         onCancel={() => setConfirmRemove(false)}
       >
-        This cannot be undone. You can add the camera again later.
+        Its zones, snapshots and clips are deleted. This cannot be undone. You can add the camera again later.
       </ConfirmDialog>
     </>
   );

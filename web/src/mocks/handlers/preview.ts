@@ -517,9 +517,10 @@ const insightHandlers = [
         bucket.by_type[e.type]++;
       }
       byType[e.type]++;
-      const c = byCamera.get(e.camera_id) ?? { camera_id: e.camera_id, camera_name: e.camera_name, count: 0 };
+      const key = e.camera_id ?? `removed:${e.camera_name}`;
+      const c = byCamera.get(key) ?? { camera_id: key, camera_name: e.camera_name, count: 0 };
       c.count++;
-      byCamera.set(e.camera_id, c);
+      byCamera.set(key, c);
       review[e.review.status]++;
     }
     return HttpResponse.json<Analytics>({

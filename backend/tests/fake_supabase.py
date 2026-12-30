@@ -194,6 +194,11 @@ class FakeSupabase(SupabaseClient):
             raise SupabaseError(400, "not_found")
         return f"https://fake.supabase.co/storage/v1/object/sign/{bucket}/{path}?token=view-{expires_in}"
 
+    def storage_signed_urls(self, bucket: str, paths: list[str], expires_in: int) -> dict[str, str]:
+        self._check("storage_signed_urls")
+        return {p: f"https://fake.supabase.co/storage/v1/object/sign/{bucket}/{p}?token=view-{expires_in}"
+                for p in paths if p in self.objects}
+
     def storage_remove(self, bucket: str, paths: list[str]) -> None:
         self._check("storage_remove")
         self.objects.difference_update(paths)
