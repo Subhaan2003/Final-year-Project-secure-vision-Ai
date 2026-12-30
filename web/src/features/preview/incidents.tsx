@@ -14,7 +14,7 @@ import { LoadingState, SkeletonRows } from "@/components/ui/spinner";
 import { eventsApi } from "@/lib/api/endpoints/events";
 import { incidentsApi } from "@/lib/api/endpoints/incidents";
 import { ApiError } from "@/lib/api/errors";
-import { EVENT_LABELS, type Incident, type IncidentQuery, type IncidentStatus, type Severity } from "@/lib/api/preview-types";
+import { EVENT_LABELS, type Incident, type IncidentQuery, type IncidentStatus, type SecurityEvent, type Severity } from "@/lib/api/preview-types";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
 import {
   INCIDENT_STATUS_LABEL,
@@ -26,7 +26,7 @@ import {
   shortDate,
   timeOfDay,
 } from "./common";
-import { EvidenceThumb, SimulatedTag, useThumbLinks } from "./evidence";
+import { EvidenceDeleteDate, EvidenceThumb, SimulatedTag, useThumbLinks } from "./evidence";
 
 type Period = "7" | "30" | "all";
 
@@ -186,6 +186,15 @@ function ReasonForm({
   );
 }
 
+/** When the linked snapshot or clip will be deleted, or that it already is. */
+function EvidenceNote({ event, uploaded }: { event: SecurityEvent; uploaded: boolean }) {
+  if (event.media.kind === "none") return null;
+  if (event.media.evidence_id === null) {
+    return <p className="text-xs text-text-muted">The evidence was deleted. The incident keeps its notes and history.</p>;
+  }
+  return uploaded ? <EvidenceDeleteDate event={event} /> : null;
+}
+
 /** IM-02, IM-03, IM-07, IM-08: status changes, escalation, reopen with a reason, notes, timeline. */
 export function IncidentDetail() {
   const { id } = useParams<{ id: string }>();
@@ -236,6 +245,8 @@ export function IncidentDetail() {
   }
   const i = incident.data;
   const closed = i.status === "closed";
+  const media = event.data?.media;
+  const evidenceId = media && media.kind !== "none" ? media.evidence_id : null;
   const noteError = apiFieldErrors(addNote.error).text;
 
   return (
@@ -321,7 +332,7 @@ export function IncidentDetail() {
             <span className="w-40 [&>span]:w-40">
               <EvidenceThumb
                 event={event.data}
-                link={event.data.media.kind === "none" ? null : thumbs[event.data.media.evidence_id ?? ""]}
+                link={evidenceId ? thumbs[evidenceId] : null}
               />
             </span>
             <div className="min-w-0 space-y-1 text-sm">
@@ -340,14 +351,11 @@ export function IncidentDetail() {
                   ? `The event was later marked as a ${falseLabel(event.data.type).toLowerCase()}. The incident and its history stay.`
                   : "An incident does not confirm a detection."}
               </p>
+              <EvidenceNote event={event.data} uploaded={thumbs[evidenceId ?? ""] !== null} />
             </div>
           </div>
         ) : event.isError ? (
-          event.error instanceof ApiError && event.error.status === 404 ? (
-            <p className="text-sm text-text-muted">The linked evidence was deleted at the end of the retention period.</p>
-          ) : (
-            <Alert tone="error">{errorMessage(event.error)}</Alert>
-          )
+          <Alert tone="error">{errorMessage(event.error)}</Alert>
         ) : (
           <SkeletonRows rows={1} />
         )}

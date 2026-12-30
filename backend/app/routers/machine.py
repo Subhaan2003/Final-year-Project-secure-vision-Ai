@@ -115,6 +115,8 @@ def report_status(machine: Machine, db: Db, body: StatusReportRequest) -> Status
             continue
         apply_health(camera, report.health)
         updated += 1
+    if body.software_version is not None:
+        machine.software_version = body.software_version
     db.commit()
     return StatusReportResponse(updated=updated, ignored=len(body.cameras) - updated)
 

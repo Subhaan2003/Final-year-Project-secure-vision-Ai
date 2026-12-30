@@ -1,18 +1,32 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Database, HardDrive, Server } from "lucide-react";
+import { Archive, Database, HardDrive, Server } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Card, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
+import { Card, PageHeader, tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Skeleton } from "@/components/ui/spinner";
-import { insightsApi } from "@/lib/api/endpoints/preview";
+import { insightsApi } from "@/lib/api/endpoints/insights";
 import type { HealthState } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
-import { HealthBadge, PreviewHeader } from "./common";
+import { HealthBadge } from "./common";
 
-function ServiceCard({ icon, title, state, children }: { icon: ReactNode; title: string; state: HealthState; children: ReactNode }) {
+function ServiceCard({
+  icon,
+  title,
+  state,
+  stateLabel,
+  message,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  state: HealthState;
+  stateLabel?: string;
+  message?: string | null;
+  children: ReactNode;
+}) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
@@ -20,9 +34,10 @@ function ServiceCard({ icon, title, state, children }: { icon: ReactNode; title:
           {icon}
           {title}
         </h2>
-        <HealthBadge state={state} />
+        <HealthBadge state={state} label={stateLabel} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">{children}</dl>
+      {message && <p className="mt-3 text-xs text-text">{message}</p>}
     </Card>
   );
 }
@@ -34,17 +49,32 @@ const Item = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-/** DR-04 (Administrator): backend API, database and each on-premises processing machine. */
+const REFRESH_MS = 15_000;
+const NotReported = () => <span className="font-sans text-text-muted">Not reported</span>;
+
+/** DR-04 (Administrator): API, database, daily cleanup and each on-premises machine. Measured values only. */
 export function SystemHealthScreen() {
-  const health = useQuery({ queryKey: ["system-health"], queryFn: insightsApi.systemHealth, refetchInterval: 15_000 });
+  const health = useQuery({ queryKey: ["system-health"], queryFn: insightsApi.systemHealth, refetchInterval: REFRESH_MS, staleTime: 0 });
+  // Its own request, so it also says something when the database is down.
+  const ping = useQuery({
+    queryKey: ["api-ping"],
+    queryFn: ({ signal }) => insightsApi.pingApi(signal),
+    refetchInterval: REFRESH_MS,
+    staleTime: 0,
+  });
   const h = health.data;
   return (
     <>
-      <PreviewHeader
+      <PageHeader
         title="System health"
-        description="Status of the cloud services and the machines in each home. Video never reaches the cloud."
+        description="Status of the cloud services and of the machines in each home."
       />
-      {health.isError && <Alert tone="error">{errorMessage(health.error)}</Alert>}
+      {health.isError && (
+        <Alert tone="error" className="mb-4">
+          {errorMessage(health.error)}
+          {ping.data !== undefined && !ping.isError && ` The application server itself answers (${ping.data} ms).`}
+        </Alert>
+      )}
       {health.isPending && (
         <div role="status" className="grid gap-4 md:grid-cols-2">
           <span className="sr-only">Loading…</span>
@@ -54,16 +84,42 @@ export function SystemHealthScreen() {
       )}
       {h && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
-            <ServiceCard icon={<Server className="size-[18px] text-text-muted" aria-hidden="true" />} title="Application server" state={h.api.state}>
-              <Item label="Response time">{h.api.response_ms} ms</Item>
-              <Item label="Version">{h.api.version}</Item>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <ServiceCard
+              icon={<Server className="size-[18px] text-text-muted" aria-hidden="true" />}
+              title="Application server"
+              state={ping.isError ? "down" : ping.data === undefined ? "unknown" : "healthy"}
+              stateLabel={ping.isPending ? "Checking…" : undefined}
+            >
+              <Item label="Answer time to this browser">{ping.data === undefined || ping.isError ? "–" : `${ping.data} ms`}</Item>
+              <Item label="Version">{h.api_version}</Item>
             </ServiceCard>
             <ServiceCard icon={<Database className="size-[18px] text-text-muted" aria-hidden="true" />} title="Database" state={h.database.state}>
               <Item label="Response time">{h.database.response_ms} ms</Item>
               <Item label="Connections">
                 {h.database.connections} / {h.database.max_connections}
               </Item>
+            </ServiceCard>
+            <ServiceCard
+              icon={<Archive className="size-[18px] text-text-muted" aria-hidden="true" />}
+              title="Daily evidence cleanup"
+              state={h.cleanup.state}
+              stateLabel={!h.cleanup.enabled ? "Off" : h.cleanup.last_run_at === null ? "Never run" : undefined}
+              message={h.cleanup.message}
+            >
+              <Item label="Last run">
+                {h.cleanup.last_run_at ? <RelativeTime iso={h.cleanup.last_run_at} /> : <span className="font-sans text-text-muted">Never</span>}
+              </Item>
+              <Item label="Files deleted then">{h.cleanup.files_deleted ?? "–"}</Item>
+              {h.cleanup.last_success_at !== h.cleanup.last_run_at && (
+                <Item label="Last success">
+                  {h.cleanup.last_success_at ? (
+                    <RelativeTime iso={h.cleanup.last_success_at} />
+                  ) : (
+                    <span className="font-sans text-text-muted">Never</span>
+                  )}
+                </Item>
+              )}
             </ServiceCard>
           </div>
 
@@ -82,8 +138,8 @@ export function SystemHealthScreen() {
                       <th scope="col" className={thClass}>Machine</th>
                       <th scope="col" className={thClass}>Homeowner</th>
                       <th scope="col" className={thClass}>Status</th>
-                      <th scope="col" className={thClass}>Last heartbeat</th>
-                      <th scope="col" className={thClass}>Cameras streaming</th>
+                      <th scope="col" className={thClass}>Last contact</th>
+                      <th scope="col" className={thClass}>Cameras online</th>
                       <th scope="col" className={thClass}>Version</th>
                     </tr>
                   </thead>
@@ -97,15 +153,15 @@ export function SystemHealthScreen() {
                         </td>
                         <td className={`${tdClass} text-text-muted`}>{m.owner_name}</td>
                         <td className={tdClass}>
-                          <HealthBadge state={m.state} />
+                          <HealthBadge state={m.state} label={m.last_contact_at === null ? "Never seen" : undefined} />
                         </td>
                         <td className={`${tdClass} text-text-muted`}>
-                          <RelativeTime iso={m.last_heartbeat_at} />
+                          {m.last_contact_at ? <RelativeTime iso={m.last_contact_at} /> : "Never"}
                         </td>
                         <td className={`${tdClass} font-mono`}>
-                          {m.cameras_streaming} / {m.cameras_total}
+                          {m.cameras_online} / {m.cameras_total}
                         </td>
-                        <td className={`${tdClass} font-mono text-text-muted`}>{m.software_version}</td>
+                        <td className={`${tdClass} font-mono text-text-muted`}>{m.software_version ?? <NotReported />}</td>
                       </tr>
                     ))}
                   </tbody>

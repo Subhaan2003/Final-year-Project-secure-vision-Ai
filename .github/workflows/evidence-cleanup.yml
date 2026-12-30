@@ -1,0 +1,59 @@
+name: Evidence cleanup
+
+# Once a day: asks the API to delete snapshots and clips older than the retention period.
+# It only calls the API; it has no access to the database or to Storage.
+# Never add a pull request trigger here: this workflow uses a secret.
+on:
+  schedule:
+    - cron: "17 21 * * *" # UTC, so 02:17 in Pakistan. GitHub can start it later.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: evidence-cleanup
+
+jobs:
+  cleanup:
+    name: Delete old evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call the cleanup endpoint
+        shell: bash
+        env:
+          API_URL: ${{ vars.AZURE_API_URL }}
+          MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
+        run: |
+          if [[ "$API_URL" != https://* ]]; then
+            echo "::error::The repository variable AZURE_API_URL is missing or does not start with https://."
+            exit 1
+          fi
+          if [[ -z "$MAINTENANCE_TOKEN" ]]; then
+            echo "::error::The repository secret MAINTENANCE_TOKEN is missing. Add it in GitHub: Settings > Secrets and variables > Actions > Secrets."
+            exit 1
+          fi
+
+          # The API may need a moment to start, so try up to 3 times. Running it twice does no harm.
+          for attempt in 1 2 3; do
+            # The token goes in through standard input, so it is not part of the command.
+            code="$(printf 'Authorization: Bearer %s' "$MAINTENANCE_TOKEN" | curl -sS -o answer.json \
+              -w '%{http_code}' --max-time 240 -X POST -H @- "${API_URL%/}/api/v1/maintenance/evidence-cleanup")" || true
+            echo "Attempt $attempt: HTTP $code"
+            if [[ "$code" == 200 ]]; then
+              echo "Files deleted: $(jq -r '.files_deleted' answer.json)"
+              exit 0
+            fi
+            # Trying again does not help when the token or the address is wrong.
+            if [[ "$code" == 4* ]]; then break; fi
+            if [[ "$attempt" != 3 ]]; then sleep "${RETRY_SECONDS:-30}"; fi
+          done
+
+          case "$code" in
+            401) hint="the token in GitHub is not the same as MAINTENANCE_TOKEN in Azure." ;;
+            404) hint="the address in AZURE_API_URL is wrong, or this API version has no cleanup yet." ;;
+            503) hint="MAINTENANCE_TOKEN is not set in Azure, or Storage or the database did not answer. Files that are left are tried again tomorrow." ;;
+            *) hint="the API did not answer as expected. Check that it is running." ;;
+          esac
+          echo "::error::The evidence cleanup failed (HTTP $code): $hint"
+          exit 1

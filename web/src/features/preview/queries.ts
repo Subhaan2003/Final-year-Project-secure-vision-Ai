@@ -1,4 +1,5 @@
 import { camerasApi } from "@/lib/api/endpoints/cameras";
+import { insightsApi } from "@/lib/api/endpoints/insights";
 import { notificationsApi } from "@/lib/api/endpoints/notifications";
 import { zonesApi } from "@/lib/api/endpoints/zones";
 
@@ -22,3 +23,10 @@ export const unreadCountQuery = {
   queryFn: () => notificationsApi.list({ unread: true, page_size: 1 }).then((r) => r.unread),
   refetchInterval: NOTIFICATIONS_POLL_MS,
 };
+
+/** Counts for the dashboard and the analytics page. Always asked again when a page opens. */
+export const analyticsQuery = (days: 7 | 30, cameraId = "") => ({
+  queryKey: ["analytics", days, cameraId],
+  queryFn: () => insightsApi.analytics(days, cameraId || undefined),
+  staleTime: 0,
+});

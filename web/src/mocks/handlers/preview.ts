@@ -13,6 +13,7 @@ import {
   type NotificationSettings,
   type Point,
   type RetentionInfo,
+  type EventPage,
   type SecurityEvent,
   type Severity,
   type SystemHealth,
@@ -32,8 +33,8 @@ import {
 import { findOwnCamera } from "./cameras";
 
 /**
- * PROTOTYPE ONLY (Sprints 3–6): mock endpoints behind the preview screens.
- * They follow the same rules as the real API will: every list is scoped to
+ * MOCK ONLY: zones, AI settings, events, incidents, notifications, analytics
+ * and system health. They follow the same rules as the real API: every list is scoped to
  * the signed-in Homeowner, and nothing returns RTSP URLs or credentials.
  */
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -45,9 +46,12 @@ function withoutOwner<T extends { owner_id: string }>(row: T): Omit<T, "owner_id
   return copy as Omit<T, "owner_id">;
 }
 
+const hasEvidence = (e: MockEvent) => e.media.kind !== "none" && e.media.evidence_id !== null;
+
 function toEvent(e: MockEvent): SecurityEvent {
   return {
     ...withoutOwner(e),
+    evidence_delete_at: hasEvidence(e) ? iso(e.occurred_at + getDb().settings.retention_days * DAY) : null,
     occurred_at: iso(e.occurred_at),
     review: { ...e.review, reviewed_at: e.review.reviewed_at === null ? null : iso(e.review.reviewed_at) },
   };
@@ -91,11 +95,18 @@ function paginate<T>(items: T[], url: URL, fallbackSize = 20): Page<T> {
 
 const time = (value: string | null) => (value ? Date.parse(value) : Number.NaN);
 
-/** Local calendar date YYYY-MM-DD (the browser's time zone). */
-export function localDate(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Calendar date YYYY-MM-DD in a time zone, or null when the browser does not know the zone. */
+function dateIn(timeZone: string): ((ms: number) => string) | null {
+  try {
+    const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    return (ms) => format.format(ms);
+  } catch {
+    return null;
+  }
 }
+
+/** YYYY-MM-DD, a number of days later or earlier. */
+const shiftDate = (date: string, days: number) => iso(Date.parse(`${date}T00:00:00Z`) + days * DAY).slice(0, 10);
 
 const emptyByType = () => Object.fromEntries(EVENT_TYPES.map((t) => [t, 0])) as Record<EventType, number>;
 
@@ -259,7 +270,7 @@ const eventHandlers = [
             : b.occurred_at - a.occurred_at,
       )
       .map(toEvent);
-    return HttpResponse.json<Page<SecurityEvent>>(paginate(items, url));
+    return HttpResponse.json<EventPage>({ ...paginate(items, url), simulated: items.filter((e) => e.simulated).length });
   }),
 
   http.get(apiUrl("/events/:id"), ({ request, params }) => {
@@ -503,39 +514,51 @@ const insightHandlers = [
     const owner = authenticate(request, "Homeowner");
     if (owner instanceof Response) return owner;
     const url = new URL(request.url);
-    const days = url.searchParams.get("days") === "30" ? 30 : 7;
+    const timeZone = url.searchParams.get("time_zone");
+    if (!timeZone) return validationError({ time_zone: "This field is required." });
+    const dateOf = dateIn(timeZone);
+    if (!dateOf) return validationError({ time_zone: "Unknown time zone. Use a name like Asia/Karachi." });
     const cameraId = url.searchParams.get("camera_id");
-    const start = new Date(clock.now() - (days - 1) * DAY);
-    start.setHours(0, 0, 0, 0);
-    const events = ownEvents(owner).filter(
-      (e) => e.occurred_at >= start.getTime() && (!cameraId || e.camera_id === cameraId),
-    );
-    const dayList: Analytics["days"] = [];
-    for (let d = 0; d < days; d++) {
-      const day = new Date(start);
-      day.setDate(start.getDate() + d);
-      dayList.push({ date: localDate(day.getTime()), total: 0, by_type: emptyByType() });
-    }
+    if (cameraId && !findOwnCamera(owner, cameraId)) return notFound();
+    const days = url.searchParams.get("days") === "30" ? 30 : 7;
+    const today = dateOf(clock.now());
+    const dayList: Analytics["days"] = Array.from({ length: days }, (_, n) => ({
+      date: shiftDate(today, n - days + 1),
+      total: 0,
+      simulated: 0,
+      by_type: emptyByType(),
+    }));
+    const byDate = new Map(dayList.map((d) => [d.date, d]));
     const byType = emptyByType();
-    const byCamera = new Map<string, { camera_id: string; camera_name: string; count: number }>();
+    const byCamera = new Map<string, Analytics["by_camera"][number]>();
     const review = { confirmed: 0, false_alarm: 0, unreviewed: 0 };
-    for (const e of events) {
-      const bucket = dayList.find((d) => d.date === localDate(e.occurred_at));
-      if (bucket) {
-        bucket.total++;
-        bucket.by_type[e.type]++;
-      }
+    let total = 0;
+    let simulated = 0;
+    for (const e of ownEvents(owner)) {
+      const day = byDate.get(dateOf(e.occurred_at));
+      if (!day || (cameraId && e.camera_id !== cameraId)) continue;
+      total++;
+      day.total++;
+      day.by_type[e.type]++;
       byType[e.type]++;
-      const key = e.camera_id ?? `removed:${e.camera_name}`;
-      const c = byCamera.get(key) ?? { camera_id: key, camera_name: e.camera_name, count: 0 };
-      c.count++;
-      byCamera.set(key, c);
       review[e.review.status]++;
+      if (e.simulated) {
+        simulated++;
+        day.simulated++;
+      }
+      const name = getDb().cameras.find((c) => c.id === e.camera_id)?.name ?? e.camera_name;
+      const key = e.camera_id ?? `removed:${e.property_name}:${name}`;
+      const row = byCamera.get(key) ?? { camera_id: e.camera_id, camera_name: name, property_name: e.property_name, count: 0 };
+      row.count++;
+      byCamera.set(key, row);
     }
     return HttpResponse.json<Analytics>({
-      from: start.toISOString(),
-      to: iso(clock.now()),
-      total: events.length,
+      time_zone: timeZone,
+      // The zone is the browser's own, so its local midnight is the right one.
+      from: new Date(`${dayList[0].date}T00:00:00`).toISOString(),
+      to: new Date(`${shiftDate(today, 1)}T00:00:00`).toISOString(),
+      total,
+      simulated,
       days: dayList,
       by_type: byType,
       by_camera: [...byCamera.values()].sort((a, b) => b.count - a.count),
@@ -547,13 +570,13 @@ const insightHandlers = [
     const owner = authenticate(request, "Homeowner");
     if (owner instanceof Response) return owner;
     const days = getDb().settings.retention_days;
-    const events = ownEvents(owner);
+    const kept = ownEvents(owner).filter(hasEvidence);
     const soon = clock.now() - (days - 7) * DAY;
     return HttpResponse.json<RetentionInfo>({
       retention_days: days,
-      total_items: events.length,
-      oldest_at: events.length ? iso(Math.min(...events.map((e) => e.occurred_at))) : null,
-      expiring_soon: events.filter((e) => e.occurred_at < soon).length,
+      total_items: kept.length,
+      oldest_at: kept.length ? iso(Math.min(...kept.map((e) => e.occurred_at))) : null,
+      expiring_soon: kept.filter((e) => e.occurred_at < soon).length,
     });
   }),
 ];
@@ -570,30 +593,32 @@ const healthHandlers = [
       const property = db.properties.find((p) => p.id === m.property_id);
       const owner = db.users.find((u) => u.id === m.owner_id);
       const cameras = db.cameras.filter((c) => c.property_id === m.property_id);
-      const online = m.heartbeat.online;
-      const streaming = online ? cameras.filter((c) => c.health === "ok" && !c.privacy_mode).length : 0;
-      const down = cameras.filter((c) => c.health !== "ok").length;
+      const contact = m.heartbeat.online;
+      const online = contact ? cameras.filter((c) => c.health === "ok").length : 0;
+      const missing = cameras.length - online;
       return {
         id: m.id,
         name: `${property?.name ?? "Home"} machine`,
         owner_name: owner?.full_name ?? "",
         property_name: property ? `${property.name}, ${property.city}` : "",
-        state: !online ? "down" : down > 0 ? "degraded" : "healthy",
-        last_heartbeat_at: iso(online ? now - 8_000 : m.heartbeat.last_at),
+        state: !contact ? "down" : missing > 0 ? "degraded" : "healthy",
+        last_contact_at: iso(m.heartbeat.online ? now - 8_000 : m.heartbeat.last_at),
         cameras_total: cameras.length,
-        cameras_streaming: streaming,
+        cameras_online: online,
         software_version: m.software_version,
-        message: !online
-          ? "No heartbeat. The machine may be off or offline."
-          : down > 0
-            ? `${down} ${down === 1 ? "camera is" : "cameras are"} not streaming.`
+        message: !contact
+          ? "No contact for more than 2 minutes. The machine may be off or offline."
+          : missing > 0
+            ? `${missing} ${missing === 1 ? "camera is" : "cameras are"} not online.`
             : null,
       };
     });
+    const lastCleanup = iso(now - (now % DAY));
     return HttpResponse.json<SystemHealth>({
       checked_at: iso(now),
-      api: { state: "healthy", response_ms: 42, version: "0.1.0" },
-      database: { state: "healthy", response_ms: 6, connections: 4, max_connections: 20 },
+      api_version: "0.3.0",
+      database: { state: "healthy", response_ms: 6, connections: 4, max_connections: 60 },
+      cleanup: { state: "healthy", enabled: true, last_run_at: lastCleanup, last_success_at: lastCleanup, files_deleted: 0, message: null },
       machines,
     });
   }),

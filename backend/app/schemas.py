@@ -578,11 +578,15 @@ class EventOut(BaseModel):
     review: EventReview
     incident_id: str | None
     simulated: bool
+    # The daily cleanup deletes the snapshot or clip after this time. null: there is none (any more).
+    evidence_delete_at: str | None
 
 
 class EventPage(BaseModel):
     items: list[EventOut]
     total: int
+    # How many of `total` are test data from the simulator.
+    simulated: int
     page: int
     page_size: int
 
@@ -712,6 +716,105 @@ class NotificationSettingsRequest(Strict):
     by_camera: dict[str, StrictBool]
 
 
+# ---------------------------------------------------------------------------
+# Analytics, evidence retention and system health
+# ---------------------------------------------------------------------------
+
+
+class AnalyticsDay(BaseModel):
+    # A day in the time zone that was asked for (YYYY-MM-DD).
+    date: str
+    total: int
+    simulated: int
+    by_type: dict[EventType, int]
+
+
+class AnalyticsCamera(BaseModel):
+    # null: the camera was removed. Its events still count, under the name saved with them.
+    camera_id: str | None
+    camera_name: str
+    property_name: str
+    count: int
+
+
+class AnalyticsReview(BaseModel):
+    confirmed: int
+    false_alarm: int
+    unreviewed: int
+
+
+class AnalyticsOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    time_zone: str
+    # From the start of the first day up to the end of today (exclusive).
+    from_: str = Field(alias="from")
+    to: str
+    total: int
+    # How many of `total` are test data from the simulator.
+    simulated: int
+    days: list[AnalyticsDay]
+    by_type: dict[EventType, int]
+    by_camera: list[AnalyticsCamera]
+    review: AnalyticsReview
+
+
+class RetentionOut(BaseModel):
+    retention_days: int
+    total_items: int
+    oldest_at: str | None
+    # Reaches the end of the retention period within 7 days, or already did.
+    expiring_soon: int
+
+
+HealthState = Literal["healthy", "degraded", "down", "unknown"]
+
+
+class DatabaseHealth(BaseModel):
+    state: HealthState
+    response_ms: float
+    connections: int
+    max_connections: int
+
+
+class MachineHealth(BaseModel):
+    id: str
+    name: str
+    owner_name: str
+    property_name: str
+    state: HealthState
+    # null: it has never contacted the server.
+    last_contact_at: str | None
+    cameras_total: int
+    cameras_online: int
+    # null: the machine never reported it.
+    software_version: str | None
+    message: str | None
+
+
+class CleanupHealth(BaseModel):
+    state: HealthState
+    # false: MAINTENANCE_TOKEN is not set.
+    enabled: bool
+    last_run_at: str | None
+    last_success_at: str | None
+    # By the last run.
+    files_deleted: int | None
+    message: str | None
+
+
+class SystemHealthOut(BaseModel):
+    checked_at: str
+    api_version: str
+    database: DatabaseHealth
+    cleanup: CleanupHealth
+    machines: list[MachineHealth]
+
+
+class CleanupResponse(BaseModel):
+    files_deleted: int
+
+
 class StreamSession(BaseModel):
     token: str
     expires_in: int
@@ -786,6 +889,8 @@ class StatusReport(BaseModel):
 
 class StatusReportRequest(BaseModel):
     cameras: list[StatusReport]
+    # Shown to Administrators on System health.
+    software_version: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$")] | None = None
 
 
 class StatusReportResponse(BaseModel):

@@ -4,11 +4,10 @@ import { Download, Pause, Play } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { EVENT_LABELS, type LineDirection, type Point, type SecurityEvent, type Zone, type ZoneKind } from "@/lib/api/preview-types";
-import { sceneHint, type SceneKind } from "@/lib/preview-scene";
 import { percent } from "./common";
 
 /**
- * PROTOTYPE: generated placeholder "camera images" (no real footage, no real
+ * MOCK MODE: generated placeholder "camera images" (no real footage, no real
  * people). The scene is a fixed-colour drawing, like the mock test pattern,
  * so it stays the same in both themes. Overlays use 1600 x 900 coordinates.
  */
@@ -21,10 +20,8 @@ export function hash(text: string): number {
   return h >>> 0;
 }
 
-type Variant = SceneKind;
+type Variant = "gate" | "lawn" | "driveway";
 function variantFor(cameraId: string): Variant {
-  const hint = sceneHint(cameraId);
-  if (hint) return hint;
   if (cameraId.includes("gate")) return "gate";
   if (cameraId.includes("back") || cameraId.includes("lawn")) return "lawn";
   return (["gate", "lawn", "driveway"] as const)[hash(cameraId) % 3];

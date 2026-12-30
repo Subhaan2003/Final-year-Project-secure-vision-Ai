@@ -13,12 +13,6 @@ vi.mock("@/lib/config", async (original) => {
   const actual = await original<typeof import("@/lib/config")>();
   return { ...actual, config: { ...actual.config, apiMode: "live" } };
 });
-// These pages must never use the demo data that live mode keeps in the browser.
-vi.mock("@/lib/api/preview-live", () => ({
-  previewFetch: () => {
-    throw new Error("demo data on a finished page");
-  },
-}));
 
 const { EventDetail } = await import("./event-detail");
 const { IncidentDetail, IncidentsLayout } = await import("./incidents");

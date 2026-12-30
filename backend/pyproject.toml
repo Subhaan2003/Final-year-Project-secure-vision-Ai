@@ -1,7 +1,7 @@
 [project]
 name = "secure-vision-backend"
-version = "0.2.0"
-description = "Secure Vision AI - FastAPI backend (Sprint 1-2 stories)"
+version = "0.3.0"
+description = "Secure Vision AI - FastAPI backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi>=0.115",
@@ -15,6 +15,7 @@ dependencies = [
   "httpx>=0.28",
   "cryptography>=44",
   "pyotp>=2.9",
+  "tzdata>=2025.1",  # time zone names for analytics, the same on every computer
 ]
 
 [dependency-groups]

@@ -1,8 +1,6 @@
-/**
- * API types for zones, AI settings, events, incidents and notifications, which
- * the backend has, and for the preview pages (reports, system health), whose
- * shapes are a proposal for it.
- */
+import type { Page } from "./types";
+
+/** API types for zones, AI settings, events, incidents, notifications, analytics and system health. */
 
 /** The four AI features produce these event types (no other kinds exist). */
 export type EventType =
@@ -72,6 +70,13 @@ export interface SecurityEvent {
   incident_id: string | null;
   /** Test data from the simulator, not a real detection. */
   simulated: boolean;
+  /** The daily cleanup deletes the snapshot or clip after this time. null: there is none (any more). */
+  evidence_delete_at: string | null;
+}
+
+export interface EventPage extends Page<SecurityEvent> {
+  /** How many of `total` are simulated. */
+  simulated: number;
 }
 
 export interface EventQuery {
@@ -186,40 +191,59 @@ export interface NotificationSettings {
 }
 
 export interface Analytics {
+  time_zone: string;
+  /** From the start of the first day up to the end of today (exclusive). */
   from: string;
   to: string;
   total: number;
-  /** One entry per day (local date YYYY-MM-DD), oldest first. */
-  days: { date: string; total: number; by_type: Record<EventType, number> }[];
+  /** How many of `total` are test data from the simulator. */
+  simulated: number;
+  /** One entry per day (YYYY-MM-DD in `time_zone`), oldest first. Days without events are 0. */
+  days: { date: string; total: number; simulated: number; by_type: Record<EventType, number> }[];
   by_type: Record<EventType, number>;
-  by_camera: { camera_id: string; camera_name: string; count: number }[];
+  /** camera_id null: the camera was removed. Its events still count, under the name saved with them. */
+  by_camera: { camera_id: string | null; camera_name: string; property_name: string; count: number }[];
   review: { confirmed: number; false_alarm: number; unreviewed: number };
 }
 
 export interface RetentionInfo {
   retention_days: number;
+  /** Snapshots and clips of this Homeowner's events. */
   total_items: number;
   oldest_at: string | null;
-  /** Evidence that will be deleted in the next 7 days. */
+  /** Evidence whose time is over within 7 days. */
   expiring_soon: number;
 }
 
-export type HealthState = "healthy" | "degraded" | "down";
+/** "unknown": never reported. */
+export type HealthState = "healthy" | "degraded" | "down" | "unknown";
 
+/** Only measured values. null means that it was never reported. */
 export interface SystemHealth {
   checked_at: string;
-  api: { state: HealthState; response_ms: number; version: string };
+  api_version: string;
   database: { state: HealthState; response_ms: number; connections: number; max_connections: number };
+  /** The daily deletion of old snapshots and clips. */
+  cleanup: {
+    state: HealthState;
+    /** false: not set up on the server. */
+    enabled: boolean;
+    last_run_at: string | null;
+    last_success_at: string | null;
+    /** By the last run. */
+    files_deleted: number | null;
+    message: string | null;
+  };
   machines: {
     id: string;
     name: string;
     owner_name: string;
     property_name: string;
     state: HealthState;
-    last_heartbeat_at: string;
+    last_contact_at: string | null;
     cameras_total: number;
-    cameras_streaming: number;
-    software_version: string;
+    cameras_online: number;
+    software_version: string | null;
     message: string | null;
   }[];
 }

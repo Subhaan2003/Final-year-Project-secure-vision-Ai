@@ -43,6 +43,9 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
 ### Backend architecture (branch `backend`, confirmed by the team)
 - **Supabase** provides PostgreSQL (database), Auth (login, password reset, TOTP 2FA) and
   Storage (event snapshots and short clips, private bucket `evidence`).
+- The web app and the API run on **Azure Container Apps**; every push to `main` deploys both, and the
+  API runs its migrations when it starts. New settings and secrets must be added in Azure by hand
+  **before** merging.
 - **FastAPI (Python 3.12) in `/backend` is the only API the web app talks to.** It keeps the
   same API contract as the mock, so switching `NEXT_PUBLIC_API_MODE` from `mock` to `live`
   is the only change in the web app.
@@ -87,18 +90,26 @@ accident prediction, offices or factories.
 - NFR-03 security baseline (HTTPS, input validation, secrets kept server-side)
 - NFR-06 modular code, API documentation (Swagger) and pull-request reviews
 
-### Sprint 2 (current, branch `sprint-2`)
+### Sprint 2 (done, merged into main)
 - CM-04 to CM-10: camera status, per-camera AI switches, update connection details,
   location labels, duplicate check, privacy mode, last-seen time and error reason
 - LM-01 to LM-08: web and mobile live view through MediaMTX, multi-camera grid
   (1x1, 2x2, up to 4 feeds), stream access control, feed-unavailable messages,
-  full screen, automatic reconnection
+  full screen, automatic reconnection. Web only so far; until MediaMTX exists live view shows a
+  demo picture tagged "Demo video"
+
+### Later work, built in phases
+- **Phase 1 (done, merged into main):** zones, AI settings and camera status saved by the backend.
+- **Phase 2 (branch `phase-2-events`):** events and evidence review, incidents, in-app notifications,
+  dashboard, analytics with CSV, evidence retention with a daily cleanup, system health.
+- **Not built yet:** AI detection, the on-premises machine (a simulator reports in its place),
+  MediaMTX video, push notifications, the mobile app.
 
 ## Team decisions (confirmed by the team)
 - **No public sign-up.** Homeowner accounts are created only by an Administrator (UP-02).
 - **Build order: frontend first.** `/web` (Next.js App Router, TypeScript, Tailwind) is built
   against a typed API client with a mock mode; one setting switches it to the real FastAPI API.
-  Expo mobile comes after web. Backend follows.
+  Expo mobile comes after web. The backend is built and used in live mode.
 - **CM-03 camera test:** the on-premises machine tests the camera and reports the result to
   the backend over an authenticated channel.
 - **2FA:** TOTP with an authenticator app, optional per user (UP-10). Administrators and
@@ -123,9 +134,17 @@ accident prediction, offices or factories.
 - **Platform settings (UP-06):** every change is written to the audit log.
   | Setting | Default | Range |
   |---|---|---|
-  | Retention period | 30 days | 7–90 days |
+  | Retention period (snapshots and clips) | 30 days | 7–90 days |
   | Session idle timeout | 30 minutes | 15–120 minutes |
   | Alert cooldown | 5 minutes | 1–30 minutes |
+- **Events:** an event, its incident, notes and history stay when its camera is deleted or its evidence
+  is too old. Simulated events count, always labelled ("includes N simulated").
+- **Days in reports** follow the browser's time zone, never UTC.
+- **Evidence retention:** a daily GitHub Actions workflow calls the API with `MAINTENANCE_TOKEN` (a
+  secret in Azure and in GitHub). It deletes the file from Storage first, then its row, also for open
+  incidents. If Storage fails, the row stays for the next day. Without the token the cleanup is off.
+- **System health** (Administrators only) shows only measured values, and says "not reported" otherwise.
+- **`seed-demo`** works only with a database on localhost and never changes an existing account.
 - **CI:** GitHub Actions runs on every PR.
 - **Password policy:** 8–128 characters, at least one letter and one number.
 - **Lockout:** wrong 2FA codes count toward the same 5-attempt lockout as wrong passwords.
@@ -136,18 +155,15 @@ accident prediction, offices or factories.
   page, with confirmation, written to the audit log. No backup codes.
 - **Properties:** no delete (UP-04 is registration and editing only).
 - **Idle timeout setting:** a change applies to signed-in users on their next page load.
-- **Order of work:** web frontend against the mock API first. Do not start the FastAPI backend
-  or the Expo app without asking.
+- **Order of work:** do not start the Expo app, the on-premises machine or the AI without asking.
 
 ### Design
 - **Always follow `docs/design/DESIGN.md` for colours, fonts, icons and themes. Keep the
   existing page layouts.**
-- Figma (`docs/figma/`): follow layout and structure of PID01, PID03, PID04, PID06 (AI switches
-  only) and PID10 for working features.
-- **UI prototype (branch `ui-prototype`):** PID02, PID05, PID06 (extended), PID07, PID08 and
-  PID09 exist as a clickable prototype on mock data. Every prototype page shows
-  "Preview – planned for Sprint X". Build only backlog stories; do not change how the
-  Sprint 1–2 screens work.
+- Figma (`docs/figma/`): follow the layout and structure of PID01 to PID10.
+- PID02, PID05, PID06 (extended), PID07, PID08 and PID09 began as a clickable prototype and now work
+  with the backend. In live mode no page may show demo data (only live view has its tagged demo
+  picture); mock mode must keep working. Build only backlog stories.
 
 ### Jira keys
 | Story | Jira | Story | Jira | Story | Jira |
@@ -175,7 +191,8 @@ LM-06=KAN-57, LM-07=KAN-58, LM-08=KAN-59.
   and how to see it running (commands + URL).
 
 ## Git workflow
-- **One branch per sprint** (e.g. `sprint-2`), created from `main`. No per-story branches.
+- **One branch per sprint or phase** (e.g. `sprint-2`, `phase-2-events`), created from `main`. No
+  per-story branches.
 - Commit messages are short, plain English, e.g. "Add camera privacy mode". Jira keys are
   not required.
-- At the end of a sprint the sprint branch is merged into `main`.
+- At the end of a sprint or phase its branch is merged into `main`.

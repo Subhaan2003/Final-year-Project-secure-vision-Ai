@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.db import get_engine
 from app.main import app
-from app.maintenance import retention_cleanup
+from app.maintenance import evidence_cleanup
 from scripts import onprem_simulator as simulator
 from tests.conftest import API, Account, login, make_camera, make_property
 from tests.fake_supabase import FakeSupabase
@@ -385,9 +385,9 @@ def test_the_event_stays_after_its_evidence_is_deleted(client: TestClient, homeo
     item = upload(client, machine, supabase, cam["id"], "clip")
     late = (clock.now() - timedelta(days=29)).isoformat()
     event_id = saved(client, machine, cam["id"], evidence_id=item["evidence_id"], clip_seconds=8, occurred_at=late)
-    assert retention_cleanup(db, supabase).files_deleted == 0
+    assert evidence_cleanup(db, supabase).files_deleted == 0
     clock.advance(timedelta(days=2))
-    assert retention_cleanup(db, supabase).files_deleted == 1
+    assert evidence_cleanup(db, supabase).files_deleted == 1
     got = client.get(f"{API}/events/{event_id}", headers=login(client, homeowner)).json()  # the session ended
     assert got["media"] == {"kind": "clip", "seconds": 8, "evidence_id": None}
 

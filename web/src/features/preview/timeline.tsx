@@ -12,7 +12,7 @@ import { SkeletonRows } from "@/components/ui/spinner";
 import { eventsApi } from "@/lib/api/endpoints/events";
 import type { ReviewStatus, SecurityEvent } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
-import { EVENT_SHORT, REVIEW_LABEL, dayRange, isoDay, timeOfDay } from "./common";
+import { EVENT_SHORT, REVIEW_LABEL, dayRange, isoDay, timeOfDay, simulatedNote } from "./common";
 import { EventRows } from "./events";
 import { camerasQuery } from "./queries";
 
@@ -81,6 +81,7 @@ export function DailyTimeline() {
         </Button>
         <p className="ml-2 pb-2 text-sm text-text-muted">
           {label} · <span className="font-mono tabular-nums">{total}</span> {total === 1 ? "event" : "events"}
+          {(events.data?.simulated ?? 0) > 0 && ` · ${simulatedNote(events.data!.simulated)}`}
         </p>
       </div>
 

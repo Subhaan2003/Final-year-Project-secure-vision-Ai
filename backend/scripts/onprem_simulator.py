@@ -39,6 +39,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+# Shown to Administrators on System health.
+VERSION = "simulator-1.0"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env.simulator"
 
 
@@ -102,8 +104,7 @@ def one_round(api: httpx.Client, forced: dict[str, str]) -> None:
         health = forced.get(cam["id"]) or probe(cam["rtsp_url"], cam["password"])
         reports.append({"camera_id": cam["id"], "health": health})
         print(f"  {cam['name']:<20} {health}{'  (privacy mode)' if cam['privacy_mode'] else ''}")
-    if reports:
-        api.post("/machine/status", json={"cameras": reports}).raise_for_status()
+    api.post("/machine/status", json={"cameras": reports, "software_version": VERSION}).raise_for_status()
     for job in api.get("/machine/jobs").raise_for_status().json()["items"]:
         health = forced.get(job["camera_id"]) or probe(job["rtsp_url"], job["password"])
         api.post(f"/machine/jobs/{job['id']}/result", json={"health": health}).raise_for_status()

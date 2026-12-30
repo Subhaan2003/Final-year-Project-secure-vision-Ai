@@ -4,41 +4,47 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, MonitorPlay } from "lucide-react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { primaryLink, secondaryLink, textLink } from "@/components/ui/link-styles";
 import { Skeleton, SkeletonRows } from "@/components/ui/spinner";
 import { CAMERA_STATUS_POLL_MS, CameraStatusBadge } from "@/features/cameras/camera-parts";
 import { eventsApi } from "@/lib/api/endpoints/events";
 import { incidentsApi } from "@/lib/api/endpoints/incidents";
-import { insightsApi } from "@/lib/api/endpoints/preview";
 import { errorMessage } from "@/lib/format";
 import { dayBars } from "./analytics";
 import { ChartTable, ColumnChart, StatTile } from "./charts";
-import { IncidentStatusBadge, PreviewHeader, SeverityBadge, isoDay, dayRange, shortDate } from "./common";
+import { IncidentStatusBadge, SeverityBadge, shortDate, simulatedNote } from "./common";
 import { EventRows } from "./events";
-import { camerasQuery } from "./queries";
+import { analyticsQuery, camerasQuery } from "./queries";
 
 /** DR-01, DR-02 (PID02): camera status, recent events, open incidents and a 7-day trend. */
 export function Dashboard() {
   const cameras = useQuery({ ...camerasQuery, refetchInterval: CAMERA_STATUS_POLL_MS });
   const recent = useQuery({ queryKey: ["events", "recent"], queryFn: () => eventsApi.list({ page_size: 5 }) });
-  const today = useQuery({
-    queryKey: ["events", "today"],
-    queryFn: () => eventsApi.list({ from: dayRange(isoDay(new Date())).from, page_size: 1 }),
-  });
   const toReview = useQuery({ queryKey: ["events", "to-review"], queryFn: () => eventsApi.list({ reviewed: "no", page_size: 1 }) });
   const incidents = useQuery({ queryKey: ["incidents", "dashboard"], queryFn: () => incidentsApi.list({}) });
-  const trend = useQuery({ queryKey: ["analytics", "7", ""], queryFn: () => insightsApi.analytics(7) });
+  const trend = useQuery(analyticsQuery(7));
 
   const list = cameras.data ?? [];
   const online = list.filter((c) => c.status === "online" && !c.privacy_mode).length;
   const attention = list.filter((c) => c.status !== "online" && !c.privacy_mode);
   const open = incidents.data?.filter((i) => i.status !== "closed") ?? [];
   const critical = open.filter((i) => i.severity === "critical").length;
+  // The same numbers as the chart, so the tile and its last bar always agree.
+  const today = trend.data?.days.at(-1);
+  const withSimulated = (text: string, simulated = 0) => [text, simulatedNote(simulated)].filter(Boolean).join(" · ");
+  const cameraNote =
+    list.length === 0
+      ? "No cameras yet"
+      : attention.length
+        ? `${attention.length} need${attention.length === 1 ? "s" : ""} attention`
+        : online === list.length
+          ? "All online"
+          : `${list.length - online} in privacy mode`;
 
   return (
     <>
-      <PreviewHeader
+      <PageHeader
         title="Dashboard"
         description="Your home, at a glance."
         actions={
@@ -55,13 +61,17 @@ export function Dashboard() {
         ) : (
           <StatTile
             label="Cameras online"
-            value={`${online} / ${list.length}`}
-            note={attention.length ? `${attention.length} need${attention.length === 1 ? "s" : ""} attention` : "All streaming"}
+            value={cameras.data ? `${online} / ${list.length}` : "–"}
+            note={cameras.data ? cameraNote : undefined}
           />
         )}
-        <StatTile label="Events today" value={today.data?.total ?? "–"} note="Potential detections" />
-        <StatTile label="Needs review" value={toReview.data?.total ?? "–"} note="Waiting for your decision" />
-        <StatTile label="Open incidents" value={incidents.data ? open.length : "–"} note={`${critical} critical`} />
+        <StatTile label="Events today" value={today?.total ?? "–"} note={withSimulated("Potential detections", today?.simulated)} />
+        <StatTile
+          label="Needs review"
+          value={toReview.data?.total ?? "–"}
+          note={withSimulated("Waiting for your decision", toReview.data?.simulated)}
+        />
+        <StatTile label="Open incidents" value={incidents.data ? open.length : "–"} note={incidents.data ? `${critical} critical` : undefined} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -72,7 +82,9 @@ export function Dashboard() {
               Analytics
             </Link>
           </div>
-          <p className="mb-4 text-xs text-text-muted">Potential events per day, last 7 days</p>
+          <p className="mb-4 text-xs text-text-muted">
+            {withSimulated("Potential events per day, last 7 days", trend.data?.simulated)}
+          </p>
           {trend.isError && <Alert tone="error">{errorMessage(trend.error)}</Alert>}
           {trend.isPending && <Skeleton className="h-48 w-full" />}
           {trend.data && (
@@ -95,6 +107,7 @@ export function Dashboard() {
             </Link>
           </div>
           {cameras.isPending && <SkeletonRows rows={2} />}
+          {cameras.isError && <Alert tone="error">{errorMessage(cameras.error)}</Alert>}
           {cameras.data?.length === 0 && <p className="mt-3 text-sm text-text-muted">No cameras yet.</p>}
           <ul className="mt-3 divide-y divide-border">
             {list.map((c) => (
@@ -108,7 +121,7 @@ export function Dashboard() {
             ))}
           </ul>
           {attention.length > 0 && (
-            <p className="mt-3 text-xs text-text-muted">Check power or the network for cameras that are not streaming.</p>
+            <p className="mt-3 text-xs text-text-muted">Check power or the network for cameras that are not online.</p>
           )}
         </Card>
       </div>
@@ -139,6 +152,11 @@ export function Dashboard() {
             </Link>
           </div>
           {incidents.isPending && <SkeletonRows rows={2} />}
+          {incidents.isError && (
+            <Alert tone="error" className="m-4">
+              {errorMessage(incidents.error)}
+            </Alert>
+          )}
           {incidents.data && open.length === 0 && <p className="p-6 text-center text-sm text-text-muted">No open incidents.</p>}
           <ul className="divide-y divide-border">
             {open.slice(0, 4).map((i) => (

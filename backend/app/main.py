@@ -8,7 +8,7 @@ import logging
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import get_settings
+from app.config import API_VERSION, get_settings
 from app.errors import install_error_handlers
 from app.routers import (
     admin,
@@ -17,7 +17,9 @@ from app.routers import (
     events,
     evidence,
     incidents,
+    insights,
     machine,
+    maintenance,
     me,
     notifications,
     properties,
@@ -35,8 +37,8 @@ def create_app() -> FastAPI:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     app = FastAPI(
         title="Secure Vision AI API",
-        version="0.2.0",
-        description="Backend for the Sprint 1-2 stories. The web and mobile apps talk only to this API.",
+        version=API_VERSION,
+        description="The web and mobile apps, and the on-premises machine, talk only to this API.",
         docs_url="/docs",
         redoc_url=None,
         openapi_url="/openapi.json",
@@ -56,7 +58,8 @@ def create_app() -> FastAPI:
     def health() -> Health:
         return Health()
 
-    for module in (auth, me, admin, properties, cameras, zones, events, incidents, notifications, machine, evidence):
+    for module in (auth, me, admin, properties, cameras, zones, events, incidents, notifications, insights, machine,
+                   evidence, maintenance):
         api.include_router(module.router)
     app.include_router(api)
 

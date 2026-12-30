@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import { navByRole, previewNavByRole } from "@/components/layout/app-shell";
+import { navByRole } from "@/components/layout/app-shell";
 import type { Analytics } from "@/lib/api/preview-types";
 import { getDb } from "@/mocks/db";
 import { preview } from "@/mocks/preview/store";
@@ -21,19 +21,11 @@ import { ZonesScreen } from "./zones";
 
 const homeowner = (ui: ReactElement) => renderSignedIn("usr_ayesha", ui);
 
-describe("prototype pages", () => {
+describe("pages", () => {
   it.each([
     ["Dashboard", <Dashboard key="d" />],
     ["Analytics", <AnalyticsScreen key="an" />],
     ["Evidence retention", <RetentionScreen key="r" />],
-  ])("%s shows only a small Preview chip, no developer notes", async (title, ui) => {
-    await homeowner(ui);
-    expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText("Preview")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/planned for Sprint|Demo data|mock|simulat/i);
-  });
-
-  it.each([
     ["Events", <EventsList key="e" />],
     ["Daily timeline", <DailyTimeline key="t" />],
     ["Incidents", <IncidentsLayout key="i">{null}</IncidentsLayout>],
@@ -41,26 +33,25 @@ describe("prototype pages", () => {
     ["Notification settings", <NotificationSettingsScreen key="ns" />],
     ["Zones", <ZonesScreen key="z" />],
     ["AI settings", <AiSettingsScreen key="a" />],
-  ])("%s is a finished page without the Preview chip", async (title, ui) => {
+  ])("%s has no Preview label and no developer notes", async (title, ui) => {
     await homeowner(ui);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(screen.queryByText("Preview")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/planned for Sprint|Demo data|mock|simulat/i);
   });
 
-  it("System health is labelled and shows each machine (DR-04)", async () => {
+  it("System health shows each machine (DR-04)", async () => {
     await renderSignedIn("usr_admin", <SystemHealthScreen />);
-    expect(screen.getByText("Preview")).toBeInTheDocument();
+    expect(screen.queryByText("Preview")).not.toBeInTheDocument();
     expect(await screen.findByText("Bilal Ahmed")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/mock|simulat/i);
-    expect(screen.getByText("No heartbeat. The machine may be off or offline.")).toBeInTheDocument();
+    expect(screen.getByText("No contact for more than 2 minutes. The machine may be off or offline.")).toBeInTheDocument();
   });
 
-  it("adds grouped preview menu items under the working ones, per role", () => {
-    const homeownerItems = previewNavByRole.Homeowner.flatMap((g) => g.items.map((i) => i.href));
-    expect(homeownerItems).toEqual(["/homeowner/dashboard", "/homeowner/analytics", "/homeowner/retention"]);
-    expect(previewNavByRole.Administrator.flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin/system-health"]);
-    // Finished pages are in the working menu.
+  it("has one menu per role with every page", () => {
+    expect(navByRole.Administrator.map((i) => i.label)).toEqual(["Homeowners", "Platform settings", "Audit log", "System health"]);
     expect(navByRole.Homeowner.map((i) => i.label)).toEqual([
+      "Dashboard",
       "Live monitoring",
       "Events",
       "Incidents",
@@ -69,6 +60,8 @@ describe("prototype pages", () => {
       "Properties",
       "Zones",
       "AI settings",
+      "Analytics",
+      "Evidence retention",
     ]);
   });
 });
@@ -174,21 +167,52 @@ describe("notifications and AI settings", () => {
 });
 
 describe("report download (DR-03)", () => {
-  it("builds a CSV with the summary, daily rows and cameras", () => {
-    const zero = { person: 0, zone_entry: 0, line_crossing: 0, loitering: 0, face_obscured: 0, fire_smoke: 0 };
-    const a: Analytics = {
-      from: "2026-12-03T00:00:00.000Z",
-      to: "2026-12-09T12:00:00.000Z",
-      total: 3,
-      days: [{ date: "2026-12-09", total: 3, by_type: { ...zero, person: 2, fire_smoke: 1 } }],
-      by_type: { ...zero, person: 2, fire_smoke: 1 },
-      by_camera: [{ camera_id: "c", camera_name: 'Gate, "north"', count: 3 }],
-      review: { confirmed: 1, false_alarm: 1, unreviewed: 1 },
-    };
+  const zero = { person: 0, zone_entry: 0, line_crossing: 0, loitering: 0, face_obscured: 0, fire_smoke: 0 };
+  const a: Analytics = {
+    time_zone: "Asia/Karachi",
+    from: "2026-12-07T19:00:00.000Z",
+    to: "2026-12-09T19:00:00.000Z",
+    total: 3,
+    simulated: 2,
+    days: [
+      { date: "2026-12-08", total: 0, simulated: 0, by_type: zero },
+      { date: "2026-12-09", total: 3, simulated: 2, by_type: { ...zero, person: 2, fire_smoke: 1 } },
+    ],
+    by_type: { ...zero, person: 2, fire_smoke: 1 },
+    by_camera: [
+      { camera_id: "c", camera_name: 'Gate, "north"', property_name: "Home", count: 2 },
+      { camera_id: null, camera_name: "Old", property_name: "Home", count: 1 },
+    ],
+    review: { confirmed: 1, false_alarm: 1, unreviewed: 1 },
+  };
+
+  it("has the summary, every day, the cameras and the simulated count", () => {
     const csv = analyticsCsv(a, "All cameras").split("\r\n");
-    expect(csv).toContain("From,2026-12-09,To,2026-12-09");
+    expect(csv).toContain("From,2026-12-08,To,2026-12-09");
+    expect(csv).toContain("Time zone,Asia/Karachi");
     expect(csv).toContain("Potential events,3");
-    expect(csv).toContain("2026-12-09,3,2,0,0,0,0,1");
-    expect(csv).toContain('"Gate, ""north""",3');
+    expect(csv).toContain('"Simulated (test data, included)",2');
+    expect(csv).toContain("2026-12-08,0,0,0,0,0,0,0,0");
+    expect(csv).toContain("2026-12-09,3,2,0,0,0,0,1,2");
+    expect(csv).toContain('"Gate, ""north""",Home,2');
+    expect(csv).toContain("Old (removed),Home,1");
+  });
+
+  it.each([
+    ["=HYPERLINK(1)", "'=HYPERLINK(1)"],
+    ["+92 300", "'+92 300"],
+    ["-1+1", "'-1+1"],
+    ["@SUM(A1)", "'@SUM(A1)"],
+    ["  =1+1", "'  =1+1"],
+    ["\uff1d1+1", "'\uff1d1+1"],
+    ["\t=1+1", '"\'\t=1+1"'],
+    ["\rname", '"\'\rname"'],
+    ['="a,b"', '"\'=""a,b"""'],
+    ["Gate = north", "Gate = north"],
+    ["گیٹ", "گیٹ"],
+  ])("writes the name %j so that no spreadsheet runs it", (name, written) => {
+    const csv = analyticsCsv({ ...a, by_camera: [{ camera_id: "c", camera_name: name, property_name: name, count: 3 }] }, name);
+    expect(csv).toContain(`Cameras,${written}\r\n`);
+    expect(csv.endsWith(`${written},${written},3`)).toBe(true);
   });
 });

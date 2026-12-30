@@ -20,10 +20,12 @@ from app.schemas import (
     Homeowner,
     HomeownerPage,
     PlatformSettingsOut,
+    SystemHealthOut,
     UpdateHomeownerRequest,
     UpdateSettingsRequest,
 )
 from app.supabase import SupabaseClient, SupabaseError, SupabaseUnavailable, get_supabase
+from app.system_health import system_health
 from app.views import platform_settings, to_homeowner
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -244,6 +246,12 @@ def _settings_out(db: Session) -> PlatformSettingsOut:
         updated_at=clock.iso(s.updated_at) or "",
         updated_by_name=by.full_name if by else None,
     )
+
+
+@router.get("/system-health", response_model=SystemHealthOut)
+def get_system_health(_: Admin, db: Db) -> SystemHealthOut:
+    """DR-04: only measured values. null means that it was never reported."""
+    return system_health(db)
 
 
 @router.get("/settings", response_model=PlatformSettingsOut)

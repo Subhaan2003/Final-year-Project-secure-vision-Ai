@@ -14,7 +14,6 @@ import {
   VenetianMask,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { ToneBadge, type Tone } from "@/components/ui/status-badge";
 import {
   EVENT_LABELS,
@@ -26,43 +25,6 @@ import {
   type Severity,
   type ZoneKind,
 } from "@/lib/api/preview-types";
-
-/**
- * Small "Preview" chip beside the title of every prototype page, so nobody
- * mistakes a clickable preview (demo data kept in the browser) for a
- * finished feature.
- */
-export function PreviewChip() {
-  return (
-    <span className="hover-lift inline-flex shrink-0 items-center rounded-full border border-border px-2 py-0.5 align-middle text-[11px] font-medium text-text-muted">
-      Preview
-    </span>
-  );
-}
-
-/** Page header for a preview page: title with the Preview chip, description and actions. */
-export function PreviewHeader({
-  title,
-  description,
-  actions,
-}: {
-  title: string;
-  description?: string;
-  actions?: ReactNode;
-}) {
-  return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-text">{title}</h1>
-          <PreviewChip />
-        </div>
-        {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
-  );
-}
 
 export const EVENT_ICONS: Record<EventType, LucideIcon> = {
   person: PersonStanding,
@@ -158,11 +120,12 @@ const health: Record<HealthState, [Tone, LucideIcon, string]> = {
   healthy: ["success", CircleCheck, "Healthy"],
   degraded: ["warning", TriangleAlert, "Degraded"],
   down: ["danger", CircleX, "Down"],
+  unknown: ["neutral", CircleDot, "Not reported"],
 };
 
-export function HealthBadge({ state }: { state: HealthState }) {
-  const [tone, Icon, label] = health[state];
-  return <ToneBadge tone={tone} Icon={Icon} label={label} />;
+export function HealthBadge({ state, label }: { state: HealthState; label?: string }) {
+  const [tone, Icon, text] = health[state];
+  return <ToneBadge tone={tone} Icon={Icon} label={label ?? text} />;
 }
 
 export const ZONE_KIND_LABEL: Record<ZoneKind, string> = {
@@ -178,6 +141,9 @@ export const ZONE_KIND_HELP: Record<ZoneKind, string> = {
   loitering: "Raises potential loitering when a person stays more than 60 seconds (5-second occlusion tolerance).",
   exclusion: "The AI ignores movement here, for example a busy road or a swaying tree.",
 };
+
+/** Every count that includes test data from the simulator says so. */
+export const simulatedNote = (count: number) => (count > 0 ? `includes ${count} simulated` : null);
 
 /** "94%" — confidence is a likelihood, never a certainty. */
 export const percent = (value: number) => `${Math.round(value * 100)}%`;

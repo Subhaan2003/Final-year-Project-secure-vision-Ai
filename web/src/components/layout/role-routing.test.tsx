@@ -59,6 +59,7 @@ describe("role-based routing (UP-03)", () => {
       "Homeowners",
       "Platform settings",
       "Audit log",
+      "System health",
     ]);
     expect(within(nav).getByRole("link", { name: "Homeowners" })).toHaveAttribute("aria-current", "page");
     // No developer banner or links to the mock tools, even in mock mode.
@@ -77,6 +78,7 @@ describe("role-based routing (UP-03)", () => {
     );
     const main = screen.getByRole("navigation", { name: "Main" });
     expect(within(main).getAllByRole("link").map((a) => a.title)).toEqual([
+      "Dashboard",
       "Live monitoring",
       "Events",
       "Incidents",
@@ -85,6 +87,8 @@ describe("role-based routing (UP-03)", () => {
       "Properties",
       "Zones",
       "AI settings",
+      "Analytics",
+      "Evidence retention",
     ]);
   });
 

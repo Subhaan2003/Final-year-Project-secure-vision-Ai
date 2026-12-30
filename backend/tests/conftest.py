@@ -20,6 +20,7 @@ os.environ.update({
     "WEB_ORIGIN": "http://localhost:3000",
     # Override backend/.env, so the tests can never send real email.
     "EMAIL_MODE": "outbox",
+    "MAINTENANCE_TOKEN": "",
     "SMTP_HOST": "", "SMTP_PORT": "", "SMTP_USERNAME": "", "SMTP_PASSWORD": "", "SMTP_FROM_NAME": "",
 })
 
@@ -62,7 +63,7 @@ def migrated_database() -> Iterator[None]:
     yield
 
 
-TABLES = ("notifications, notification_settings, alert_cooldowns, incident_activity, incident_notes, "
+TABLES = ("cleanup_runs, notifications, notification_settings, alert_cooldowns, incident_activity, incident_notes, "
           "incident_events, incidents, events, zones, evidence_files, onprem_machines, stream_tokens, camera_jobs, ai_settings, "
           "camera_credentials, cameras, properties, audit_log, login_attempts, outbox_emails, password_links, mfa_challenges, user_sessions, "
           "user_preferences, profiles")

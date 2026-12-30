@@ -358,6 +358,8 @@ class OnPremMachine(Base):
     name: Mapped[str] = mapped_column(String(60))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     last_seen_at: Mapped[datetime | None] = _ts(nullable=True)
+    # What the machine says it runs. NULL: it never said.
+    software_version: Mapped[str | None] = mapped_column(String(40), default=None)
     created_at: Mapped[datetime] = _ts()
 
 
@@ -373,6 +375,18 @@ class EvidenceFile(Base):
     storage_path: Mapped[str] = mapped_column(String(300), unique=True)
     content_type: Mapped[str] = mapped_column(String(40))
     captured_at: Mapped[datetime] = _ts()
+
+
+class CleanupRun(Base):
+    """One finished run of the daily evidence cleanup, also when it failed."""
+
+    __tablename__ = "cleanup_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    started_at: Mapped[datetime] = _ts()
+    finished_at: Mapped[datetime] = _ts()
+    ok: Mapped[bool] = mapped_column(Boolean)
+    files_deleted: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class Event(Base):
@@ -433,6 +447,7 @@ class Event(Base):
     property: Mapped[Property] = relationship(lazy="joined")
 
     incident_link: Mapped["IncidentEvent | None"] = relationship(viewonly=True, uselist=False)
+    evidence: Mapped[EvidenceFile | None] = relationship(viewonly=True)
 
 
 class IncidentEvent(Base):

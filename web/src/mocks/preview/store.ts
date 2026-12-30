@@ -16,11 +16,11 @@ import { clock, DAY, MINUTE } from "../clock";
 import { getDb, saveDb, type MockCamera, type MockDb } from "../db";
 
 /**
- * PROTOTYPE ONLY: data behind the preview screens (Sprints 3–6). Created on
+ * MOCK ONLY: events, incidents, zones, alerts and machines. Created on
  * first use from the cameras in the mock DB, so older saved mock data keeps
  * working. Everything is generated: no real footage and no real people.
  */
-export interface MockEvent extends Omit<SecurityEvent, "occurred_at" | "review"> {
+export interface MockEvent extends Omit<SecurityEvent, "occurred_at" | "review" | "evidence_delete_at"> {
   owner_id: string;
   occurred_at: number;
   review: { status: ReviewStatus; reason: string | null; note: string | null; reviewed_at: number | null };
@@ -59,8 +59,9 @@ export interface MockMachine {
   id: string;
   owner_id: string;
   property_id: string;
-  software_version: string;
-  /** Milliseconds since the last heartbeat at seed time; online machines keep beating. */
+  /** null: the machine never reported it. */
+  software_version: string | null;
+  /** Online machines are always in contact. */
   heartbeat: { online: true } | { online: false; last_at: number };
 }
 
@@ -113,21 +114,13 @@ const SEED_ZONES: Record<string, { name: string; kind: ZoneKind; points: Point[]
   ],
 };
 
-/** Starter zones: by seeded camera id, or by the camera's scene (live-mode mirrors of real cameras). */
-function zoneTemplatesFor(camera: MockCamera) {
-  if (SEED_ZONES[camera.id]) return SEED_ZONES[camera.id];
-  if (camera.scene === "gate") return SEED_ZONES.cam_front_gate;
-  if (camera.scene === "lawn") return SEED_ZONES.cam_backyard;
-  return [];
-}
-
 function seedPreview(db: MockDb): PreviewData {
   const now = clock.now();
   const random = rng(20261209);
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
   const zones: MockZone[] = [];
   for (const camera of db.cameras) {
-    for (const [i, z] of zoneTemplatesFor(camera).entries()) {
+    for (const [i, z] of (SEED_ZONES[camera.id] ?? []).entries()) {
       zones.push({
         id: `zon_${camera.id.replace("cam_", "")}_${i + 1}`,
         owner_id: camera.owner_id,
@@ -264,7 +257,7 @@ function seedPreview(db: MockDb): PreviewData {
     aiSettings,
     machines: [
       { id: "mch_ayesha_home", owner_id: "usr_ayesha", property_id: "prp_ayesha_home", software_version: "0.9.2", heartbeat: { online: true } },
-      { id: "mch_bilal_home", owner_id: "usr_bilal", property_id: "prp_bilal_home", software_version: "0.9.1", heartbeat: { online: false, last_at: now - 3 * 60 * MINUTE } },
+      { id: "mch_bilal_home", owner_id: "usr_bilal", property_id: "prp_bilal_home", software_version: null, heartbeat: { online: false, last_at: now - 3 * 60 * MINUTE } },
     ],
     nextEventNumber: 1001 + events.length,
     nextIncidentNumber: 1001 + incidents.length,
@@ -273,8 +266,9 @@ function seedPreview(db: MockDb): PreviewData {
 
 
 /**
- * The preview data for the current mock DB, created on first use. Applies
- * the evidence retention period (EE-08): older events are deleted.
+ * The data for the current mock DB, created on first use. Applies the
+ * evidence retention period (EE-08): older snapshots and clips are deleted,
+ * and their events stay.
  */
 export function preview(): PreviewData {
   const db = getDb();
@@ -284,11 +278,12 @@ export function preview(): PreviewData {
   }
   const data = db.preview;
   const cutoff = clock.now() - db.settings.retention_days * DAY;
-  if (data.events.some((e) => e.occurred_at < cutoff)) {
-    const gone = new Set(data.events.filter((e) => e.occurred_at < cutoff).map((e) => e.id));
-    data.events = data.events.filter((e) => !gone.has(e.id));
-    data.notifications = data.notifications.filter((n) => !n.event_id || !gone.has(n.event_id));
-    saveDb();
+  let changed = false;
+  for (const e of data.events) {
+    if (e.occurred_at >= cutoff || e.media.kind === "none" || !e.media.evidence_id) continue;
+    e.media = { ...e.media, evidence_id: null };
+    changed = true;
   }
+  if (changed) saveDb();
   return data;
 }
