@@ -46,6 +46,7 @@ export const navByRole: Record<Role, NavItem[]> = {
   ],
   Homeowner: [
     { href: "/homeowner/live", label: "Live monitoring", icon: MonitorPlay },
+    { href: "/homeowner/events", label: "Events", icon: ListVideo },
     { href: "/homeowner/cameras", label: "Cameras", icon: Video },
     { href: "/homeowner/properties", label: "Properties", icon: House },
     { href: "/homeowner/zones", label: "Zones", icon: Pentagon },
@@ -66,7 +67,6 @@ export const previewNavByRole: Record<Role, { heading: string; items: NavItem[] 
       heading: "Security · preview",
       items: [
         { href: "/homeowner/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/homeowner/events", label: "Events", icon: ListVideo },
         { href: "/homeowner/incidents", label: "Incidents", icon: Siren },
         { href: "/homeowner/notifications", label: "Notifications", icon: Bell },
       ],

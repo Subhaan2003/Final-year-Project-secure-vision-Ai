@@ -12,15 +12,19 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
     false,
     text,
 )
@@ -358,7 +362,7 @@ class OnPremMachine(Base):
 
 
 class EvidenceFile(Base):
-    """A snapshot or short clip in the private Storage bucket (the events feature is Sprint 5)."""
+    """A snapshot or short clip in the private Storage bucket; events point to it."""
 
     __tablename__ = "evidence_files"
     __table_args__ = (CheckConstraint("kind in ('snapshot','clip')", name="kind_valid"),)
@@ -369,3 +373,61 @@ class EvidenceFile(Base):
     storage_path: Mapped[str] = mapped_column(String(300), unique=True)
     content_type: Mapped[str] = mapped_column(String(40))
     captured_at: Mapped[datetime] = _ts()
+
+
+class Event(Base):
+    """Something the AI on the on-premises machine flagged as potential; the Homeowner reviews it.
+
+    It stays after its camera, zone or evidence file is deleted: the link becomes NULL, the saved
+    names stay. `evidence_kind` without `evidence_id` means that the file was deleted."""
+
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint(
+            "type in ('person','zone_entry','line_crossing','loitering','face_obscured','fire_smoke')",
+            name="type_valid"),
+        CheckConstraint("confidence between 0 and 1", name="confidence_range"),
+        CheckConstraint(
+            "case when type in ('zone_entry','line_crossing','loitering') then zone_name is not null "
+            "else zone_name is null and zone_id is null end", name="zone_matches_type"),
+        CheckConstraint(
+            "case when type = 'loitering' then loitering_seconds is not null and loitering_seconds >= 60 "
+            "else loitering_seconds is null end", name="loitering_seconds_valid"),
+        CheckConstraint(
+            "case when evidence_kind is null then evidence_id is null and clip_seconds is null "
+            "when evidence_kind = 'clip' then clip_seconds is not null and clip_seconds > 0 "
+            "else evidence_kind = 'snapshot' and clip_seconds is null end", name="evidence_valid"),
+        CheckConstraint("review_status in ('unreviewed','confirmed','false_alarm')", name="review_status_valid"),
+        CheckConstraint(
+            "(review_status = 'unreviewed') = (reviewed_at is null) "
+            "and (review_status = 'false_alarm') = (review_reason is not null)", name="review_complete"),
+        UniqueConstraint("property_id", "machine_event_id", name="uq_events_machine_event"),
+        Index("ix_events_property_time", "property_id", "occurred_at"),
+    )
+
+    # Shown as "EVT-1001". Numbered by a database sequence.
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1001), primary_key=True)
+    property_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("properties.id", ondelete="CASCADE"))
+    machine_event_id: Mapped[uuid.UUID] = mapped_column()
+    type: Mapped[str] = mapped_column(String(20))
+    camera_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("cameras.id", ondelete="SET NULL"), index=True, default=None)
+    camera_name: Mapped[str] = mapped_column(String(60))
+    zone_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("zones.id", ondelete="SET NULL"), index=True, default=None)
+    zone_name: Mapped[str | None] = mapped_column(String(60), default=None)
+    occurred_at: Mapped[datetime] = _ts()
+    received_at: Mapped[datetime] = _ts()
+    confidence: Mapped[float] = mapped_column(Float)
+    loitering_seconds: Mapped[int | None] = mapped_column(Integer, default=None)
+    evidence_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("evidence_files.id", ondelete="SET NULL"), index=True, default=None)
+    evidence_kind: Mapped[str | None] = mapped_column(String(10), default=None)
+    clip_seconds: Mapped[int | None] = mapped_column(Integer, default=None)
+    simulated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    review_status: Mapped[str] = mapped_column(String(12), default="unreviewed", server_default="unreviewed")
+    review_reason: Mapped[str | None] = mapped_column(String(60), default=None)
+    review_note: Mapped[str | None] = mapped_column(String(500), default=None)
+    reviewed_at: Mapped[datetime | None] = _ts(nullable=True)
+
+    property: Mapped[Property] = relationship(lazy="joined")

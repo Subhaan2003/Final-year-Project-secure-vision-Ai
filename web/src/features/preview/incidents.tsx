@@ -11,9 +11,10 @@ import { Card } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { textLink } from "@/components/ui/link-styles";
 import { LoadingState, SkeletonRows } from "@/components/ui/spinner";
-import { eventsApi, incidentsApi } from "@/lib/api/endpoints/preview";
+import { incidentsApi, previewEventsApi } from "@/lib/api/endpoints/preview";
 import { ApiError } from "@/lib/api/errors";
 import { EVENT_LABELS, type Incident, type IncidentQuery, type IncidentStatus, type Severity } from "@/lib/api/preview-types";
+import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
 import {
   INCIDENT_STATUS_LABEL,
@@ -192,8 +193,8 @@ export function IncidentDetail() {
   const incident = useQuery({ queryKey: ["incidents", id], queryFn: () => incidentsApi.get(id) });
   const firstEvent = incident.data?.event_ids[0];
   const event = useQuery({
-    queryKey: ["events", firstEvent],
-    queryFn: () => eventsApi.get(firstEvent as string),
+    queryKey: ["events", "preview", firstEvent],
+    queryFn: () => previewEventsApi.get(firstEvent as string),
     enabled: Boolean(firstEvent),
     retry: false,
   });
@@ -312,9 +313,14 @@ export function IncidentDetail() {
               <EventThumb event={event.data} />
             </span>
             <div className="min-w-0 space-y-1 text-sm">
-              <Link href={`/homeowner/events/${event.data.id}`} className={`${textLink} font-mono`}>
-                {event.data.id}
-              </Link>
+              {config.apiMode === "mock" ? (
+                <Link href={`/homeowner/events/${event.data.id}`} className={`${textLink} font-mono`}>
+                  {event.data.id}
+                </Link>
+              ) : (
+                // Live mode: a demo event. The same number can be one of the real events.
+                <p className="font-mono text-text">{event.data.id}</p>
+              )}
               <p className="text-text">
                 {EVENT_LABELS[event.data.type]} · {event.data.camera_name}
               </p>

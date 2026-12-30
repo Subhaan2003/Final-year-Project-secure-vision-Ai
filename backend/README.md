@@ -22,7 +22,8 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). After 2 minutes without a report a camera shows as offline. |
 | AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
-| Evidence storage (private bucket, signed URLs, retention cleanup) | **Real**. Events themselves are Sprint 5. |
+| Events and their review | **Real** API and database. Until the AI exists, events come from the simulator; those are marked "Simulated" in the web app. |
+| Evidence storage (private bucket, signed URLs, retention cleanup) | **Real** |
 
 ## How to run
 
@@ -78,6 +79,32 @@ uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
 | `uv run python -m app.cli retention-cleanup` | Deletes evidence files and rows older than the retention setting. Run it daily (Task Scheduler / cron). |
 | `uv run python scripts/onprem_simulator.py --force <camera-id>=no_response` | Simulates a camera going offline |
 | `uv run python scripts/onprem_simulator.py --upload-snapshot <camera-id>` | Uploads a grey placeholder image to the private bucket |
+| `uv run python scripts/onprem_simulator.py --send-events <camera-id>` | Sends one simulated event of every type, each with a placeholder image. Add `--minutes-ago 90` to send them late. |
+
+## Events from the machine
+
+`POST /api/v1/machine/events` saves one detection. The machine makes a unique `event_id` (a UUID) and
+sends the same one again when it retries, so an event is never saved twice (`201` = saved now, `200` =
+already saved). `occurred_at` is the real time of the detection, also when it is sent late.
+
+What the machine does with the answer:
+
+| Answer | What to do |
+|---|---|
+| No answer, `503 SERVER_ERROR` or any other 5xx, `429` | **Keep** the event and send it again later |
+| `401 UNAUTHORIZED` | **Keep** it; the machine token is wrong |
+| `404 NOT_FOUND` | **Keep** it; the server address is wrong |
+| `404 CAMERA_NOT_FOUND` | **Drop**: the camera was removed or belongs to another property |
+| `409 PRIVACY_MODE`, `409 FEATURE_OFF` | **Drop**: the Homeowner turned this off |
+| `422 EVENT_IN_FUTURE` | **Drop**: more than 5 minutes in the future (check the machine's clock) |
+| `422 EVENT_TOO_OLD` | **Drop**: older than the retention period |
+| `422 ZONE_NOT_FOUND`, `ZONE_MISMATCH`, `EVIDENCE_NOT_FOUND`, `VALIDATION_ERROR` | **Drop**: this event can never be accepted |
+
+Privacy mode, the AI switches and the zones are checked as they are when the event arrives, not as they
+were when it happened.
+
+An event stays when its camera, zone or evidence file is deleted. It keeps the names from the time of
+the event.
 
 ## Secrets
 
@@ -250,7 +277,8 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | Path | Contents |
 |---|---|
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
-| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `machine` (on-premises machine), `evidence` |
+| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `machine` (on-premises machine), `evidence` |
+| `app/events.py` | Which events are accepted, and how they are shown |
 | `app/auth.py` | Sessions, role checks, lockout |
 | `app/mailer.py` | Password links and their emails (outbox or SMTP) |
 | `app/supabase.py` | The only code that talks to Supabase |

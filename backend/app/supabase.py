@@ -82,6 +82,8 @@ class SupabaseClient:
     def storage_create_bucket(self, bucket: str) -> bool: raise NotImplementedError
     def storage_signed_upload_url(self, bucket: str, path: str) -> str: raise NotImplementedError
     def storage_signed_url(self, bucket: str, path: str, expires_in: int) -> str: raise NotImplementedError
+    def storage_signed_urls(self, bucket: str, paths: list[str], expires_in: int) -> dict[str, str]:
+        raise NotImplementedError
     def storage_remove(self, bucket: str, paths: list[str]) -> None: raise NotImplementedError
 
 
@@ -252,6 +254,14 @@ class HttpSupabase(SupabaseClient):
         body = self._call("POST", f"/storage/v1/object/sign/{bucket}/{quote(path)}",
                           headers=self._headers(admin=True), json={"expiresIn": expires_in})
         return f"{self._url}/storage/v1{body['signedURL']}"
+
+    def storage_signed_urls(self, bucket: str, paths: list[str], expires_in: int) -> dict[str, str]:
+        """Several view URLs with one call: path -> URL. Files that do not exist are left out."""
+        if not paths:
+            return {}
+        items = self._call("POST", f"/storage/v1/object/sign/{bucket}", headers=self._headers(admin=True),
+                           json={"expiresIn": expires_in, "paths": paths})
+        return {str(i["path"]): f"{self._url}/storage/v1{i['signedURL']}" for i in items if i.get("signedURL")}
 
     def storage_remove(self, bucket: str, paths: list[str]) -> None:
         for start in range(0, len(paths), 100):

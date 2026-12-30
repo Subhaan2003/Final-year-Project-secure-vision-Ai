@@ -5,22 +5,23 @@ import { CalendarDays, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { secondaryLink } from "@/components/ui/link-styles";
 import { Pagination } from "@/components/ui/pagination";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { SkeletonRows } from "@/components/ui/spinner";
-import { eventsApi } from "@/lib/api/endpoints/preview";
+import { eventsApi } from "@/lib/api/endpoints/events";
 import { EVENT_TYPES, type EventQuery, type EventType, type SecurityEvent } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
-import { EVENT_SHORT, EventTypeLabel, PreviewHeader, ReviewBadge, dayRange, percent } from "./common";
-import { camerasQuery, previewZonesQuery } from "./queries";
-import { EventThumb } from "./scene";
+import { EVENT_SHORT, EventTypeLabel, ReviewBadge, dayRange, percent } from "./common";
+import { EvidenceThumb, SimulatedTag, useThumbLinks } from "./evidence";
+import { camerasQuery, zonesQuery } from "./queries";
 
 /** One event per row: thumbnail, type, camera/zone, time, confidence, review state. */
 export function EventRows({ events, compact = false }: { events: SecurityEvent[]; compact?: boolean }) {
+  const links = useThumbLinks(events, !compact);
   return (
     <ul className="divide-y divide-border">
       {events.map((e) => (
@@ -30,9 +31,12 @@ export function EventRows({ events, compact = false }: { events: SecurityEvent[]
             className="flex items-center gap-4 px-4 py-3 hover:bg-surface-raised"
             aria-label={`${e.id}: ${EVENT_SHORT[e.type]} at ${e.camera_name}`}
           >
-            {!compact && <EventThumb event={e} />}
+            {!compact && <EvidenceThumb event={e} link={e.media.kind === "none" ? null : links[e.media.evidence_id ?? ""]} />}
             <span className="min-w-0 flex-1">
-              <EventTypeLabel type={e.type} />
+              <span className="flex flex-wrap items-center gap-2">
+                <EventTypeLabel type={e.type} />
+                {e.simulated && <SimulatedTag />}
+              </span>
               <span className="mt-0.5 block truncate text-xs text-text-muted">
                 {e.camera_name}
                 {e.zone_name && ` · ${e.zone_name}`} · <span className="font-mono">{e.id}</span>
@@ -70,7 +74,7 @@ export function EventsList() {
   const [sort, setSort] = useState<NonNullable<EventQuery["sort"]>>("newest");
   const [page, setPage] = useState(1);
   const cameras = useQuery(camerasQuery);
-  const zones = useQuery(previewZonesQuery(cameraId || undefined));
+  const zones = useQuery(zonesQuery(cameraId || undefined));
 
   const query: EventQuery = {
     type: type || undefined,
@@ -100,7 +104,7 @@ export function EventsList() {
 
   return (
     <>
-      <PreviewHeader
+      <PageHeader
         title="Events"
         description="Everything the AI flagged as potential. You decide what is real."
         actions={

@@ -178,7 +178,10 @@ function seedPreview(db: MockDb): PreviewData {
           occurred_at: at,
           confidence: Math.round((0.55 + random() * 0.42) * 100) / 100,
           loitering_seconds: type === "loitering" ? 62 + Math.floor(random() * 180) : null,
-          media: random() < 0.4 ? { kind: "clip", seconds: 8 + Math.floor(random() * 12) } : { kind: "snapshot" },
+          media:
+            random() < 0.4
+              ? { kind: "clip", seconds: 8 + Math.floor(random() * 12), evidence_id: `evd_${raw.length + 1}` }
+              : { kind: "snapshot", evidence_id: `evd_${raw.length + 1}` },
           review: {
             status,
             reason: status === "false_alarm" ? pick(FALSE_ALARM_REASONS[type]) : null,
@@ -186,6 +189,7 @@ function seedPreview(db: MockDb): PreviewData {
             reviewed_at: status === "unreviewed" ? null : at + 20 * MINUTE,
           },
           incident_id: null,
+          simulated: false,
         });
       }
     }

@@ -6,13 +6,13 @@ import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { SkeletonRows } from "@/components/ui/spinner";
-import { eventsApi } from "@/lib/api/endpoints/preview";
+import { eventsApi } from "@/lib/api/endpoints/events";
 import type { ReviewStatus, SecurityEvent } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
-import { EVENT_SHORT, PreviewHeader, REVIEW_LABEL, dayRange, isoDay, timeOfDay } from "./common";
+import { EVENT_SHORT, REVIEW_LABEL, dayRange, isoDay, timeOfDay } from "./common";
 import { EventRows } from "./events";
 import { camerasQuery } from "./queries";
 
@@ -40,16 +40,18 @@ export function DailyTimeline() {
   const cameras = useQuery(camerasQuery);
   const events = useQuery({
     queryKey: ["events", "day", day],
-    queryFn: () => eventsApi.list({ ...dayRange(day), sort: "oldest", page_size: 100 }),
+    queryFn: () => eventsApi.listAll({ ...dayRange(day), sort: "oldest" }),
   });
 
   const items = events.data?.items ?? [];
+  const total = events.data?.total ?? 0;
   const byCamera = new Map<string, { name: string; events: SecurityEvent[] }>();
   for (const c of cameras.data ?? []) byCamera.set(c.id, { name: c.name, events: [] });
   for (const e of items) {
-    const row = byCamera.get(e.camera_id) ?? { name: e.camera_name, events: [] };
+    const key = e.camera_id ?? `removed:${e.camera_name}`; // a removed camera keeps its row
+    const row = byCamera.get(key) ?? { name: e.camera_name, events: [] };
     row.events.push(e);
-    byCamera.set(e.camera_id, row);
+    byCamera.set(key, row);
   }
   const label = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
@@ -60,7 +62,7 @@ export function DailyTimeline() {
         Events
       </Link>
       <div className="mt-3">
-        <PreviewHeader title="Daily timeline" description="What happened when, across all your cameras." />
+        <PageHeader title="Daily timeline" description="What happened when, across all your cameras." />
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -78,12 +80,17 @@ export function DailyTimeline() {
           <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
         <p className="ml-2 pb-2 text-sm text-text-muted">
-          {label} · <span className="font-mono tabular-nums">{items.length}</span> {items.length === 1 ? "event" : "events"}
+          {label} · <span className="font-mono tabular-nums">{total}</span> {total === 1 ? "event" : "events"}
         </p>
       </div>
 
       <Card>
         {events.isError && <Alert tone="error">{errorMessage(events.error)}</Alert>}
+        {total > items.length && (
+          <Alert tone="info" className="mb-4">
+            Only the first {items.length} events of this day are shown. Use the filters on the Events page for the rest.
+          </Alert>
+        )}
         <div className="overflow-x-auto">
           <div className="min-w-[560px]">
             <div className="relative ml-36 h-4 font-mono text-[11px] text-text-muted" aria-hidden="true">

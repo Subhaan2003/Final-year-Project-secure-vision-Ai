@@ -67,6 +67,8 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 - camera status comes from the simulated on-premises machine
   (`python scripts/onprem_simulator.py`), and live view shows a demo picture
   (tagged "Demo video") until MediaMTX is set up;
+- events and their snapshots come from the backend; until the AI exists, send test events with
+  `python scripts/onprem_simulator.py --send-events <camera-id>` (they are tagged "Simulated");
 - zones are drawn on an empty, labelled area, because there is no camera picture yet;
 - the preview pages (see the table below) have no backend yet. Their requests are answered inside
   the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
@@ -193,10 +195,9 @@ and live mode; images are drawn placeholders, not real footage.
 
 | Route | Who | Sprint | Stories |
 |---|---|---|---|
-| `/homeowner/events`, `/homeowner/events/[id]`, `/homeowner/events/timeline` | Homeowner | 5 | EE-01–04, EE-06, EE-07, EE-09, UE-10, SA-06, SA-07, FS-07 |
 | `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | 5 | IM-01–08 |
 | `/homeowner/retention` | Homeowner | 5 | EE-08 |
-| `/homeowner/dashboard` | Homeowner | 6 | DR-01, DR-02 |
+| `/homeowner/dashboard` (its events are real in live mode; the trend and incidents are demo data) | Homeowner | 6 | DR-01, DR-02 |
 | `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | 6 | NA-01–07 |
 | `/homeowner/analytics` | Homeowner | 6 | DR-02, DR-03 |
 | `/admin/system-health` | Administrator | 6 | DR-04 |

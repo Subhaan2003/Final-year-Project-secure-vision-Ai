@@ -224,7 +224,7 @@ export function EventMedia({ event, zone }: { event: SecurityEvent; zone?: Zone 
     <div>
       <div className="relative aspect-video overflow-hidden rounded-[var(--radius-button)] bg-surface-sunken">
         <CameraScene
-          cameraId={event.camera_id}
+          cameraId={event.camera_id ?? event.camera_name}
           svgRef={svgRef}
           stamp={`${event.camera_name} · ${stampFor(event.occurred_at, position)}`}
           title={`Placeholder ${event.media.kind === "clip" ? "clip frame" : "snapshot"}: ${EVENT_LABELS[event.type]} at ${event.camera_name}`}
@@ -418,7 +418,7 @@ export function ZoneShapes({ zones, selectedId }: { zones: Zone[]; selectedId?: 
 export function EventThumb({ event }: { event: SecurityEvent }) {
   return (
     <span className="block aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-surface-sunken" aria-hidden="true">
-      <CameraScene cameraId={event.camera_id} title="">
+      <CameraScene cameraId={event.camera_id ?? event.camera_name} title="">
         <EventSubject event={event} t={0} />
       </CameraScene>
     </span>

@@ -7,25 +7,14 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.auth import Db, HomeownerUser
-from app.cameras import own_camera, parse_id, to_zone
+from app.cameras import own_camera, own_zone, to_zone
 from app.errors import not_found, validation_error
-from app.models import Camera, Profile, Property, Zone
+from app.models import Camera, Property, Zone
 from app.schemas import CreateZoneRequest, ZoneFields, ZoneList, ZoneOut
 
 router = APIRouter(prefix="/zones", tags=["zones"])
 
 NAME_TAKEN = {"name": "This camera already has a zone with this name."}
-
-
-def _own_zone(db: Session, owner: Profile, zone_id: str) -> Zone:
-    key = parse_id(zone_id)
-    zone = db.scalar(
-        select(Zone).join(Camera, Camera.id == Zone.camera_id).join(Property, Property.id == Camera.property_id)
-        .where(Zone.id == key, Property.owner_id == owner.id)
-    ) if key else None
-    if zone is None:
-        raise not_found()
-    return zone
 
 
 def _apply(db: Session, zone: Zone, body: ZoneFields) -> None:
@@ -86,7 +75,7 @@ def create_zone(owner: HomeownerUser, db: Db, body: CreateZoneRequest) -> ZoneOu
 
 @router.put("/{zone_id}", response_model=ZoneOut)
 def update_zone(owner: HomeownerUser, db: Db, zone_id: str, body: ZoneFields) -> ZoneOut:
-    zone = _own_zone(db, owner, zone_id)
+    zone = own_zone(db, owner, zone_id)
     _apply(db, zone, body)
     _commit(db)
     return to_zone(zone)
@@ -94,6 +83,6 @@ def update_zone(owner: HomeownerUser, db: Db, zone_id: str, body: ZoneFields) ->
 
 @router.delete("/{zone_id}", status_code=204)
 def delete_zone(owner: HomeownerUser, db: Db, zone_id: str) -> Response:
-    db.delete(_own_zone(db, owner, zone_id))
+    db.delete(own_zone(db, owner, zone_id))
     db.commit()
     return Response(status_code=204)
