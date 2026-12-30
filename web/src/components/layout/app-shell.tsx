@@ -25,9 +25,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { unreadCountQuery } from "@/features/preview/queries";
 import type { Role } from "@/lib/api/types";
 import { homePathFor, useAuth } from "@/lib/auth/auth-context";
 import { ThemeSwitch } from "@/lib/theme/theme-switch";
@@ -38,6 +40,8 @@ interface NavItem {
   icon: LucideIcon;
 }
 
+const NOTIFICATIONS = "/homeowner/notifications";
+
 export const navByRole: Record<Role, NavItem[]> = {
   Administrator: [
     { href: "/admin/homeowners", label: "Homeowners", icon: Users },
@@ -47,6 +51,8 @@ export const navByRole: Record<Role, NavItem[]> = {
   Homeowner: [
     { href: "/homeowner/live", label: "Live monitoring", icon: MonitorPlay },
     { href: "/homeowner/events", label: "Events", icon: ListVideo },
+    { href: "/homeowner/incidents", label: "Incidents", icon: Siren },
+    { href: NOTIFICATIONS, label: "Notifications", icon: Bell },
     { href: "/homeowner/cameras", label: "Cameras", icon: Video },
     { href: "/homeowner/properties", label: "Properties", icon: House },
     { href: "/homeowner/zones", label: "Zones", icon: Pentagon },
@@ -65,11 +71,7 @@ export const previewNavByRole: Record<Role, { heading: string; items: NavItem[] 
   Homeowner: [
     {
       heading: "Security · preview",
-      items: [
-        { href: "/homeowner/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/homeowner/incidents", label: "Incidents", icon: Siren },
-        { href: "/homeowner/notifications", label: "Notifications", icon: Bell },
-      ],
+      items: [{ href: "/homeowner/dashboard", label: "Dashboard", icon: LayoutDashboard }],
     },
     {
       heading: "Reports · preview",
@@ -99,6 +101,22 @@ function isActive(pathname: string, href: string) {
 const RAIL_HIDE = "md:max-lg:sr-only";
 const RAIL_CENTER = "md:max-lg:justify-center md:max-lg:px-0";
 
+/** Unread alerts beside "Notifications"; on the icon-only sidebar it sits on the bell. */
+function UnreadBadge({ rail }: { rail: boolean }) {
+  const { data: unread = 0 } = useQuery(unreadCountQuery);
+  if (unread === 0) return null;
+  return (
+    <span
+      className={`ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center font-mono text-[11px] leading-5 font-medium text-bg tabular-nums ${
+        rail ? "md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-0 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-[10px] md:max-lg:leading-4" : ""
+      }`}
+    >
+      <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>
+      <span className="sr-only">, {unread} unread</span>
+    </span>
+  );
+}
+
 function NavLink({
   item,
   pathname,
@@ -126,6 +144,7 @@ function NavLink({
       )}
       <item.icon className="size-5 shrink-0" aria-hidden="true" />
       <span className={rail ? RAIL_HIDE : ""}>{item.label}</span>
+      {item.href === NOTIFICATIONS && <UnreadBadge rail={rail} />}
     </Link>
   );
 }

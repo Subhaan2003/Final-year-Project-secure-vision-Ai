@@ -23,6 +23,7 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
 | Events and their review | **Real** API and database. Until the AI exists, events come from the simulator; those are marked "Simulated" in the web app. |
+| Incidents and notifications | **Real** API and database. Notifications are in-app only: no push, no email. |
 | Evidence storage (private bucket, signed URLs, retention cleanup) | **Real** |
 
 ## How to run
@@ -105,6 +106,17 @@ were when it happened.
 
 An event stays when its camera, zone or evidence file is deleted. It keeps the names from the time of
 the event.
+
+### Alerts
+
+A new event also makes an in-app notification, in the same database transaction. It makes none when
+
+- the Homeowner turned off alerts for this event type or camera (without saved settings all are on), or
+- the last alert for this camera and event type is less than the cooldown ago (platform settings,
+  5 minutes by default). This counts from when the server received the events, so a backlog after an
+  internet failure is one alert per camera and event type. The alert shows when its event really happened.
+
+The event itself is always saved.
 
 ## Secrets
 
@@ -277,8 +289,10 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | Path | Contents |
 |---|---|
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
-| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `machine` (on-premises machine), `evidence` |
+| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `incidents`, `notifications`, `machine` (on-premises machine), `evidence` |
 | `app/events.py` | Which events are accepted, and how they are shown |
+| `app/incidents.py` | Status, escalation, notes and history of incidents |
+| `app/notifications.py` | Which events make an alert: settings and cooldown |
 | `app/auth.py` | Sessions, role checks, lockout |
 | `app/mailer.py` | Password links and their emails (outbox or SMTP) |
 | `app/supabase.py` | The only code that talks to Supabase |

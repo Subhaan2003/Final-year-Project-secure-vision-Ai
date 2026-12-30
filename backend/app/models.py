@@ -431,3 +431,114 @@ class Event(Base):
     reviewed_at: Mapped[datetime | None] = _ts(nullable=True)
 
     property: Mapped[Property] = relationship(lazy="joined")
+
+    incident_link: Mapped["IncidentEvent | None"] = relationship(viewonly=True, uselist=False)
+
+
+class IncidentEvent(Base):
+    """Which incident an event belongs to. The event is the key, so it can only be in one."""
+
+    __tablename__ = "incident_events"
+
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+
+
+class IncidentNote(Base):
+    __tablename__ = "incident_notes"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = _ts()
+    by_name: Mapped[str] = mapped_column(String(100))
+    text: Mapped[str] = mapped_column(String(1000))
+
+
+class IncidentActivity(Base):
+    """The history of an incident. Rows are only added, never changed."""
+
+    __tablename__ = "incident_activity"
+    __table_args__ = (
+        CheckConstraint("kind in ('created','status','escalated','reopened','note')", name="kind_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = _ts()
+    by_name: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(String(300))
+
+
+class Incident(Base):
+    """A follow-up that the Homeowner started from an event."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (
+        CheckConstraint("status in ('open','under_review','closed')", name="status_valid"),
+        CheckConstraint("severity in ('low','medium','critical')", name="severity_valid"),
+        Index("ix_incidents_property_time", "property_id", "created_at"),
+    )
+
+    # Shown as "INC-1001". Numbered by a database sequence.
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1001), primary_key=True)
+    property_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("properties.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(12), default="open", server_default="open")
+    severity: Mapped[str] = mapped_column(String(10))
+    camera_name: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    links: Mapped[list[IncidentEvent]] = relationship(viewonly=True, order_by=IncidentEvent.event_id)
+    # Newest first.
+    notes: Mapped[list[IncidentNote]] = relationship(viewonly=True, order_by=IncidentNote.id.desc())
+    activity: Mapped[list[IncidentActivity]] = relationship(viewonly=True, order_by=IncidentActivity.id.desc())
+
+
+class Notification(Base):
+    """An in-app alert about one event. The event holds the type, camera, real time and "simulated"."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("event_id", name="uq_notifications_event"),
+        Index("ix_notifications_user_time", "user_id", "created_at"),
+        Index("ix_notifications_unread", "user_id", postgresql_where=text("read_at is null")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = _ts()
+    read_at: Mapped[datetime | None] = _ts(nullable=True)
+
+    event: Mapped[Event] = relationship(lazy="joined", innerjoin=True)
+
+
+class NotificationSettings(Base):
+    """Which alerts a user wants. No row, or a missing type or camera, means: on."""
+
+    __tablename__ = "notification_settings"
+    __table_args__ = (
+        CheckConstraint("jsonb_typeof(by_type) = 'object' and jsonb_typeof(by_camera) = 'object'", name="are_objects"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    by_type: Mapped[dict[str, bool]] = mapped_column(JSONB)
+    by_camera: Mapped[dict[str, bool]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = _ts()
+
+
+class AlertCooldown(Base):
+    """When the last alert was made for a camera and event type, by the server's clock."""
+
+    __tablename__ = "alert_cooldowns"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type in ('person','zone_entry','line_crossing','loitering','face_obscured','fire_smoke')",
+            name="event_type_valid"),
+    )
+
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(20), primary_key=True)
+    last_alert_at: Mapped[datetime] = _ts()

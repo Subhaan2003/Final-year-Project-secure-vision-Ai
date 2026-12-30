@@ -12,7 +12,7 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { textLink } from "@/components/ui/link-styles";
 import { LoadingState } from "@/components/ui/spinner";
 import { eventsApi } from "@/lib/api/endpoints/events";
-import { incidentsApi } from "@/lib/api/endpoints/preview";
+import { incidentsApi } from "@/lib/api/endpoints/incidents";
 import { ApiError } from "@/lib/api/errors";
 import {
   EVENT_LABELS,
@@ -20,7 +20,6 @@ import {
   type SecurityEvent,
   type Severity,
 } from "@/lib/api/preview-types";
-import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
 import { ReviewBadge, SEVERITY_LABEL, duration, falseLabel, percent } from "./common";
 import { EventEvidence, SimulatedTag } from "./evidence";
@@ -136,9 +135,6 @@ function ReviewPanel({ event }: { event: SecurityEvent }) {
   );
 }
 
-/** Incidents have no backend yet, so a real event cannot start one. */
-const HAS_INCIDENTS = config.apiMode === "mock";
-
 /** IM-01: start an incident from this event. */
 function CreateIncident({ event }: { event: SecurityEvent }) {
   const router = useRouter();
@@ -152,6 +148,12 @@ function CreateIncident({ event }: { event: SecurityEvent }) {
       void queryClient.invalidateQueries({ queryKey: ["incidents"] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
       router.push(`/homeowner/incidents/${incident.id}`);
+    },
+    onError: (error) => {
+      // The event changed in the meantime (another tab): show how it is now.
+      if (error instanceof ApiError && error.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: ["events", event.id] });
+      }
     },
   });
   const errors = apiFieldErrors(create.error);
@@ -283,12 +285,10 @@ export function EventDetail() {
           <h2 className="mb-4 text-[15px] font-medium">Your review, your decision</h2>
           <ReviewPanel key={`${e.id}-${e.review.status}`} event={e} />
         </Card>
-        {HAS_INCIDENTS && (
-          <Card>
-            <h2 className="mb-4 text-[15px] font-medium">Incident</h2>
-            <CreateIncident event={e} />
-          </Card>
-        )}
+        <Card>
+          <h2 className="mb-4 text-[15px] font-medium">Incident</h2>
+          <CreateIncident event={e} />
+        </Card>
       </div>
     </>
   );

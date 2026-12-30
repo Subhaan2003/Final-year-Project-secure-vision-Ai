@@ -1,6 +1,6 @@
 /**
- * API types for zones, AI settings and events, which the backend has, and for
- * the preview pages (incidents, notifications, reports, system health), whose
+ * API types for zones, AI settings, events, incidents and notifications, which
+ * the backend has, and for the preview pages (reports, system health), whose
  * shapes are a proposal for it.
  */
 
@@ -161,13 +161,19 @@ export interface IncidentQuery {
   from?: string;
 }
 
+/** An in-app alert. There is no push and no email. */
 export interface AppNotification {
   id: string;
   event_id: string | null;
   event_type: EventType;
   camera_name: string;
   title: string;
+  /** When it really happened. */
+  occurred_at: string;
+  /** When the server received it: later than `occurred_at` if the machine was offline. */
   created_at: string;
+  /** Test data from the simulator, not a real detection. */
+  simulated: boolean;
   read: boolean;
 }
 

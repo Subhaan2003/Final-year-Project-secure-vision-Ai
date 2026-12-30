@@ -12,7 +12,7 @@ import { AnalyticsScreen, analyticsCsv } from "./analytics";
 import { Dashboard } from "./dashboard";
 import { EventDetail } from "./event-detail";
 import { EventsList } from "./events";
-import { IncidentDetail } from "./incidents";
+import { IncidentDetail, IncidentsLayout } from "./incidents";
 import { NotificationsList, NotificationSettingsScreen } from "./notifications";
 import { RetentionScreen } from "./retention";
 import { SystemHealthScreen } from "./system-health";
@@ -24,8 +24,6 @@ const homeowner = (ui: ReactElement) => renderSignedIn("usr_ayesha", ui);
 describe("prototype pages", () => {
   it.each([
     ["Dashboard", <Dashboard key="d" />],
-    ["Notifications", <NotificationsList key="n" />],
-    ["Notification settings", <NotificationSettingsScreen key="ns" />],
     ["Analytics", <AnalyticsScreen key="an" />],
     ["Evidence retention", <RetentionScreen key="r" />],
   ])("%s shows only a small Preview chip, no developer notes", async (title, ui) => {
@@ -38,6 +36,9 @@ describe("prototype pages", () => {
   it.each([
     ["Events", <EventsList key="e" />],
     ["Daily timeline", <DailyTimeline key="t" />],
+    ["Incidents", <IncidentsLayout key="i">{null}</IncidentsLayout>],
+    ["Notifications", <NotificationsList key="n" />],
+    ["Notification settings", <NotificationSettingsScreen key="ns" />],
     ["Zones", <ZonesScreen key="z" />],
     ["AI settings", <AiSettingsScreen key="a" />],
   ])("%s is a finished page without the Preview chip", async (title, ui) => {
@@ -56,16 +57,14 @@ describe("prototype pages", () => {
 
   it("adds grouped preview menu items under the working ones, per role", () => {
     const homeownerItems = previewNavByRole.Homeowner.flatMap((g) => g.items.map((i) => i.href));
-    expect(homeownerItems).toEqual(expect.arrayContaining(["/homeowner/dashboard", "/homeowner/incidents"]));
-    expect(homeownerItems).not.toContain("/homeowner/events");
-    expect(homeownerItems).not.toContain("/homeowner/zones");
-    expect(homeownerItems).not.toContain("/homeowner/ai-settings");
-    expect(homeownerItems.every((h) => h.startsWith("/homeowner/"))).toBe(true);
+    expect(homeownerItems).toEqual(["/homeowner/dashboard", "/homeowner/analytics", "/homeowner/retention"]);
     expect(previewNavByRole.Administrator.flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin/system-health"]);
     // Finished pages are in the working menu.
     expect(navByRole.Homeowner.map((i) => i.label)).toEqual([
       "Live monitoring",
       "Events",
+      "Incidents",
+      "Notifications",
       "Cameras",
       "Properties",
       "Zones",

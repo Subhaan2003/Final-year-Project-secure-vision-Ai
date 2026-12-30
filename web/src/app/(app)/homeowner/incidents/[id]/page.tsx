@@ -6,8 +6,7 @@ import { IncidentDetail } from "@/features/preview/incidents";
 // Needs the browser-only session; see (app)/layout.tsx.
 export const instant = false;
 
-// Clickable UI prototype (mock data only).
-export const metadata: Metadata = { title: "Incident (preview) · Secure Vision AI" };
+export const metadata: Metadata = { title: "Incident · Secure Vision AI" };
 
 export default function IncidentPage() {
   return (

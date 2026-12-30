@@ -62,7 +62,8 @@ def migrated_database() -> Iterator[None]:
     yield
 
 
-TABLES = ("events, zones, evidence_files, onprem_machines, stream_tokens, camera_jobs, ai_settings, "
+TABLES = ("notifications, notification_settings, alert_cooldowns, incident_activity, incident_notes, "
+          "incident_events, incidents, events, zones, evidence_files, onprem_machines, stream_tokens, camera_jobs, ai_settings, "
           "camera_credentials, cameras, properties, audit_log, login_attempts, outbox_emails, password_links, mfa_challenges, user_sessions, "
           "user_preferences, profiles")
 

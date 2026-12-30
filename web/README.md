@@ -20,7 +20,7 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 
 Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
-Menu items under **Security · preview** and **Reports · preview** (and
+Menu items under **Security · preview** (the dashboard) and **Reports · preview** (and
 **System · preview** for the Administrator) are a clickable prototype of later sprints. Each page
 shows a small **Preview** chip next to its title.
 Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**
@@ -69,6 +69,8 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
   (tagged "Demo video") until MediaMTX is set up;
 - events and their snapshots come from the backend; until the AI exists, send test events with
   `python scripts/onprem_simulator.py --send-events <camera-id>` (they are tagged "Simulated");
+- incidents and notifications come from the backend too. Notifications are in-app only: the menu
+  shows how many are unread and looks for new ones every 30 seconds;
 - zones are drawn on an empty, labelled area, because there is no camera picture yet;
 - the preview pages (see the table below) have no backend yet. Their requests are answered inside
   the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
@@ -186,6 +188,8 @@ Mock-only behaviour to know about:
 | `/homeowner/live`, `/homeowner/live/[id]` | Homeowner | LM-01, LM-02, LM-04–08 |
 | `/homeowner/zones` | Homeowner | UE-01, UE-02, UE-06–09, SA-01, PD-05 |
 | `/homeowner/ai-settings` | Homeowner | PD-04, PD-06, SA-08 |
+| `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | IM-01–08 |
+| `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | NA-01–07 (in-app only) |
 | `/dev/mailbox` | mock mode only | dev aid |
 
 ### Clickable prototype (Sprints 3–6, demo data only)
@@ -195,10 +199,8 @@ and live mode; images are drawn placeholders, not real footage.
 
 | Route | Who | Sprint | Stories |
 |---|---|---|---|
-| `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | 5 | IM-01–08 |
 | `/homeowner/retention` | Homeowner | 5 | EE-08 |
-| `/homeowner/dashboard` (its events are real in live mode; the trend and incidents are demo data) | Homeowner | 6 | DR-01, DR-02 |
-| `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | 6 | NA-01–07 |
+| `/homeowner/dashboard` (its events and incidents are real in live mode; the trend is demo data) | Homeowner | 6 | DR-01, DR-02 |
 | `/homeowner/analytics` | Homeowner | 6 | DR-02, DR-03 |
 | `/admin/system-health` | Administrator | 6 | DR-04 |
 

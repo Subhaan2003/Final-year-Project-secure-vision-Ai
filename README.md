@@ -41,7 +41,8 @@ public sign-up). A **Homeowner** manages their own properties and cameras.
 | Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done (camera status and tests are simulated until the on-premises machine exists) |
 | Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
 | Zones and AI settings | Draw zones and boundary lines per camera; sensitivity, AI switches and the face-obscured indicator | Done: saved on the server and sent to the on-premises machine. Zones are drawn on an empty area until camera pictures exist, and nothing is detected until the AI is built |
-| Events and incidents | Review potential detections, group them into incidents, dashboard and analytics | Clickable preview on demo data |
+| Events, incidents and alerts | Review potential detections with their snapshots, follow them up as incidents, in-app notifications with a cooldown | Done. Until the AI is built, only simulated test events arrive |
+| Dashboard and reports | Dashboard, analytics, evidence retention, system health | Clickable preview, partly on demo data |
 | AI detection | The four AI features below | Planned |
 
 ### Planned AI features

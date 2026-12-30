@@ -7,26 +7,26 @@ import { useParams, usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { textLink } from "@/components/ui/link-styles";
 import { LoadingState, SkeletonRows } from "@/components/ui/spinner";
-import { incidentsApi, previewEventsApi } from "@/lib/api/endpoints/preview";
+import { eventsApi } from "@/lib/api/endpoints/events";
+import { incidentsApi } from "@/lib/api/endpoints/incidents";
 import { ApiError } from "@/lib/api/errors";
 import { EVENT_LABELS, type Incident, type IncidentQuery, type IncidentStatus, type Severity } from "@/lib/api/preview-types";
-import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage, formatDateTime } from "@/lib/format";
 import {
   INCIDENT_STATUS_LABEL,
   IncidentStatusBadge,
-  PreviewHeader,
   ReviewBadge,
   SEVERITY_LABEL,
   SeverityBadge,
+  falseLabel,
   shortDate,
   timeOfDay,
 } from "./common";
-import { EventThumb } from "./scene";
+import { EvidenceThumb, SimulatedTag, useThumbLinks } from "./evidence";
 
 type Period = "7" | "30" | "all";
 
@@ -126,7 +126,7 @@ export function IncidentsLayout({ children }: { children: ReactNode }) {
   const showingDetail = pathname !== "/homeowner/incidents";
   return (
     <>
-      <PreviewHeader title="Incidents" description="Keep every follow-up organised and accountable." />
+      <PageHeader title="Incidents" description="Keep every follow-up organised and accountable." />
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <div className={showingDetail ? "hidden lg:block" : ""}>
           <IncidentList />
@@ -193,11 +193,11 @@ export function IncidentDetail() {
   const incident = useQuery({ queryKey: ["incidents", id], queryFn: () => incidentsApi.get(id) });
   const firstEvent = incident.data?.event_ids[0];
   const event = useQuery({
-    queryKey: ["events", "preview", firstEvent],
-    queryFn: () => previewEventsApi.get(firstEvent as string),
+    queryKey: ["events", firstEvent],
+    queryFn: () => eventsApi.get(firstEvent as string),
     enabled: Boolean(firstEvent),
-    retry: false,
   });
+  const thumbs = useThumbLinks(event.data ? [event.data] : [], true);
   const [form, setForm] = useState<"none" | "escalate" | "reopen">("none");
   const [reopenTo, setReopenTo] = useState<IncidentStatus>("open");
   const [note, setNote] = useState("");
@@ -207,11 +207,20 @@ export function IncidentDetail() {
     void queryClient.invalidateQueries({ queryKey: ["incidents"] });
     setForm("none");
   };
+  const onRefused = (error: unknown) => {
+    // The incident changed in the meantime (another tab): show how it is now.
+    if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: ["incidents"] });
+  };
   const status = useMutation({
     mutationFn: (v: { status: IncidentStatus; reason?: string }) => incidentsApi.setStatus(id, v.status, v.reason),
     onSuccess: onSaved,
+    onError: onRefused,
   });
-  const escalate = useMutation({ mutationFn: (reason: string) => incidentsApi.escalate(id, reason), onSuccess: onSaved });
+  const escalate = useMutation({
+    mutationFn: (reason: string) => incidentsApi.escalate(id, reason),
+    onSuccess: onSaved,
+    onError: onRefused,
+  });
   const addNote = useMutation({
     mutationFn: () => incidentsApi.addNote(id, note),
     onSuccess: (updated) => {
@@ -310,26 +319,35 @@ export function IncidentDetail() {
         {event.data ? (
           <div className="flex flex-wrap items-start gap-4">
             <span className="w-40 [&>span]:w-40">
-              <EventThumb event={event.data} />
+              <EvidenceThumb
+                event={event.data}
+                link={event.data.media.kind === "none" ? null : thumbs[event.data.media.evidence_id ?? ""]}
+              />
             </span>
             <div className="min-w-0 space-y-1 text-sm">
-              {config.apiMode === "mock" ? (
-                <Link href={`/homeowner/events/${event.data.id}`} className={`${textLink} font-mono`}>
-                  {event.data.id}
-                </Link>
-              ) : (
-                // Live mode: a demo event. The same number can be one of the real events.
-                <p className="font-mono text-text">{event.data.id}</p>
-              )}
+              <Link href={`/homeowner/events/${event.data.id}`} className={`${textLink} font-mono`}>
+                {event.data.id}
+              </Link>
               <p className="text-text">
                 {EVENT_LABELS[event.data.type]} · {event.data.camera_name}
               </p>
-              <ReviewBadge status={event.data.review.status} type={event.data.type} />
-              <p className="text-xs text-text-muted">An incident does not confirm a detection.</p>
+              <p className="flex flex-wrap gap-2">
+                <ReviewBadge status={event.data.review.status} type={event.data.type} />
+                {event.data.simulated && <SimulatedTag />}
+              </p>
+              <p className="text-xs text-text-muted">
+                {event.data.review.status === "false_alarm"
+                  ? `The event was later marked as a ${falseLabel(event.data.type).toLowerCase()}. The incident and its history stay.`
+                  : "An incident does not confirm a detection."}
+              </p>
             </div>
           </div>
         ) : event.isError ? (
-          <p className="text-sm text-text-muted">The linked evidence was deleted at the end of the retention period.</p>
+          event.error instanceof ApiError && event.error.status === 404 ? (
+            <p className="text-sm text-text-muted">The linked evidence was deleted at the end of the retention period.</p>
+          ) : (
+            <Alert tone="error">{errorMessage(event.error)}</Alert>
+          )
         ) : (
           <SkeletonRows rows={1} />
         )}

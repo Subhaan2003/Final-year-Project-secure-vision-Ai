@@ -62,7 +62,13 @@ function toIncident(i: MockIncident): Incident {
 }
 
 function toNotification(n: MockNotification): AppNotification {
-  return { ...withoutOwner(n), created_at: iso(n.created_at) };
+  const event = preview().events.find((e) => e.id === n.event_id);
+  return {
+    ...withoutOwner(n),
+    occurred_at: iso(event?.occurred_at ?? n.created_at),
+    created_at: iso(n.created_at),
+    simulated: event?.simulated ?? false,
+  };
 }
 
 function ownEvents(owner: MockUser) {
@@ -376,6 +382,7 @@ const incidentHandlers = [
       // IM-07: reopening a closed incident needs a reason.
       const reason = typeof body.reason === "string" ? body.reason.trim() : "";
       if (reason.length < 5) return validationError({ reason: "Say why you are reopening it (at least 5 characters)." });
+      if (reason.length > 200) return validationError({ reason: "Use 200 characters or fewer." });
       incident.status = status;
       log(incident, owner, "reopened", `Reopened as ${STATUS_LABEL[status]}: ${reason}`);
     } else {
@@ -396,6 +403,7 @@ const incidentHandlers = [
     const body = await readJson<{ reason: string }>(request);
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (reason.length < 5) return validationError({ reason: "Say why you are escalating it (at least 5 characters)." });
+    if (reason.length > 200) return validationError({ reason: "Use 200 characters or fewer." });
     const from = incident.severity;
     incident.severity = SEVERITIES[SEVERITIES.indexOf(from) + 1];
     log(incident, owner, "escalated", `Escalated from ${SEVERITY_LABEL[from]} to ${SEVERITY_LABEL[incident.severity]}: ${reason}`);
@@ -425,7 +433,8 @@ function settingsFor(owner: MockUser): NotificationSettings {
   const saved = preview().notificationSettings[owner.id];
   return {
     by_type: { ...Object.fromEntries(EVENT_TYPES.map((t) => [t, true])), ...saved?.by_type } as Record<EventType, boolean>,
-    by_camera: { ...saved?.by_camera },
+    // Without cameras that were removed since.
+    by_camera: Object.fromEntries(Object.entries(saved?.by_camera ?? {}).filter(([id]) => findOwnCamera(owner, id))),
     cooldown_minutes: getDb().settings.alert_cooldown_minutes,
   };
 }

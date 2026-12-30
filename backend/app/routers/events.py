@@ -5,23 +5,22 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 from pydantic import AwareDatetime
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import clock
 from app.auth import Db, HomeownerUser
 from app.cameras import own_camera, own_zone
 from app.errors import not_found, validation_error
-from app.events import FALSE_ALARM_REASONS, parse_event_id, to_event
+from app.events import FALSE_ALARM_REASONS, own_event, to_event
 from app.models import Event, Profile, Property
 from app.schemas import EventOut, EventPage, EventType, ReviewRequest
 
 router = APIRouter(prefix="/events", tags=["events"])
 
 
-def _own_event(db: Session, owner: Profile, event_id: str) -> Event:
-    key = parse_event_id(event_id)
-    event = db.get(Event, key) if key else None
-    if event is None or event.property.owner_id != owner.id:
+def _own_event(db: Session, owner: Profile, event_id: str, *, lock: bool = False) -> Event:
+    event = own_event(db, owner, event_id, lock=lock)
+    if event is None:
         raise not_found()
     return event
 
@@ -60,7 +59,8 @@ def list_events(
     }[sort]
     own = select(Event).join(Property, Property.id == Event.property_id).where(*where)
     total = db.scalar(own.with_only_columns(func.count(Event.id))) or 0
-    rows = db.scalars(own.order_by(*order).offset((page - 1) * page_size).limit(page_size))
+    rows = db.scalars(own.order_by(*order).offset((page - 1) * page_size).limit(page_size)
+                      .options(selectinload(Event.incident_link)))
     return EventPage(items=[to_event(e) for e in rows], total=total, page=page, page_size=page_size)
 
 
@@ -71,8 +71,9 @@ def get_event(owner: HomeownerUser, db: Db, event_id: str) -> EventOut:
 
 @router.post("/{event_id}/review", response_model=EventOut)
 def review_event(owner: HomeownerUser, db: Db, event_id: str, body: ReviewRequest) -> EventOut:
-    """SA-07 / FS-07: the Homeowner decides. A review can be changed later."""
-    event = _own_event(db, owner, event_id)
+    """SA-07 / FS-07: the Homeowner decides. A review can be changed later, also when the event is already
+    part of an incident: the incident and its history stay."""
+    event = _own_event(db, owner, event_id, lock=True)
     false_alarm = body.status == "false_alarm"
     if false_alarm and body.reason not in FALSE_ALARM_REASONS[event.type]:
         raise validation_error({"reason": "Choose a reason."})

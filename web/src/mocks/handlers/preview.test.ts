@@ -150,6 +150,7 @@ describe("prototype incidents API (IM-01..IM-08)", () => {
   it("changes status, escalates and needs a reason to reopen, logging each step", async () => {
     const { id } = await newIncident();
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "no" })).status).toBe(422);
+    expect((await call("POST", `/incidents/${id}/escalate`, { reason: "x".repeat(201) })).status).toBe(422);
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Seen twice tonight" })).body.severity).toBe("medium");
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Broke the latch" })).body.severity).toBe("critical");
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Even more" })).status).toBe(409);
@@ -190,12 +191,18 @@ describe("prototype notifications, analytics and system health", () => {
     expect((await call("GET", "/notifications?unread=true")).body.total).toBe(5);
     await call("POST", "/notifications/read-all");
     expect((await call("GET", "/notifications")).body.unread).toBe(0);
+    // The alert carries the real time of its event.
+    const event = preview().events.find((e) => e.id === first.event_id)!;
+    expect(first).toMatchObject({ occurred_at: new Date(event.occurred_at).toISOString(), simulated: false });
     const settings = (await call("GET", "/notification-settings")).body;
     expect(settings.cooldown_minutes).toBe(5);
     const saved = await call("PUT", "/notification-settings", { by_type: { ...settings.by_type, person: false }, by_camera: { cam_backyard: false } });
     expect(saved.body.by_type.person).toBe(false);
     expect(saved.body.by_camera.cam_backyard).toBe(false);
     expect((await call("PUT", "/notification-settings", { by_type: settings.by_type, by_camera: { cam_someone_else: false } })).status).toBe(422);
+    // A removed camera is left out, so the page can still save what it got.
+    expect((await call("DELETE", "/cameras/cam_backyard")).status).toBe(204);
+    expect((await call("GET", "/notification-settings")).body.by_camera).toEqual({});
   });
 
   it("counts events by day, type, camera and review outcome (DR-02, DR-03)", async () => {

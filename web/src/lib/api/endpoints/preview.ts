@@ -1,21 +1,7 @@
 import { api as appApi } from "@/lib/api";
 import { createApiClient, type ApiClient } from "@/lib/api/client";
 import { config } from "@/lib/config";
-import type { Page } from "@/lib/api/types";
-import type {
-  Analytics,
-  AppNotification,
-  Incident,
-  IncidentQuery,
-  IncidentStatus,
-  NotificationSettings,
-  RetentionInfo,
-  SecurityEvent,
-  Severity,
-  SystemHealth,
-} from "@/lib/api/preview-types";
-
-const enc = encodeURIComponent;
+import type { Analytics, RetentionInfo, SystemHealth } from "@/lib/api/preview-types";
 
 /**
  * PROTOTYPE: the backend for these screens is not built yet. In mock mode
@@ -35,34 +21,6 @@ function createPreviewClient(): ApiClient {
 }
 
 const api = createPreviewClient();
-
-/** The demo event behind a demo incident. The Events pages use the real API: see ./events. */
-export const previewEventsApi = {
-  get: (id: string) => api.get<SecurityEvent>(`/events/${enc(id)}`),
-};
-
-export const incidentsApi = {
-  list: (q: IncidentQuery = {}) =>
-    api.get<{ items: Incident[] }>("/incidents", { query: { ...q } }).then((r) => r.items),
-  get: (id: string) => api.get<Incident>(`/incidents/${enc(id)}`),
-  create: (body: { title: string; severity: Severity; event_id: string }) => api.post<Incident>("/incidents", body),
-  setStatus: (id: string, status: IncidentStatus, reason?: string) =>
-    api.post<Incident>(`/incidents/${enc(id)}/status`, { status, reason }),
-  escalate: (id: string, reason: string) => api.post<Incident>(`/incidents/${enc(id)}/escalate`, { reason }),
-  addNote: (id: string, text: string) => api.post<Incident>(`/incidents/${enc(id)}/notes`, { text }),
-};
-
-export const notificationsApi = {
-  list: (q: { unread?: boolean; page?: number } = {}) =>
-    api.get<Page<AppNotification> & { unread: number }>("/notifications", {
-      query: { unread: q.unread || undefined, page: q.page },
-    }),
-  setRead: (id: string, read: boolean) => api.post<AppNotification>(`/notifications/${enc(id)}/read`, { read }),
-  readAll: () => api.post<void>("/notifications/read-all"),
-  settings: () => api.get<NotificationSettings>("/notification-settings"),
-  saveSettings: (body: Pick<NotificationSettings, "by_type" | "by_camera">) =>
-    api.put<NotificationSettings>("/notification-settings", body),
-};
 
 export const insightsApi = {
   analytics: (days: 7 | 30, cameraId?: string) =>

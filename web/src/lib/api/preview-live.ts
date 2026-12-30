@@ -8,7 +8,7 @@ import { ApiError } from "./errors";
 
 /**
  * PROTOTYPE, live mode only (NEXT_PUBLIC_API_MODE=live). The preview pages
- * (Sprints 3–6) have no backend endpoints yet. Their requests are answered
+ * (reports, retention, system health) have no backend endpoints yet. Their requests are answered
  * here, inside the browser, by the same handlers the mock mode uses. They
  * never go over the network, so the real backend is not called for
  * endpoints it does not have.
@@ -17,8 +17,8 @@ import { ApiError } from "./errors";
  * preview shows the signed-in user's name and REAL camera names.
  */
 
-// Kept for this browser tab only (sessionStorage), so reviews and incidents
-// made in the preview survive a reload but not closing the tab.
+// Kept for this browser tab only (sessionStorage), so the demo data survives
+// a reload but not closing the tab.
 const STORAGE_KEY = "sv-preview-live-v1";
 if (typeof window !== "undefined") {
   setPersistence(

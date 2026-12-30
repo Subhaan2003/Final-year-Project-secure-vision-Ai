@@ -9,7 +9,8 @@ import { primaryLink, secondaryLink, textLink } from "@/components/ui/link-style
 import { Skeleton, SkeletonRows } from "@/components/ui/spinner";
 import { CAMERA_STATUS_POLL_MS, CameraStatusBadge } from "@/features/cameras/camera-parts";
 import { eventsApi } from "@/lib/api/endpoints/events";
-import { incidentsApi, insightsApi } from "@/lib/api/endpoints/preview";
+import { incidentsApi } from "@/lib/api/endpoints/incidents";
+import { insightsApi } from "@/lib/api/endpoints/preview";
 import { errorMessage } from "@/lib/format";
 import { dayBars } from "./analytics";
 import { ChartTable, ColumnChart, StatTile } from "./charts";

@@ -7,21 +7,25 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { secondaryLink } from "@/components/ui/link-styles";
 import { Pagination } from "@/components/ui/pagination";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { SkeletonRows } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { notificationsApi } from "@/lib/api/endpoints/preview";
+import { notificationsApi } from "@/lib/api/endpoints/notifications";
 import { EVENT_TYPES, type AppNotification, type EventType, type NotificationSettings } from "@/lib/api/preview-types";
-import { config } from "@/lib/config";
 import { errorMessage } from "@/lib/format";
-import { EVENT_ICONS, EVENT_SHORT, PreviewHeader } from "./common";
-import { camerasQuery } from "./queries";
+import { EVENT_ICONS, EVENT_SHORT } from "./common";
+import { SimulatedTag } from "./evidence";
+import { NOTIFICATIONS_POLL_MS, camerasQuery } from "./queries";
 
 type Filter = "all" | "unread";
+
+/** An alert this much later than its event says so (e.g. the home had no internet). */
+const LATE_MS = 5 * 60_000;
+const isLate = (n: AppNotification) => Date.parse(n.created_at) - Date.parse(n.occurred_at) > LATE_MS;
 
 /** NA: notification history with read / unread state. */
 export function NotificationsList() {
@@ -33,6 +37,7 @@ export function NotificationsList() {
     queryKey: ["notifications", filter, page],
     queryFn: () => notificationsApi.list({ unread: filter === "unread", page }),
     placeholderData: keepPreviousData,
+    refetchInterval: NOTIFICATIONS_POLL_MS,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["notifications"] });
   const setRead = useMutation({
@@ -43,17 +48,16 @@ export function NotificationsList() {
 
   function open(n: AppNotification) {
     if (!n.read) setRead.mutate({ id: n.id, read: true });
-    // Live mode: demo notifications, and the same number can be one of the real events.
-    if (n.event_id && config.apiMode === "mock") router.push(`/homeowner/events/${n.event_id}`);
+    if (n.event_id) router.push(`/homeowner/events/${n.event_id}`);
   }
 
   const unread = list.data?.unread ?? 0;
 
   return (
     <>
-      <PreviewHeader
+      <PageHeader
         title="Notifications"
-        description="Alerts sent to your phone and this browser."
+        description="Alerts about new events, shown here in the app only."
         actions={
           <>
             <Button variant="secondary" disabled={unread === 0} loading={readAll.isPending} onClick={() => readAll.mutate()}>
@@ -101,9 +105,16 @@ export function NotificationsList() {
                 <button type="button" onClick={() => open(n)} className="min-w-0 flex-1 text-left">
                   <span className={`block truncate text-sm ${n.read ? "text-text" : "font-semibold text-text"}`}>{n.title}</span>
                   <span className="text-xs text-text-muted">
-                    {n.read ? "Read" : "Unread"} · <RelativeTime iso={n.created_at} />
+                    {n.read ? "Read" : "Unread"} · <RelativeTime iso={n.occurred_at} />
+                    {isLate(n) && (
+                      <>
+                        {" "}
+                        · received <RelativeTime iso={n.created_at} />
+                      </>
+                    )}
                   </span>
                 </button>
+                {n.simulated && <SimulatedTag />}
                 <Button
                   variant="ghost"
                   className="px-2"
@@ -192,7 +203,7 @@ export function NotificationSettingsScreen() {
         Notifications
       </Link>
       <div className="mt-3">
-        <PreviewHeader title="Notification settings" description="Choose which events send you an alert." />
+        <PageHeader title="Notification settings" description="Choose which events give you an alert in the app." />
       </div>
       {settings.isPending && <SkeletonRows rows={4} />}
       {settings.isError && <Alert tone="error">{errorMessage(settings.error)}</Alert>}

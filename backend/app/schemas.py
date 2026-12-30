@@ -6,11 +6,11 @@ Security rule: no response model contains an RTSP URL or camera credentials.
 
 import re
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
 
 # ---------------------------------------------------------------------------
 # Field rules (same messages as the web forms)
@@ -534,6 +534,7 @@ class PrivacyRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 EventType = Literal["person", "zone_entry", "line_crossing", "loitering", "face_obscured", "fire_smoke"]
+EVENT_TYPES: tuple[EventType, ...] = get_args(EventType)
 
 
 class NoMedia(BaseModel):
@@ -596,6 +597,119 @@ class ReviewRequest(Strict):
     # Checked for false alarms only; the allowed reasons depend on the event type.
     reason: str | None = None
     note: Annotated[str, BeforeValidator(review_note)] = ""
+
+
+# ---------------------------------------------------------------------------
+# Incidents
+# ---------------------------------------------------------------------------
+
+IncidentStatus = Literal["open", "under_review", "closed"]
+Severity = Literal["low", "medium", "critical"]
+
+
+class IncidentNoteOut(BaseModel):
+    id: str
+    text: str
+    by: str
+    at: str
+
+
+class IncidentActivityOut(BaseModel):
+    at: str
+    by: str
+    kind: Literal["created", "status", "escalated", "reopened", "note"]
+    text: str
+
+
+class IncidentOut(BaseModel):
+    id: str
+    title: str
+    status: IncidentStatus
+    severity: Severity
+    camera_name: str
+    event_ids: list[str]
+    # Both newest first.
+    notes: list[IncidentNoteOut]
+    activity: list[IncidentActivityOut]
+    created_at: str
+    updated_at: str
+
+
+class IncidentList(BaseModel):
+    items: list[IncidentOut]
+
+
+def incident_title(value: Any) -> str:
+    return _length(_text(value).strip(), 3, 80, "Use 3 to 80 characters.", "Use 3 to 80 characters.")
+
+
+def note_text(value: Any) -> str:
+    return _length(_text(value).strip(), 1, 1000, "Write a note.", "Use 1000 characters or fewer.")
+
+
+class CreateIncidentRequest(Strict):
+    title: Annotated[str, BeforeValidator(incident_title)]
+    severity: Annotated[Severity, BeforeValidator(_choice("Choose a severity.", "low", "medium", "critical"))]
+    event_id: str
+
+
+class IncidentStatusRequest(Strict):
+    status: Annotated[IncidentStatus, BeforeValidator(
+        _choice("Choose a status.", "open", "under_review", "closed"))]
+    # Needed only to reopen a closed incident.
+    reason: str = ""
+
+
+class EscalateRequest(Strict):
+    reason: str = ""
+
+
+class NoteRequest(Strict):
+    text: Annotated[str, BeforeValidator(note_text)]
+
+
+# ---------------------------------------------------------------------------
+# Notifications (in-app only)
+# ---------------------------------------------------------------------------
+
+
+class NotificationOut(BaseModel):
+    id: str
+    event_id: str
+    event_type: EventType
+    camera_name: str
+    title: str
+    # When it really happened. `created_at` is when the server received it, which can be much later.
+    occurred_at: str
+    created_at: str
+    simulated: bool
+    read: bool
+
+
+class NotificationPage(BaseModel):
+    items: list[NotificationOut]
+    total: int
+    page: int
+    page_size: int
+    # All unread ones, whatever the filter.
+    unread: int
+
+
+class ReadRequest(Strict):
+    read: StrictBool = True
+
+
+class NotificationSettingsOut(BaseModel):
+    by_type: dict[EventType, bool]
+    # Camera id -> on/off. Cameras missing here are on.
+    by_camera: dict[str, bool]
+    # Set by the Administrator for the whole platform.
+    cooldown_minutes: int
+
+
+class NotificationSettingsRequest(Strict):
+    by_type: dict[EventType, StrictBool]
+    by_camera: dict[str, StrictBool]
 
 
 class StreamSession(BaseModel):

@@ -17,8 +17,6 @@ vi.mock("@/lib/config", async (original) => {
 const { EventsList } = await import("./events");
 const { EventDetail } = await import("./event-detail");
 const { DailyTimeline } = await import("./timeline");
-const { IncidentDetail } = await import("./incidents");
-const { NotificationsList } = await import("./notifications");
 
 const SIGNED = "https://files.example.com/evidence/shot.png?token=t1";
 
@@ -98,7 +96,6 @@ describe("Events in live mode", () => {
     expect(await screen.findByRole("img", { name: `Zone ${zone.name}` })).toBeInTheDocument();
     expect(screen.getByText("Old zone name")).toBeInTheDocument(); // the name at the time of the event
     expect(screen.queryByText("Preview")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Create incident" })).not.toBeInTheDocument(); // no backend yet
 
     let saved = "";
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
@@ -184,23 +181,5 @@ describe("Events in live mode", () => {
     expect(within(row).getAllByRole("link")).toHaveLength(1);
     expect(screen.getAllByRole("link", { name: /^12:0\d.*\(EVT-/ })).toHaveLength(130);
     expect(screen.queryByText("Preview")).not.toBeInTheDocument();
-  });
-});
-
-describe("pages that are still a preview never open a real event by its demo number", () => {
-  it("incidents and notifications", async () => {
-    const incident = preview().incidents[0];
-    nav.params = { id: incident.id };
-    nav.pathname = `/homeowner/incidents/${incident.id}`;
-    const { unmount } = await renderSignedIn("usr_ayesha", <IncidentDetail />);
-    expect(await screen.findByText(/^EVT-\d+$/, { selector: "p" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^EVT-/ })).not.toBeInTheDocument();
-    unmount();
-
-    const { user } = await renderSignedIn("usr_ayesha", <NotificationsList />);
-    const first = (await screen.findAllByRole("button", { name: /Unread ·/ }))[0];
-    await user.click(first);
-    expect(await screen.findByRole("tab", { name: "Unread (5)" })).toBeInTheDocument();
-    expect(nav.push).not.toHaveBeenCalled();
   });
 });
