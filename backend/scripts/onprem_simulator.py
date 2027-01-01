@@ -1,14 +1,18 @@
-"""SIMULATOR - stands in for the on-premises machine, which does not exist yet.
+"""SIMULATOR - stands in for the on-premises machine when there is no camera.
 
-The real machine will open each camera's RTSP stream on the home network, run
-the AI, and report to the backend. This script only PRETENDS to do that, with
+The real service is in /onprem: it opens each camera's RTSP stream on the home
+network and reports to the backend. This script only PRETENDS to do that, with
 the same demo rules as the web's mock mode:
   - an address whose host contains "unreachable" or ends in ".invalid" -> no response
   - the camera password "wrong"                                          -> wrong password
   - anything else                                                        -> connected
 
 It uses the real machine endpoints (/api/v1/machine/...) with a machine token,
-so the backend side is exactly what the real machine will use.
+so the backend side is exactly what the real service uses.
+
+DO NOT run it together with the real service for the same property: both report
+camera status and would overwrite each other. --send-events and --upload-snapshot
+are fine, because they report no status.
 
     python scripts/onprem_simulator.py                 # report every 5 seconds
     python scripts/onprem_simulator.py --once          # one round, then exit
@@ -223,6 +227,7 @@ def main() -> int:
     if args.send_events:
         return send_events(api, args.send_events, args.minutes_ago)
     print("SIMULATED on-premises machine - reporting camera status (Ctrl+C to stop)")
+    print("Do not run it together with the real service (/onprem) for the same property.")
     while True:
         try:
             one_round(api, forced)

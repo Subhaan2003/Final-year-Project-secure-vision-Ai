@@ -1,0 +1,45 @@
+[project]
+name = "secure-vision-onprem"
+version = "0.1.0"
+description = "Secure Vision AI - service for the on-premises machine"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "av>=19.2,<20",  # reads RTSP video (brings its own FFmpeg)
+  "httpx>=0.28",
+  "numpy>=2",  # pictures for the AI
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pytest-xdist>=3.6",  # tests side by side; most of them wait for video
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -n 4 -m 'not real_api'"
+markers = [
+  "real_api: starts the real backend on the LOCAL Docker test database (see README)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501"]
+"scripts/**" = ["S310"]  # downloads one fixed https address
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+explicit_package_bases = true

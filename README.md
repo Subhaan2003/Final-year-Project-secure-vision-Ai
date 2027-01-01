@@ -38,7 +38,7 @@ public sign-up). A **Homeowner** manages their own properties and cameras.
 | Feature | What it does | Status |
 |---|---|---|
 | Secure sign-in | Login with optional two-factor authentication (2FA), account lock after 5 failed attempts, password reset by email link | Done (emails are captured by default; SMTP sending can be turned on) |
-| Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done (camera status and tests are simulated until the on-premises machine exists) |
+| Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done: status and tests come from the on-premises service, which reads real RTSP cameras (H.264) |
 | Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
 | Zones and AI settings | Draw zones and boundary lines per camera; sensitivity, AI switches and the face-obscured indicator | Done: saved on the server and sent to the on-premises machine. Zones are drawn on an empty area until camera pictures exist, and nothing is detected until the AI is built |
 | Events, incidents and alerts | Review potential detections with their snapshots, follow them up as incidents, in-app notifications with a cooldown | Done. Until the AI is built, only simulated test events arrive |
@@ -84,6 +84,7 @@ flowchart TB
 
     subgraph home["On-premises machine (in the home)"]
         ai["AI models and<br/>video processing<br/>(planned)"]
+        service["On-premises service<br/>reads the cameras"]
         media["MediaMTX<br/>streaming gateway<br/>(planned)"]
     end
 
@@ -92,9 +93,11 @@ flowchart TB
     user --> web
     web -->|"/api"| api
     api --> supa
-    cams -->|"RTSP, local network only"| ai
+    cams -->|"RTSP, local network only"| service
+    service -.->|"pictures"| ai
+    service -->|"camera status, test results"| api
     cams -->|"RTSP, local network only"| media
-    ai -->|"status and events"| api
+    ai -.->|"events"| api
     media -.->|"live view with a 5-minute token"| user
 ```
 
@@ -103,16 +106,16 @@ flowchart TB
 | Web app | Azure Container Apps | Screens for Homeowners and Administrators |
 | Backend API | Azure Container Apps | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens, events, incidents, reports |
 | Supabase | Cloud | PostgreSQL database, Auth (login and 2FA), private Storage for snapshots and clips |
-| AI and video | On-premises machine | Reads the cameras, runs the AI models, reports status and events |
+| On-premises service | Laptop in the home | Reads the cameras and reports their status ([/onprem](onprem/README.md)). Live video and AI come later. |
 
 **Hosting:** The web app and the backend run on Azure Container Apps. Every push to `main` runs
 the tests and then deploys both (see
 [Automatic deployment](backend/README.md#automatic-deployment)). The online demo on Vercel is
 separate: it is only the web app with demo data.
 
-**Current state:** the on-premises machine is not built yet. A
-[simulator](backend/scripts/onprem_simulator.py) reports camera status and sends test events in its
-place. Those events are marked "Simulated" everywhere in the web app.
+**Current state:** the [on-premises service](onprem/README.md) connects to real cameras. There is no AI yet, so
+a [simulator](backend/scripts/onprem_simulator.py) sends test events. They are marked "Simulated" everywhere in
+the web app.
 
 ### Security by design
 
@@ -127,6 +130,7 @@ place. Those events are marked "Simulated" everywhere in the web app.
 |---|---|
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
+| On-premises service | Python 3.12, PyAV (FFmpeg), on Windows |
 | Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
 | Containers | Docker (backend and web images, and the local test database) |
 | Hosting | Azure Container Apps (web app and backend); Vercel (online demo) |

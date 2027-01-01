@@ -56,6 +56,18 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
 - RLS is on for all public tables, with no public policies.
 - Supabase public sign-up is off; email auth and TOTP MFA are on.
 
+### On-premises service (`/onprem`, branch `phase-3-live`)
+- Python 3.12 on a Windows laptop (`setup.cmd`, `start.cmd`, `stop.cmd`, `status.cmd`). It uses only the
+  backend's machine API, with the machine token of one property. Cameras, zones and settings come from the
+  backend, never from a local list.
+- PyAV reads RTSP over TCP, H.264 only, never the sound. No camera-specific code, address, size or frame rate.
+- Camera addresses and passwords stay in memory. Errors of the video library contain the password: never log
+  their text. Only the machine token is saved, encrypted by Windows (DPAPI).
+- In privacy mode the camera is not contacted at all, also not for a connection test.
+- It must also work with an older API: a new field is left out when the backend refuses it.
+- The AI plugs in only through `detection.py`. Only one copy runs per computer, and never together with the
+  simulator for the same property. The service runs only for testing or presenting (it keeps the API awake).
+
 ### Security rules
 - Web and mobile clients must **NEVER** receive RTSP URLs or camera credentials
   (not in API responses, logs sent to clients, error messages, or URLs).
@@ -100,10 +112,11 @@ accident prediction, offices or factories.
 
 ### Later work, built in phases
 - **Phase 1 (done, merged into main):** zones, AI settings and camera status saved by the backend.
-- **Phase 2 (branch `phase-2-events`):** events and evidence review, incidents, in-app notifications,
+- **Phase 2 (done, merged into main):** events and evidence review, incidents, in-app notifications,
   dashboard, analytics with CSV, evidence retention with a daily cleanup, system health.
-- **Not built yet:** AI detection, the on-premises machine (a simulator reports in its place),
-  MediaMTX video, push notifications, the mobile app.
+- **Phase 3 (branch `phase-3-live`):** part 1, the on-premises service (built); part 2, live video through
+  MediaMTX (next).
+- **Not built yet:** AI detection (the simulator sends test events), MediaMTX video, push notifications.
 
 ## Team decisions (confirmed by the team)
 - **No public sign-up.** Homeowner accounts are created only by an Administrator (UP-02).
@@ -155,7 +168,9 @@ accident prediction, offices or factories.
   page, with confirmation, written to the audit log. No backup codes.
 - **Properties:** no delete (UP-04 is registration and editing only).
 - **Idle timeout setting:** a change applies to signed-in users on their next page load.
-- **Order of work:** do not start the Expo app, the on-premises machine or the AI without asking.
+- **Order of work:** do not start the AI without asking. The mobile app has its own branches: do not change it
+  here, and keep the API compatible with it (new information goes into new fields, never new values of
+  existing ones).
 
 ### Design
 - **Always follow `docs/design/DESIGN.md` for colours, fonts, icons and themes. Keep the

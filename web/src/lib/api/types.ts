@@ -235,6 +235,8 @@ export interface Camera {
   last_seen_at: string | null;
   /** Simple reason when the camera is not online (CM-10). */
   error_reason: CameraErrorReason | null;
+  /** The camera answers but sends this video format (e.g. "H.265") instead of H.264. */
+  unsupported_codec: string | null;
   last_test: CameraTestResult | null;
   /** CM-05: which AI features are switched on for this camera. */
   ai_features: CameraAiFeatures;
