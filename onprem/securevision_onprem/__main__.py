@@ -53,7 +53,7 @@ def cmd_setup() -> int:
 
 def cmd_run() -> int:
     lock = instance.InstanceLock()
-    if not lock.take():
+    if not lock.take_within(2):
         print("The service is already running on this computer. Only one copy may run at a time.\n"
               "See it with status.cmd, or end it with stop.cmd.")
         return ALREADY_RUNNING
