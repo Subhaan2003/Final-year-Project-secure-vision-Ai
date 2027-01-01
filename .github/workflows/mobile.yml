@@ -1,0 +1,33 @@
+name: Mobile
+
+# Checks the Expo app on pull requests that change it. Kept apart from ci.yml on
+# purpose: ci.yml runs before every Azure deploy, and the mobile app is not deployed
+# there, so a mobile check must never hold up a web or API release.
+
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: Mobile (lint, typecheck, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.17"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --ci
