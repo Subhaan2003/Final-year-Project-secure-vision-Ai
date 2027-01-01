@@ -50,6 +50,15 @@ class InstanceLock:
         self._held = file
         return True
 
+    def take_within(self, patience: float) -> bool:
+        """is_running() holds the lock for a moment (status.cmd, stop.cmd), so one refusal proves nothing."""
+        deadline = time.monotonic() + patience
+        while not self.take():
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
+        return True
+
     def release(self) -> None:
         if isinstance(self._held, int):
             if sys.platform == "win32":
