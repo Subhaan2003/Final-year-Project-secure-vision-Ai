@@ -1,22 +1,23 @@
 import { api } from "@/lib/api";
-import type { EventQuery, ReviewRequest, SecurityEvent } from "@/lib/api/preview-types";
-import type { Page } from "@/lib/api/types";
+import type { EventPage, EventQuery, ReviewRequest, SecurityEvent } from "@/lib/api/preview-types";
 
 const enc = encodeURIComponent;
 
-const list = (q: EventQuery = {}) => api.get<Page<SecurityEvent>>("/events", { query: { ...q } });
+const list = (q: EventQuery = {}) => api.get<EventPage>("/events", { query: { ...q } });
 
 /** The most events one timeline day shows (10 requests of 100). */
 export const MAX_EVENTS_AT_ONCE = 1000;
 
 /** Every event that matches, not only one page (up to MAX_EVENTS_AT_ONCE). */
-async function listAll(q: Omit<EventQuery, "page" | "page_size">): Promise<{ items: SecurityEvent[]; total: number }> {
+async function listAll(q: Omit<EventQuery, "page" | "page_size">): Promise<Pick<EventPage, "items" | "total" | "simulated">> {
   const found = new Map<string, SecurityEvent>(); // by id: an event saved in between moves the pages
   const size = 100;
   for (let page = 1; ; page++) {
     const res = await list({ ...q, page, page_size: size });
     for (const e of res.items) found.set(e.id, e);
-    if (page * size >= Math.min(res.total, MAX_EVENTS_AT_ONCE)) return { items: [...found.values()], total: res.total };
+    if (page * size >= Math.min(res.total, MAX_EVENTS_AT_ONCE)) {
+      return { items: [...found.values()], total: res.total, simulated: res.simulated };
+    }
   }
 }
 

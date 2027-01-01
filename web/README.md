@@ -20,9 +20,6 @@ Open **http://localhost:3000** and sign in with a mock account (no backend neede
 | Homeowner | `ayesha@example.com` | `Homeowner@123` |
 
 Use the **sun / moon / screen** buttons in the top bar to switch Light, Dark or System theme.
-Menu items under **Security · preview** and **Reports · preview** (and
-**System · preview** for the Administrator) are a clickable prototype of later sprints. Each page
-shows a small **Preview** chip next to its title.
 Emails (password reset, new Homeowner links) appear at **http://localhost:3000/dev/mailbox**
 (mock mode only; open it by URL, no page links to it).
 Run the tests with `npm test`.
@@ -59,8 +56,8 @@ With no `.env.local` at all the app runs in mock mode and needs no backend.
 To run in live mode, start the backend first (see [backend/README.md](../backend/README.md)),
 set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In live mode:
 
-- sign in with the accounts made by `python -m app.cli seed-demo` (same emails and
-  passwords as the mock accounts below);
+- sign in with real accounts: make the Administrator with `python -m app.cli create-admin`, then
+  add Homeowners in the web app. The mock accounts below do not work;
 - `/dev/mailbox` does not exist (page not found); read emails with
   `python -m app.cli outbox` in the backend folder (or in the real inbox when the backend
   uses `EMAIL_MODE=smtp`);
@@ -69,11 +66,12 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
   (tagged "Demo video") until MediaMTX is set up;
 - events and their snapshots come from the backend; until the AI exists, send test events with
   `python scripts/onprem_simulator.py --send-events <camera-id>` (they are tagged "Simulated");
+- incidents and notifications come from the backend too. Notifications are in-app only: the menu
+  shows how many are unread and looks for new ones every 30 seconds;
 - zones are drawn on an empty, labelled area, because there is no camera picture yet;
-- the preview pages (see the table below) have no backend yet. Their requests are answered inside
-  the browser (`src/lib/api/preview-live.ts`) and never reach the backend. The demo data
-  uses the signed-in Homeowner's real camera names (read from `GET /cameras`) and is kept
-  only for the browser tab (sessionStorage).
+- the dashboard, analytics, evidence retention and system health are calculated by the backend.
+  Days follow the browser's time zone. Where simulated events are counted, the page says how many;
+- no page uses demo data, except the demo picture in the live view.
 
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
@@ -109,8 +107,7 @@ How live mode works on Vercel: the browser calls `/api/...` on the Vercel addres
 and the refresh cookie stays on the Vercel site. Never add Supabase values to Vercel; they
 belong only to the backend (see [backend/README.md](../backend/README.md), "Secrets").
 
-Mock accounts (below) work only in mock mode; in live mode use the accounts made by
-`python -m app.cli seed-demo`.
+Mock accounts (below) work only in mock mode.
 
 ## Docker image
 
@@ -186,21 +183,17 @@ Mock-only behaviour to know about:
 | `/homeowner/live`, `/homeowner/live/[id]` | Homeowner | LM-01, LM-02, LM-04–08 |
 | `/homeowner/zones` | Homeowner | UE-01, UE-02, UE-06–09, SA-01, PD-05 |
 | `/homeowner/ai-settings` | Homeowner | PD-04, PD-06, SA-08 |
+| `/homeowner/events`, `/homeowner/events/[id]` | Homeowner | EE-01–04, EE-06, EE-07, SA-06, SA-07, FS-07 |
+| `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | IM-01–08 |
+| `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | NA-01–07 (in-app only) |
+| `/homeowner/dashboard` | Homeowner | DR-01, DR-02 |
+| `/homeowner/analytics` | Homeowner | DR-02, DR-03 |
+| `/homeowner/retention` | Homeowner | EE-08 |
+| `/admin/system-health` | Administrator | DR-04 |
 | `/dev/mailbox` | mock mode only | dev aid |
 
-### Clickable prototype (Sprints 3–6, demo data only)
-
-These pages show a small **Preview** chip next to the title. Their data is generated in the browser (`src/mocks/preview/`), in both mock
-and live mode; images are drawn placeholders, not real footage.
-
-| Route | Who | Sprint | Stories |
-|---|---|---|---|
-| `/homeowner/incidents`, `/homeowner/incidents/[id]` | Homeowner | 5 | IM-01–08 |
-| `/homeowner/retention` | Homeowner | 5 | EE-08 |
-| `/homeowner/dashboard` (its events are real in live mode; the trend and incidents are demo data) | Homeowner | 6 | DR-01, DR-02 |
-| `/homeowner/notifications`, `/homeowner/notifications/settings` | Homeowner | 6 | NA-01–07 |
-| `/homeowner/analytics` | Homeowner | 6 | DR-02, DR-03 |
-| `/admin/system-health` | Administrator | 6 | DR-04 |
+In mock mode the events, incidents and reports are generated in the browser (`src/mocks/preview/`), and
+their images are drawn placeholders, not real footage.
 
 ## Code layout
 

@@ -23,7 +23,7 @@ import {
 } from "@/lib/validation/settings";
 
 const descriptions: Record<SettingKey, string> = {
-  retention_days: "How long incident records and snapshots are kept before deletion.",
+  retention_days: "How long snapshots and clips are kept before deletion. Events and incidents stay.",
   session_idle_timeout_minutes: "Web users are signed out after this much inactivity.",
   alert_cooldown_minutes: "Minimum gap before the same alert is sent again for a camera.",
 };

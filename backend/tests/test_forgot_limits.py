@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.mailer import forgot_password_email
-from app.maintenance import retention_cleanup
+from app.maintenance import delete_expired_tokens
 from tests.conftest import API, Account, link_token, login, make_user, outbox_link
 from tests.fake_supabase import FakeSupabase
 
@@ -156,6 +156,6 @@ def test_deactivation_and_cleanup_do_not_reset_the_count(client: TestClient, adm
     for action in ("deactivate", "reactivate"):
         assert client.post(f"{API}/admin/homeowners/{homeowner.id}/{action}", headers=headers).status_code == 200
     assert not link_works(client, outbox_link(db, homeowner.email))
-    retention_cleanup(db, supabase)
+    delete_expired_tokens(db)
     forgot(client, homeowner.email)
     assert emails(db) == 1

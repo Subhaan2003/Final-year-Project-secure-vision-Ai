@@ -1,6 +1,6 @@
 # Secure Vision AI — Backend
 
-FastAPI (Python 3.12) API for the Sprint 1–2 stories. The web app talks **only** to this
+FastAPI (Python 3.12) API of Secure Vision AI. The web app talks **only** to this
 API. Supabase provides the database (PostgreSQL), sign-in (Auth, incl. TOTP 2FA) and file
 storage. The browser never talks to Supabase and never sees a Supabase key.
 
@@ -23,7 +23,10 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
 | Events and their review | **Real** API and database. Until the AI exists, events come from the simulator; those are marked "Simulated" in the web app. |
-| Evidence storage (private bucket, signed URLs, retention cleanup) | **Real** |
+| Incidents and notifications | **Real** API and database. Notifications are in-app only: no push, no email. |
+| Dashboard, analytics, evidence retention | **Real**: counted from the saved events. Simulated events are counted too, and the web app says how many. |
+| System health | **Measured** when the page asks: database answer time and connections, last contact of each machine, last evidence cleanup. What was never reported is shown as "not reported". |
+| Evidence storage (private bucket, signed URLs, [daily cleanup](#daily-evidence-cleanup)) | **Real** |
 
 ## How to run
 
@@ -37,21 +40,27 @@ uv sync                        # creates .venv with Python 3.12 and installs eve
 cp .env.example .env           # then fill in .env (see "Secrets" below)
 uv run alembic upgrade head    # creates or updates the tables in your Supabase database (run again after an update)
 uv run python -m app.cli setup-storage      # private "evidence" bucket
-uv run python -m app.cli seed-demo          # demo accounts, properties, cameras
+uv run python -m app.cli create-admin --email you@example.com --name "Your Name"   # asks for a password
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
 API docs (Swagger): **http://localhost:8000/docs**
 
-In a second terminal, start the simulated on-premises machine so cameras show as online
-and connection tests get answered:
+The API works on the database in `backend/.env`. If that is the live database, everything you do
+here, migrations included, happens to the live data.
+
+Then run the web app in live mode (see below), open **http://localhost:3000** and sign in as the
+Administrator. Add a Homeowner there; their set-password link is in the email, or in
+`uv run python -m app.cli outbox` when emails are captured. The Homeowner adds a property and cameras.
+
+To see cameras online and get connection tests answered, start the simulated on-premises machine in
+a second terminal. The property id is the last part of the property page's address:
 
 ```bash
 cd backend
+uv run python -m app.cli create-machine --property <property-id> --save   # once
 uv run python scripts/onprem_simulator.py
 ```
-
-Then run the web app in live mode (see below) and open **http://localhost:3000**.
 
 ### Switch the web app between mock and live
 
@@ -65,18 +74,14 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
 Restart `npm run dev` after changing it. Nothing else in the web app changes: the backend
 returns exactly the same shapes as the mock.
 
-
-```bash
-uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
-```
-
 ### Other commands
 
 | Command | What it does |
 |---|---|
 | `uv run python -m app.cli outbox` | Shows the latest captured emails (set-password and reset links); only for `EMAIL_MODE=outbox` |
 | `uv run python -m app.cli create-machine --property <id> --save` | New on-premises machine token for a property |
-| `uv run python -m app.cli retention-cleanup` | Deletes evidence files and rows older than the retention setting. Run it daily (Task Scheduler / cron). |
+| `uv run python -m app.cli retention-cleanup` | Deletes evidence older than the retention setting now, and also expired sessions and links. The hosted API does the evidence part [by itself](#daily-evidence-cleanup). |
+| `uv run python -m app.cli seed-demo` | Demo accounts, properties and cameras. **Refused unless the database is on `localhost`**, because the demo passwords are public. Accounts that already exist are never changed. |
 | `uv run python scripts/onprem_simulator.py --force <camera-id>=no_response` | Simulates a camera going offline |
 | `uv run python scripts/onprem_simulator.py --upload-snapshot <camera-id>` | Uploads a grey placeholder image to the private bucket |
 | `uv run python scripts/onprem_simulator.py --send-events <camera-id>` | Sends one simulated event of every type, each with a placeholder image. Add `--minutes-ago 90` to send them late. |
@@ -106,6 +111,59 @@ were when it happened.
 An event stays when its camera, zone or evidence file is deleted. It keeps the names from the time of
 the event.
 
+### Alerts
+
+A new event also makes an in-app notification, in the same database transaction. It makes none when
+
+- the Homeowner turned off alerts for this event type or camera (without saved settings all are on), or
+- the last alert for this camera and event type is less than the cooldown ago (platform settings,
+  5 minutes by default). This counts from when the server received the events, so a backlog after an
+  internet failure is one alert per camera and event type. The alert shows when its event really happened.
+
+The event itself is always saved.
+
+## Dashboard and analytics
+
+`GET /api/v1/analytics?time_zone=Asia/Karachi&days=7` (or `30`, optionally `&camera_id=...`) counts the
+Homeowner's own events. The browser sends its time zone, and a day runs from midnight to midnight in
+that zone. An unknown zone name gives `422`. Days without events are in the answer as 0. The totals, the
+charts and the CSV report all come from this one answer, so they always agree. Events of a deleted camera
+still count, under the name the camera had.
+
+## Daily evidence cleanup
+
+Snapshots and clips older than the retention period (platform settings, 30 days by default) are deleted
+once a day. Events and incidents stay, with their notes and history; this is also true for open
+incidents. The web app shows on each event and incident when its evidence will be deleted.
+
+The workflow `.github/workflows/evidence-cleanup.yml` runs at 02:17 Pakistan time (GitHub can start it
+later) or by hand. It calls `POST /api/v1/maintenance/evidence-cleanup` with a secret token. That endpoint
+does only this job. Each file is deleted from Storage first and then from the database. If Storage fails,
+the row stays, the workflow run turns red, and the next run tries again.
+
+**Set it up once, before the code reaches `main`:**
+
+1. Make a token (at least 32 characters). Do not paste it in chats, issues or files in the repository:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+2. **Azure:** portal > Container Apps > `securevision-api` > Secrets (under Security or Settings) > Add: key
+   `maintenance-token`, type "Container Apps Secret", value = the token. Then Containers (under Application) >
+   Environment variables > Add: name `MAINTENANCE_TOKEN`, source "Reference a secret", value
+   `maintenance-token`. Save as a new revision.
+3. **GitHub:** repository > Settings > Secrets and variables > Actions > **Secrets** > New repository
+   secret: name `MAINTENANCE_TOKEN`, value = the same token. The address comes from the variable
+   `AZURE_API_URL`, which the deployment already uses.
+4. After the merge: GitHub > Actions > Evidence cleanup > Run workflow. A green run prints how many files
+   were deleted, and System health shows the run.
+
+Without a token (or with a shorter one) the API works normally, but the cleanup is off and System health
+says so. Scheduled workflows run only from `main`, and GitHub turns them off in a public repository after
+60 days without activity; System health then shows that the cleanup is late. Turn it on again on the
+workflow's page.
+
 ## Secrets
 
 `backend/.env` is git-ignored. Never commit it or paste its values anywhere else.
@@ -119,6 +177,7 @@ the event.
 | `CAMERA_CREDENTIALS_KEY` | Generate (below) |
 | `SESSION_ENCRYPTION_KEY` | Generate (below) |
 | `SMTP_PASSWORD` | Your email provider; only for `EMAIL_MODE=smtp` (see [Email](#email)) |
+| `MAINTENANCE_TOKEN` | You make it; only needed on the hosted API (see [Daily evidence cleanup](#daily-evidence-cleanup)) |
 
 Generate each encryption key once (run it twice, one key per variable):
 
@@ -277,8 +336,13 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | Path | Contents |
 |---|---|
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
-| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `machine` (on-premises machine), `evidence` |
+| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `incidents`, `notifications`, `insights` (analytics and retention), `machine` (on-premises machine), `evidence`, `maintenance` (daily cleanup) |
 | `app/events.py` | Which events are accepted, and how they are shown |
+| `app/incidents.py` | Status, escalation, notes and history of incidents |
+| `app/notifications.py` | Which events make an alert: settings and cooldown |
+| `app/analytics.py` | Events per day, type and camera, in the browser's time zone |
+| `app/system_health.py` | What System health measures |
+| `app/maintenance.py` | Deletes old evidence and expired tokens |
 | `app/auth.py` | Sessions, role checks, lockout |
 | `app/mailer.py` | Password links and their emails (outbox or SMTP) |
 | `app/supabase.py` | The only code that talks to Supabase |

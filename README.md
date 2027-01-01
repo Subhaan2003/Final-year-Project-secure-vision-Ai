@@ -18,7 +18,7 @@ other visitors.
 |---|---|
 | ![Login page with a security camera photo in the background](docs/screenshots/readme/login.png) | ![Live monitoring page with two cameras showing a demo picture](docs/screenshots/readme/live-monitoring.png) |
 
-| Cameras | Dashboard (preview) |
+| Cameras | Dashboard |
 |---|---|
 | ![Cameras page listing two cameras that are online](docs/screenshots/readme/cameras.png) | ![Dashboard page with event trend, camera status and incidents](docs/screenshots/readme/dashboard.png) |
 
@@ -41,7 +41,8 @@ public sign-up). A **Homeowner** manages their own properties and cameras.
 | Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done (camera status and tests are simulated until the on-premises machine exists) |
 | Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
 | Zones and AI settings | Draw zones and boundary lines per camera; sensitivity, AI switches and the face-obscured indicator | Done: saved on the server and sent to the on-premises machine. Zones are drawn on an empty area until camera pictures exist, and nothing is detected until the AI is built |
-| Events and incidents | Review potential detections, group them into incidents, dashboard and analytics | Clickable preview on demo data |
+| Events, incidents and alerts | Review potential detections with their snapshots, follow them up as incidents, in-app notifications with a cooldown | Done. Until the AI is built, only simulated test events arrive |
+| Dashboard and reports | Dashboard, analytics with a CSV report, evidence retention, system health for the Administrator | Done, calculated from saved data. Old snapshots and clips are deleted once a day. Simulated events are counted and labelled |
 | AI detection | The four AI features below | Planned |
 
 ### Planned AI features
@@ -76,7 +77,7 @@ flowchart TB
     user["Homeowner / Administrator<br/>(browser)"]
 
     subgraph cloud["Cloud"]
-        web["Web app<br/>Next.js on Vercel"]
+        web["Web app<br/>Next.js (Docker)"]
         api["Backend API<br/>FastAPI (Docker)"]
         supa[("Supabase<br/>PostgreSQL, Auth, Storage")]
     end
@@ -99,19 +100,19 @@ flowchart TB
 
 | Part | Runs on | Job |
 |---|---|---|
-| Web app | Vercel | Screens for Homeowners and Administrators |
-| Backend API | Locally for now; Azure later, as a Docker container | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens |
+| Web app | Azure Container Apps | Screens for Homeowners and Administrators |
+| Backend API | Azure Container Apps | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens, events, incidents, reports |
 | Supabase | Cloud | PostgreSQL database, Auth (login and 2FA), private Storage for snapshots and clips |
 | AI and video | On-premises machine | Reads the cameras, runs the AI models, reports status and events |
 
-**Hosting:** The backend will be hosted on Azure later; for now it runs locally. The web app
-is deployed on Vercel. GitHub Actions builds container images of both apps for Azure Container
-Apps, but nothing is deployed there yet (see
-[Images for Azure](backend/README.md#images-for-azure)).
+**Hosting:** The web app and the backend run on Azure Container Apps. Every push to `main` runs
+the tests and then deploys both (see
+[Automatic deployment](backend/README.md#automatic-deployment)). The online demo on Vercel is
+separate: it is only the web app with demo data.
 
 **Current state:** the on-premises machine is not built yet. A
-[simulator](backend/scripts/onprem_simulator.py) reports camera status in its place. The
-online demo uses only the web app with demo data.
+[simulator](backend/scripts/onprem_simulator.py) reports camera status and sends test events in its
+place. Those events are marked "Simulated" everywhere in the web app.
 
 ### Security by design
 
@@ -128,7 +129,7 @@ online demo uses only the web app with demo data.
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
 | Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
 | Containers | Docker (backend and web images, and the local test database) |
-| Hosting | Vercel (web app); Azure later for the backend |
+| Hosting | Azure Container Apps (web app and backend); Vercel (online demo) |
 | Tests and CI | Vitest, React Testing Library, pytest, GitHub Actions |
 | Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), MediaMTX (streaming), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
 
@@ -136,8 +137,8 @@ online demo uses only the web app with demo data.
 
 ## Workflow
 
-- One branch per sprint (e.g. `sprint-2`), created from `main` and merged back at the end
-  of the sprint.
+- One branch per sprint or phase (e.g. `sprint-2`, `phase-2-events`), created from `main` and
+  merged back at the end.
 - Short, plain-English commit messages, e.g. "Add camera privacy mode".
 - Never commit secrets. Use `.env` files locally and keep `.env.example` up to date.
 - Project rules for contributors and AI assistants are in [CLAUDE.md](CLAUDE.md).

@@ -22,7 +22,7 @@ def test_rls_is_on_for_every_public_table(db: Session) -> None:
     rows = db.execute(text(
         "SELECT c.relname, c.relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
         "WHERE n.nspname = 'public' AND c.relkind = 'r'")).all()
-    assert len(rows) >= 18
+    assert len(rows) >= 25
     assert [name for name, rls in rows if not rls] == []
     policies = db.execute(text("SELECT count(*) FROM pg_policies WHERE schemaname = 'public'")).scalar_one()
     assert policies == 0

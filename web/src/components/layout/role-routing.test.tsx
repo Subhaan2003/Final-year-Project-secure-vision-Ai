@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apiUrl } from "@/lib/config";
 import { getDb } from "@/mocks/db";
 import { authenticate, issueAccessToken } from "@/mocks/http";
+import { server } from "@/mocks/node";
+import { preview } from "@/mocks/preview/store";
 import { nav, setUrl } from "@/test/navigation";
 import { renderWithProviders, signInAs } from "@/test/render";
 import { AppShell } from "./app-shell";
@@ -57,6 +59,7 @@ describe("role-based routing (UP-03)", () => {
       "Homeowners",
       "Platform settings",
       "Audit log",
+      "System health",
     ]);
     expect(within(nav).getByRole("link", { name: "Homeowners" })).toHaveAttribute("aria-current", "page");
     // No developer banner or links to the mock tools, even in mock mode.
@@ -74,14 +77,42 @@ describe("role-based routing (UP-03)", () => {
       "/homeowner/properties",
     );
     const main = screen.getByRole("navigation", { name: "Main" });
-    expect(within(main).getAllByRole("link").map((a) => a.textContent)).toEqual([
+    expect(within(main).getAllByRole("link").map((a) => a.title)).toEqual([
+      "Dashboard",
       "Live monitoring",
       "Events",
+      "Incidents",
+      "Notifications",
       "Cameras",
       "Properties",
       "Zones",
       "AI settings",
+      "Analytics",
+      "Evidence retention",
     ]);
+  });
+
+  it("shows a Homeowner how many alerts are unread, and an Administrator nothing", async () => {
+    signInAs("usr_ayesha");
+    const homeowner = renderWithProviders(<SignedInPage role="Homeowner" />);
+    const main = await screen.findByRole("navigation", { name: "Main" });
+    expect(await within(main).findByRole("link", { name: "Notifications, 6 unread" })).toBeInTheDocument();
+    homeowner.unmount();
+
+    for (const n of preview().notifications) n.read = true;
+    const asked = vi.fn();
+    server.events.on("request:start", ({ request }) => asked(new URL(request.url).pathname));
+    const again = renderWithProviders(<SignedInPage role="Homeowner" />);
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(expect.stringMatching(/\/notifications$/)));
+    expect(await screen.findByRole("link", { name: "Notifications" })).toBeInTheDocument();
+    again.unmount();
+
+    asked.mockClear();
+    signInAs("usr_admin");
+    renderWithProviders(<SignedInPage role="Administrator" />);
+    expect(await screen.findByText("secret Administrator content")).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalledWith(expect.stringMatching(/\/notifications$/));
+    server.events.removeAllListeners();
   });
 
   it("blocks an Administrator from the Homeowner area", async () => {

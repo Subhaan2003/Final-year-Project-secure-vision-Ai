@@ -15,7 +15,7 @@ import { SkeletonRows } from "@/components/ui/spinner";
 import { eventsApi } from "@/lib/api/endpoints/events";
 import { EVENT_TYPES, type EventQuery, type EventType, type SecurityEvent } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
-import { EVENT_SHORT, EventTypeLabel, ReviewBadge, dayRange, percent } from "./common";
+import { EVENT_SHORT, EventTypeLabel, ReviewBadge, dayRange, percent, simulatedNote } from "./common";
 import { EvidenceThumb, SimulatedTag, useThumbLinks } from "./evidence";
 import { camerasQuery, zonesQuery } from "./queries";
 
@@ -176,6 +176,7 @@ export function EventsList() {
           {events.data && (
             <p className="font-mono text-xs text-text-muted tabular-nums">
               {events.data.total} {events.data.total === 1 ? "event" : "events"}
+              {events.data.simulated > 0 && ` · ${simulatedNote(events.data.simulated)}`}
             </p>
           )}
         </div>

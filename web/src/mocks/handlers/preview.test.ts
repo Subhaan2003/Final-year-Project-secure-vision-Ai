@@ -21,7 +21,7 @@ async function call(method: string, path: string, body?: unknown, userId = "usr_
 
 const SECRET_KEYS = ["rtsp_url", "username", "password", "owner_id"];
 
-describe("prototype events API (EE-01..04, EE-07, UE-10)", () => {
+describe("mock events API (EE-01..04, EE-07, UE-10)", () => {
   it("lists only the signed-in Homeowner's events, newest first, without secrets", async () => {
     const res = await call("GET", "/events?page_size=50");
     expect(res.status).toBe(200);
@@ -75,11 +75,15 @@ describe("prototype events API (EE-01..04, EE-07, UE-10)", () => {
     const after = (await call("GET", "/evidence-retention")).body;
     expect(after.total_items).toBeLessThan(before.total_items);
     expect(Date.parse(after.oldest_at)).toBeGreaterThanOrEqual(clock.now() - 7 * DAY);
-    expect(preview().events.every((e) => e.occurred_at >= clock.now() - 7 * DAY)).toBe(true);
+    // The events stay; only their snapshots and clips are gone.
+    const old = preview().events.filter((e) => e.occurred_at < clock.now() - 7 * DAY && e.owner_id === "usr_ayesha");
+    expect(old.length).toBeGreaterThan(0);
+    const one = (await call("GET", `/events/${old[0].id}`)).body;
+    expect(one).toMatchObject({ media: { evidence_id: null }, evidence_delete_at: null });
   });
 });
 
-describe("prototype zones API (UE-01, UE-02, UE-06..08, SA-01, PD-05)", () => {
+describe("mock zones API (UE-01, UE-02, UE-06..08, SA-01, PD-05)", () => {
   const square = [[0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.1, 0.3]];
 
   it("creates, edits and deletes zones and lines per camera", async () => {
@@ -108,7 +112,7 @@ describe("prototype zones API (UE-01, UE-02, UE-06..08, SA-01, PD-05)", () => {
   });
 });
 
-describe("prototype AI settings API (PD-04, PD-06, SA-08)", () => {
+describe("mock AI settings API (PD-04, PD-06, SA-08)", () => {
   it("defaults to medium sensitivity with the face-obscured indicator off, and never says the AI is running", async () => {
     const res = await call("GET", "/cameras/cam_front_gate/ai-settings");
     expect(res.body).toMatchObject({ sensitivity: "medium", face_obscured: false, pipeline: { status: "not_set_up", since: null } });
@@ -132,7 +136,7 @@ describe("prototype AI settings API (PD-04, PD-06, SA-08)", () => {
   });
 });
 
-describe("prototype incidents API (IM-01..IM-08)", () => {
+describe("mock incidents API (IM-01..IM-08)", () => {
   async function newIncident() {
     const event = (await call("GET", "/events?reviewed=no&page_size=1")).body.items[0];
     return (await call("POST", "/incidents", { title: "Someone at the gate", severity: "low", event_id: event.id })).body;
@@ -150,6 +154,7 @@ describe("prototype incidents API (IM-01..IM-08)", () => {
   it("changes status, escalates and needs a reason to reopen, logging each step", async () => {
     const { id } = await newIncident();
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "no" })).status).toBe(422);
+    expect((await call("POST", `/incidents/${id}/escalate`, { reason: "x".repeat(201) })).status).toBe(422);
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Seen twice tonight" })).body.severity).toBe("medium");
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Broke the latch" })).body.severity).toBe("critical");
     expect((await call("POST", `/incidents/${id}/escalate`, { reason: "Even more" })).status).toBe(409);
@@ -181,7 +186,7 @@ describe("prototype incidents API (IM-01..IM-08)", () => {
   });
 });
 
-describe("prototype notifications, analytics and system health", () => {
+describe("mock notifications, analytics and system health", () => {
   it("tracks read / unread and saves settings per type and per camera", async () => {
     const list = (await call("GET", "/notifications")).body;
     expect(list.unread).toBe(6);
@@ -190,33 +195,51 @@ describe("prototype notifications, analytics and system health", () => {
     expect((await call("GET", "/notifications?unread=true")).body.total).toBe(5);
     await call("POST", "/notifications/read-all");
     expect((await call("GET", "/notifications")).body.unread).toBe(0);
+    // The alert carries the real time of its event.
+    const event = preview().events.find((e) => e.id === first.event_id)!;
+    expect(first).toMatchObject({ occurred_at: new Date(event.occurred_at).toISOString(), simulated: false });
     const settings = (await call("GET", "/notification-settings")).body;
     expect(settings.cooldown_minutes).toBe(5);
     const saved = await call("PUT", "/notification-settings", { by_type: { ...settings.by_type, person: false }, by_camera: { cam_backyard: false } });
     expect(saved.body.by_type.person).toBe(false);
     expect(saved.body.by_camera.cam_backyard).toBe(false);
     expect((await call("PUT", "/notification-settings", { by_type: settings.by_type, by_camera: { cam_someone_else: false } })).status).toBe(422);
+    // A removed camera is left out, so the page can still save what it got.
+    expect((await call("DELETE", "/cameras/cam_backyard")).status).toBe(204);
+    expect((await call("GET", "/notification-settings")).body.by_camera).toEqual({});
   });
 
   it("counts events by day, type, camera and review outcome (DR-02, DR-03)", async () => {
-    const a = (await call("GET", "/analytics?days=7")).body;
+    const a = (await call("GET", "/analytics?days=7&time_zone=Asia/Karachi")).body;
     expect(a.days).toHaveLength(7);
     const dayTotal = a.days.reduce((s: number, d: { total: number }) => s + d.total, 0);
     expect(dayTotal).toBe(a.total);
     expect(a.review.confirmed + a.review.false_alarm + a.review.unreviewed).toBe(a.total);
     expect(a.by_camera.reduce((s: number, c: { count: number }) => s + c.count, 0)).toBe(a.total);
-    const one = (await call("GET", "/analytics?days=30&camera_id=cam_backyard")).body;
+    const one = (await call("GET", "/analytics?days=30&camera_id=cam_backyard&time_zone=UTC")).body;
     expect(one.days).toHaveLength(30);
     expect(one.by_camera.map((c: { camera_id: string }) => c.camera_id)).toEqual(["cam_backyard"]);
+  });
+
+  it("needs a real time zone for analytics, and keeps the events of a removed camera", async () => {
+    expect((await call("GET", "/analytics?days=7")).status).toBe(422);
+    const bad = await call("GET", "/analytics?days=7&time_zone=Mars/Base");
+    expect(bad.body.error.details.fields.time_zone).toMatch(/Unknown time zone/);
+    const before = (await call("GET", "/analytics?days=30&time_zone=UTC")).body;
+    await call("DELETE", "/cameras/cam_backyard");
+    const after = (await call("GET", "/analytics?days=30&time_zone=UTC")).body;
+    expect(after.total).toBe(before.total);
+    expect(after.by_camera.find((c: { camera_name: string }) => c.camera_name === "Backyard").camera_id).toBeNull();
+    expect((await call("GET", "/analytics?days=30&time_zone=UTC&camera_id=cam_backyard")).status).toBe(404);
   });
 
   it("shows system health to Administrators only (DR-04)", async () => {
     expect((await call("GET", "/admin/system-health")).status).toBe(403);
     const h = (await call("GET", "/admin/system-health", undefined, "usr_admin")).body;
-    expect(h.api.state).toBe("healthy");
+    expect(h.machines.map((m: { software_version: string | null }) => m.software_version)).toEqual(["0.9.2", null]);
     expect(h.machines.map((m: { state: string }) => m.state)).toEqual(["healthy", "down"]);
     getDb().cameras[0].health = "auth_failed";
     const degraded = (await call("GET", "/admin/system-health", undefined, "usr_admin")).body;
-    expect(degraded.machines[0]).toMatchObject({ state: "degraded", cameras_streaming: 1 });
+    expect(degraded.machines[0]).toMatchObject({ state: "degraded", cameras_online: 1 });
   });
 });

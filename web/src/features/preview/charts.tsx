@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { tableClass, tbodyClass, tdClass, thClass, theadClass } from "@/components/ui/card";
 
 /**
- * Small, dependency-free charts for the prototype. Following DESIGN.md
+ * Small, dependency-free charts. Following DESIGN.md
  * ("colour only for meaning"), single-series bars are neutral grey; status
  * colours appear only where the bar IS a status (confirmed / false alarm /
  * needs review). Every chart has hover + keyboard tooltips and a table view.
@@ -133,7 +133,8 @@ export function ColumnChart({
       </div>
       <div className={`mt-1 flex gap-[2px] font-mono text-[11px] text-text-muted ${showAxis ? "pl-8" : ""}`} aria-hidden="true">
         {bars.map((b, i) => (
-          <span key={b.key} className="min-w-0 flex-1 truncate text-center">
+          // A skipped neighbour leaves room, so a label may be wider than its own narrow bar.
+          <span key={b.key} className={`flex min-w-0 flex-1 justify-center ${everyNthLabel > 1 ? "whitespace-nowrap" : "truncate"}`}>
             {i % everyNthLabel === 0 ? b.label : ""}
           </span>
         ))}

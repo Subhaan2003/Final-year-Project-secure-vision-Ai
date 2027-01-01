@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import make_url, select
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -26,7 +26,7 @@ from app.cameras import apply_health, set_credentials
 from app.config import get_settings
 from app.crypto import hash_token, new_token
 from app.db import new_session
-from app.maintenance import retention_cleanup
+from app.maintenance import CleanupFailed, delete_expired_tokens, evidence_cleanup
 from app.models import AiSettings, Camera, OnPremMachine, OutboxEmail, Profile, Property, UserPreferences
 from app.schemas import email as check_email
 from app.schemas import full_name as check_name
@@ -50,8 +50,9 @@ def _supabase_user(supabase: SupabaseClient, email: str, password: str) -> str:
 
 
 def _create_profile(db: Session, supabase: SupabaseClient, *, email: str, name: str, password: str, role: str,
-                    phone: str = "", status: str = "active") -> Profile:
-    user_id = _supabase_user(supabase, email, password)
+                    phone: str = "", status: str = "active", new_only: bool = False) -> Profile:
+    """With `new_only`, an account that Supabase Auth already has is an error and is never changed."""
+    user_id = supabase.admin_create_user(email, password) if new_only else _supabase_user(supabase, email, password)
     user = Profile(id=uuid.UUID(user_id), role=role, full_name=name, email=email, phone=phone, status=status,
                    password_set_at=clock.now())
     user.preferences = UserPreferences(live_layout="2x2")
@@ -115,8 +116,19 @@ def cmd_create_machine(args: argparse.Namespace) -> int:
 DEMO_PASSWORDS = {"admin": "Admin@12345", "homeowner": "Homeowner@123"}
 
 
+def _database_is_local() -> bool:
+    url = make_url(get_settings().sqlalchemy_url())
+    # These options would connect to another server than the one in the address.
+    return url.host in ("localhost", "127.0.0.1", "::1") and not {"host", "hostaddr", "service"} & set(url.query)
+
+
 def cmd_seed_demo(_: argparse.Namespace) -> int:
-    """Demo data like the web's mock mode. No real people, photos or cameras."""
+    """Demo data like the web's mock mode. No real people, photos or cameras. Local database only: the
+    passwords are public. Accounts that already exist are never changed."""
+    if not _database_is_local():
+        print("Refused: seed-demo only works with a database on this computer (localhost), because the demo "
+              "passwords are public. Nothing was changed.")
+        return 1
     supabase = get_supabase()
     with new_session() as db:
         existing = {e for e in db.scalars(select(Profile.email))}
@@ -125,9 +137,12 @@ def cmd_seed_demo(_: argparse.Namespace) -> int:
             if email in existing:
                 print(f"  {email} already exists, skipped.")
                 return None
+            if supabase.admin_find_user_id(email) is not None:
+                print(f"  {email} already exists in Supabase Auth, skipped and not changed.")
+                return None
             password = DEMO_PASSWORDS["admin" if role == "Administrator" else "homeowner"]
             user = _create_profile(db, supabase, email=email, name=name, password=password, role=role,
-                                   phone=phone, status=status)
+                                   phone=phone, status=status, new_only=True)
             print(f"  {role} {email} / {password}")
             return user
 
@@ -190,9 +205,13 @@ def cmd_setup_storage(_: argparse.Namespace) -> int:
 
 def cmd_retention_cleanup(_: argparse.Namespace) -> int:
     with new_session() as db:
-        result = retention_cleanup(db, get_supabase())
-    print(f"Deleted {result.files_deleted} evidence files older than {result.retention_days} days "
-          f"and {result.expired_tokens_deleted} expired tokens.")
+        tokens = delete_expired_tokens(db)
+        try:
+            run = evidence_cleanup(db, get_supabase())
+        except CleanupFailed:
+            print(f"Deleted {tokens} expired tokens. Storage did not delete all old evidence files. Try again later.")
+            return 1
+    print(f"Deleted {run.files_deleted} old evidence files and {tokens} expired tokens.")
     return 0
 
 
@@ -220,7 +239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
     p.set_defaults(func=cmd_create_admin)
 
-    p = sub.add_parser("seed-demo", help="demo accounts, properties and cameras (no real people)")
+    p = sub.add_parser("seed-demo", help="demo accounts, properties and cameras; local database only")
     p.set_defaults(func=cmd_seed_demo)
 
     p = sub.add_parser("setup-storage", help="create the private 'evidence' Storage bucket")

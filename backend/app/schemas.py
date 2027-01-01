@@ -6,11 +6,11 @@ Security rule: no response model contains an RTSP URL or camera credentials.
 
 import re
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
 
 # ---------------------------------------------------------------------------
 # Field rules (same messages as the web forms)
@@ -534,6 +534,7 @@ class PrivacyRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 EventType = Literal["person", "zone_entry", "line_crossing", "loitering", "face_obscured", "fire_smoke"]
+EVENT_TYPES: tuple[EventType, ...] = get_args(EventType)
 
 
 class NoMedia(BaseModel):
@@ -577,11 +578,15 @@ class EventOut(BaseModel):
     review: EventReview
     incident_id: str | None
     simulated: bool
+    # The daily cleanup deletes the snapshot or clip after this time. null: there is none (any more).
+    evidence_delete_at: str | None
 
 
 class EventPage(BaseModel):
     items: list[EventOut]
     total: int
+    # How many of `total` are test data from the simulator.
+    simulated: int
     page: int
     page_size: int
 
@@ -596,6 +601,218 @@ class ReviewRequest(Strict):
     # Checked for false alarms only; the allowed reasons depend on the event type.
     reason: str | None = None
     note: Annotated[str, BeforeValidator(review_note)] = ""
+
+
+# ---------------------------------------------------------------------------
+# Incidents
+# ---------------------------------------------------------------------------
+
+IncidentStatus = Literal["open", "under_review", "closed"]
+Severity = Literal["low", "medium", "critical"]
+
+
+class IncidentNoteOut(BaseModel):
+    id: str
+    text: str
+    by: str
+    at: str
+
+
+class IncidentActivityOut(BaseModel):
+    at: str
+    by: str
+    kind: Literal["created", "status", "escalated", "reopened", "note"]
+    text: str
+
+
+class IncidentOut(BaseModel):
+    id: str
+    title: str
+    status: IncidentStatus
+    severity: Severity
+    camera_name: str
+    event_ids: list[str]
+    # Both newest first.
+    notes: list[IncidentNoteOut]
+    activity: list[IncidentActivityOut]
+    created_at: str
+    updated_at: str
+
+
+class IncidentList(BaseModel):
+    items: list[IncidentOut]
+
+
+def incident_title(value: Any) -> str:
+    return _length(_text(value).strip(), 3, 80, "Use 3 to 80 characters.", "Use 3 to 80 characters.")
+
+
+def note_text(value: Any) -> str:
+    return _length(_text(value).strip(), 1, 1000, "Write a note.", "Use 1000 characters or fewer.")
+
+
+class CreateIncidentRequest(Strict):
+    title: Annotated[str, BeforeValidator(incident_title)]
+    severity: Annotated[Severity, BeforeValidator(_choice("Choose a severity.", "low", "medium", "critical"))]
+    event_id: str
+
+
+class IncidentStatusRequest(Strict):
+    status: Annotated[IncidentStatus, BeforeValidator(
+        _choice("Choose a status.", "open", "under_review", "closed"))]
+    # Needed only to reopen a closed incident.
+    reason: str = ""
+
+
+class EscalateRequest(Strict):
+    reason: str = ""
+
+
+class NoteRequest(Strict):
+    text: Annotated[str, BeforeValidator(note_text)]
+
+
+# ---------------------------------------------------------------------------
+# Notifications (in-app only)
+# ---------------------------------------------------------------------------
+
+
+class NotificationOut(BaseModel):
+    id: str
+    event_id: str
+    event_type: EventType
+    camera_name: str
+    title: str
+    # When it really happened. `created_at` is when the server received it, which can be much later.
+    occurred_at: str
+    created_at: str
+    simulated: bool
+    read: bool
+
+
+class NotificationPage(BaseModel):
+    items: list[NotificationOut]
+    total: int
+    page: int
+    page_size: int
+    # All unread ones, whatever the filter.
+    unread: int
+
+
+class ReadRequest(Strict):
+    read: StrictBool = True
+
+
+class NotificationSettingsOut(BaseModel):
+    by_type: dict[EventType, bool]
+    # Camera id -> on/off. Cameras missing here are on.
+    by_camera: dict[str, bool]
+    # Set by the Administrator for the whole platform.
+    cooldown_minutes: int
+
+
+class NotificationSettingsRequest(Strict):
+    by_type: dict[EventType, StrictBool]
+    by_camera: dict[str, StrictBool]
+
+
+# ---------------------------------------------------------------------------
+# Analytics, evidence retention and system health
+# ---------------------------------------------------------------------------
+
+
+class AnalyticsDay(BaseModel):
+    # A day in the time zone that was asked for (YYYY-MM-DD).
+    date: str
+    total: int
+    simulated: int
+    by_type: dict[EventType, int]
+
+
+class AnalyticsCamera(BaseModel):
+    # null: the camera was removed. Its events still count, under the name saved with them.
+    camera_id: str | None
+    camera_name: str
+    property_name: str
+    count: int
+
+
+class AnalyticsReview(BaseModel):
+    confirmed: int
+    false_alarm: int
+    unreviewed: int
+
+
+class AnalyticsOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    time_zone: str
+    # From the start of the first day up to the end of today (exclusive).
+    from_: str = Field(alias="from")
+    to: str
+    total: int
+    # How many of `total` are test data from the simulator.
+    simulated: int
+    days: list[AnalyticsDay]
+    by_type: dict[EventType, int]
+    by_camera: list[AnalyticsCamera]
+    review: AnalyticsReview
+
+
+class RetentionOut(BaseModel):
+    retention_days: int
+    total_items: int
+    oldest_at: str | None
+    # Reaches the end of the retention period within 7 days, or already did.
+    expiring_soon: int
+
+
+HealthState = Literal["healthy", "degraded", "down", "unknown"]
+
+
+class DatabaseHealth(BaseModel):
+    state: HealthState
+    response_ms: float
+    connections: int
+    max_connections: int
+
+
+class MachineHealth(BaseModel):
+    id: str
+    name: str
+    owner_name: str
+    property_name: str
+    state: HealthState
+    # null: it has never contacted the server.
+    last_contact_at: str | None
+    cameras_total: int
+    cameras_online: int
+    # null: the machine never reported it.
+    software_version: str | None
+    message: str | None
+
+
+class CleanupHealth(BaseModel):
+    state: HealthState
+    # false: MAINTENANCE_TOKEN is not set.
+    enabled: bool
+    last_run_at: str | None
+    last_success_at: str | None
+    # By the last run.
+    files_deleted: int | None
+    message: str | None
+
+
+class SystemHealthOut(BaseModel):
+    checked_at: str
+    api_version: str
+    database: DatabaseHealth
+    cleanup: CleanupHealth
+    machines: list[MachineHealth]
+
+
+class CleanupResponse(BaseModel):
+    files_deleted: int
 
 
 class StreamSession(BaseModel):
@@ -672,6 +889,8 @@ class StatusReport(BaseModel):
 
 class StatusReportRequest(BaseModel):
     cameras: list[StatusReport]
+    # Shown to Administrators on System health.
+    software_version: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$")] | None = None
 
 
 class StatusReportResponse(BaseModel):

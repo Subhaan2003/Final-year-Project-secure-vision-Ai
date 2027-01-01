@@ -6,6 +6,10 @@ from typing import Any, Literal, Self
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+API_VERSION = "0.3.0"
+# A shorter MAINTENANCE_TOKEN could be guessed, so it does not count.
+MIN_MAINTENANCE_TOKEN = 32
+
 
 class Settings(BaseSettings):
     # hide_input_in_errors: a startup error must never print the values it was given (they include secrets).
@@ -20,6 +24,8 @@ class Settings(BaseSettings):
     camera_credentials_key: SecretStr = SecretStr("")
     session_encryption_key: SecretStr = SecretStr("")
     smtp_password: SecretStr = SecretStr("")
+    # Lets the daily GitHub workflow start the evidence cleanup. Empty: the app runs, the cleanup is off.
+    maintenance_token: SecretStr = SecretStr("")
 
     # --- Plain settings ---------------------------------------------------
     app_env: Literal["development", "test", "production"] = "development"
@@ -70,6 +76,11 @@ class Settings(BaseSettings):
         if "@" not in self.smtp_username:
             raise ValueError("SMTP_USERNAME must be an email address: it is also the sender of the emails.")
         return self
+
+    def cleanup_token(self) -> str | None:
+        """MAINTENANCE_TOKEN, or None when the cleanup is off."""
+        token = self.maintenance_token.get_secret_value().strip()
+        return token if len(token) >= MIN_MAINTENANCE_TOKEN else None
 
     def sqlalchemy_url(self) -> str:
         """DATABASE_URL with the psycopg 3 driver (Supabase gives plain postgresql://)."""

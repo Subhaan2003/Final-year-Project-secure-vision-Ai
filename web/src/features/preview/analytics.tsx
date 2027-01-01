@@ -5,16 +5,15 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { Skeleton } from "@/components/ui/spinner";
-import { insightsApi } from "@/lib/api/endpoints/preview";
 import { EVENT_TYPES, type Analytics } from "@/lib/api/preview-types";
 import { errorMessage } from "@/lib/format";
 import { BarList, ChartTable, ColumnChart, SegmentBar, StatTile, niceMax, type Bar } from "./charts";
-import { EVENT_ICONS, EVENT_SHORT, PreviewHeader } from "./common";
-import { camerasQuery } from "./queries";
+import { EVENT_ICONS, EVENT_SHORT, simulatedNote } from "./common";
+import { analyticsQuery, camerasQuery } from "./queries";
 import { saveBlob } from "./scene";
 
 const dayLabel = (date: string, long = false) =>
@@ -25,26 +24,44 @@ export const dayBars = (a: Analytics): Bar[] =>
 
 const share = (part: number, total: number) => (total ? `${Math.round((part / total) * 1000) / 10}%` : "0%");
 
-/** DR-03: the report as a CSV file (opens in Excel or Google Sheets). */
+/**
+ * Camera and property names come from people. A cell that starts like a
+ * formula would run in Excel or Google Sheets, so it gets a ' in front.
+ */
+function cell(value: string | number): string {
+  if (typeof value === "number") return String(value);
+  const text = /^[\s\u0000-\u001f]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/.test(value) ? `'${value}` : value;
+  return /[",;\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Name for a camera in the report: removed ones, and homes when there is more than one, are named. */
+function cameraLabel(c: Analytics["by_camera"][number], all: Analytics["by_camera"]): string {
+  const homes = new Set(all.map((x) => x.property_name)).size;
+  return `${c.camera_name}${c.camera_id === null ? " (removed)" : ""}${homes > 1 ? ` · ${c.property_name}` : ""}`;
+}
+
+/** DR-03: what the page shows, as a CSV file (opens in Excel or Google Sheets). */
 export function analyticsCsv(a: Analytics, cameraName: string): string {
-  const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const rows: (string | number)[][] = [
     ["Secure Vision AI report"],
     ["From", a.days[0]?.date ?? "", "To", a.days.at(-1)?.date ?? ""],
+    ["Time zone", a.time_zone],
     ["Cameras", cameraName],
     ["Note", "Counts are potential AI detections, not verified threats."],
     [],
     ["Summary", "Count"],
     ["Potential events", a.total],
+    ["Simulated (test data, included)", a.simulated],
     ["Confirmed", a.review.confirmed],
     ["False alarm / false positive", a.review.false_alarm],
     ["Needs review", a.review.unreviewed],
+    ...EVENT_TYPES.map((t) => [EVENT_SHORT[t], a.by_type[t]]),
     [],
-    ["Date", "Total", ...EVENT_TYPES.map((t) => EVENT_SHORT[t])],
-    ...a.days.map((d) => [d.date, d.total, ...EVENT_TYPES.map((t) => d.by_type[t])]),
+    ["Date", "Total", ...EVENT_TYPES.map((t) => EVENT_SHORT[t]), "Simulated (included)"],
+    ...a.days.map((d) => [d.date, d.total, ...EVENT_TYPES.map((t) => d.by_type[t]), d.simulated]),
     [],
-    ["Camera", "Events"],
-    ...a.by_camera.map((c) => [c.camera_name, c.count]),
+    ["Camera", "Property", "Events"],
+    ...a.by_camera.map((c) => [`${c.camera_name}${c.camera_id === null ? " (removed)" : ""}`, c.property_name, c.count]),
   ];
   return rows.map((r) => r.map(cell).join(",")).join("\r\n");
 }
@@ -54,17 +71,14 @@ export function AnalyticsScreen() {
   const [days, setDays] = useState<"7" | "30">("7");
   const [cameraId, setCameraId] = useState("");
   const cameras = useQuery(camerasQuery);
-  const data = useQuery({
-    queryKey: ["analytics", days, cameraId],
-    queryFn: () => insightsApi.analytics(Number(days) as 7 | 30, cameraId || undefined),
-    placeholderData: keepPreviousData,
-  });
+  const data = useQuery({ ...analyticsQuery(days === "30" ? 30 : 7, cameraId), placeholderData: keepPreviousData });
   const a = data.data;
   const cameraName = cameras.data?.find((c) => c.id === cameraId)?.name ?? "All cameras";
 
   function exportReport() {
     if (!a) return;
-    const blob = new Blob([analyticsCsv(a, cameraName)], { type: "text/csv;charset=utf-8" });
+    // The first character tells Excel that the file is UTF-8, so names in Urdu are readable.
+    const blob = new Blob(["\ufeff", analyticsCsv(a, cameraName)], { type: "text/csv;charset=utf-8" });
     saveBlob(blob, `secure-vision-report-${a.days.at(-1)?.date ?? "export"}.csv`);
   }
 
@@ -73,11 +87,11 @@ export function AnalyticsScreen() {
 
   return (
     <>
-      <PreviewHeader
+      <PageHeader
         title="Analytics"
         description="Patterns across your property."
         actions={
-          <Button variant="secondary" onClick={exportReport} disabled={!a}>
+          <Button variant="secondary" onClick={exportReport} disabled={!a || data.isPlaceholderData || data.isError}>
             <Download className="size-4" aria-hidden="true" />
             Download report (CSV)
           </Button>
@@ -113,10 +127,20 @@ export function AnalyticsScreen() {
           ))}
         </div>
       )}
-      {a && (
+      {a && !data.isError && (
         <div className={`space-y-6 ${data.isPlaceholderData ? "opacity-60" : ""}`}>
+          {a.simulated > 0 && (
+            <Alert tone="info">
+              Everything on this page {simulatedNote(a.simulated)} {a.simulated === 1 ? "event" : "events"}: test data, not real
+              detections.
+            </Alert>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile label="Potential events" value={a.total} note={`${a.days.at(-1)?.total ?? 0} today`} />
+            <StatTile
+              label="Potential events"
+              value={a.total}
+              note={[`${a.days.at(-1)?.total ?? 0} today`, simulatedNote(a.simulated)].filter(Boolean).join(" · ")}
+            />
             <StatTile label="Confirmed by you" value={a.review.confirmed} note={`${share(a.review.confirmed, a.total)} of all events`} />
             <StatTile label="False alarms" value={a.review.false_alarm} note={`${share(a.review.false_alarm, a.total)} of all events`} />
             <StatTile label="Needs review" value={a.review.unreviewed} note={`${share(a.review.unreviewed, a.total)} of all events`} />
@@ -188,10 +212,16 @@ export function AnalyticsScreen() {
             {a.by_camera.length === 0 ? (
               <p className="text-sm text-text-muted">No events in this period.</p>
             ) : (
-              <BarList label="Events by camera" rows={a.by_camera.map((c) => ({ key: c.camera_id, label: c.camera_name, value: c.count }))} />
+              <BarList label="Events by camera" rows={a.by_camera.map((c) => ({
+                  key: c.camera_id ?? `removed:${c.property_name}:${c.camera_name}`,
+                  label: cameraLabel(c, a.by_camera),
+                  value: c.count,
+                }))} />
             )}
           </Card>
-          <p className="text-xs text-text-muted">Counts describe potential AI detections, not verified threats.</p>
+          <p className="text-xs text-text-muted">
+            Counts describe potential AI detections, not verified threats. Days are days in your time zone ({a.time_zone}).
+          </p>
         </div>
       )}
     </>

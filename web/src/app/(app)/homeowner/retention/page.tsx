@@ -6,8 +6,7 @@ import { RetentionScreen } from "@/features/preview/retention";
 // Needs the browser-only session; see (app)/layout.tsx.
 export const instant = false;
 
-// Clickable UI prototype (mock data only).
-export const metadata: Metadata = { title: "Evidence retention (preview) · Secure Vision AI" };
+export const metadata: Metadata = { title: "Evidence retention · Secure Vision AI" };
 
 export default function EvidenceRetentionPage() {
   return (

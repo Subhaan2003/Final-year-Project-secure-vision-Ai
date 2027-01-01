@@ -6,8 +6,7 @@ import { Dashboard } from "@/features/preview/dashboard";
 // Needs the browser-only session; see (app)/layout.tsx.
 export const instant = false;
 
-// Clickable UI prototype (mock data only).
-export const metadata: Metadata = { title: "Dashboard (preview) · Secure Vision AI" };
+export const metadata: Metadata = { title: "Dashboard · Secure Vision AI" };
 
 export default function DashboardPage() {
   return (

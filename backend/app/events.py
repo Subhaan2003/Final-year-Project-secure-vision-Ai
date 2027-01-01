@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.cameras import face_obscured_on, parse_id
 from app.errors import ApiError, validation_error
-from app.models import Camera, Event, EvidenceFile, OnPremMachine, Zone
+from app.models import Camera, Event, EvidenceFile, OnPremMachine, Profile, Property, Zone
 from app.schemas import (
     ClipMedia,
     EventOut,
@@ -163,13 +163,19 @@ def event_label(event: Event) -> str:
     return f"EVT-{event.id}"
 
 
-def parse_event_id(value: str) -> int | None:
-    match = re.fullmatch(r"EVT-([1-9][0-9]{0,17})", value)
-    return int(match.group(1)) if match else None
+def own_event(db: Session, owner: Profile, event_id: str, *, lock: bool = False) -> Event | None:
+    """An event of this Homeowner by its label. With `lock`, other changes to it wait until the commit."""
+    match = re.fullmatch(r"EVT-([1-9][0-9]{0,17})", event_id)
+    if match is None:
+        return None
+    query = (select(Event).join(Property, Property.id == Event.property_id)
+             .where(Event.id == int(match.group(1)), Property.owner_id == owner.id))
+    return db.scalar(query.with_for_update(of=Event) if lock else query)
 
 
-def to_event(e: Event) -> EventOut:
-    file = str(e.evidence_id) if e.evidence_id else None
+def to_event(e: Event, retention_days: int) -> EventOut:
+    # The row, not only its id: the daily cleanup may have deleted it a moment ago.
+    file = str(e.evidence.id) if e.evidence else None
     media: NoMedia | SnapshotMedia | ClipMedia
     if e.evidence_kind == "clip":
         media = ClipMedia(seconds=e.clip_seconds or 0, evidence_id=file)
@@ -183,8 +189,9 @@ def to_event(e: Event) -> EventOut:
         zone_id=str(e.zone_id) if e.zone_id else None, zone_name=e.zone_name,
         occurred_at=clock.iso(e.occurred_at) or "", confidence=e.confidence, loitering_seconds=e.loitering_seconds,
         media=media,
+        evidence_delete_at=clock.iso(e.evidence.captured_at + timedelta(days=retention_days)) if e.evidence else None,
         review=EventReview(status=e.review_status, reason=e.review_reason, note=e.review_note,
                            reviewed_at=clock.iso(e.reviewed_at)),
-        incident_id=None,  # incidents are not built yet
+        incident_id=f"INC-{e.incident_link.incident_id}" if e.incident_link else None,
         simulated=e.simulated,
     )

@@ -25,9 +25,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { unreadCountQuery } from "@/features/preview/queries";
 import type { Role } from "@/lib/api/types";
 import { homePathFor, useAuth } from "@/lib/auth/auth-context";
 import { ThemeSwitch } from "@/lib/theme/theme-switch";
@@ -38,46 +40,27 @@ interface NavItem {
   icon: LucideIcon;
 }
 
+const NOTIFICATIONS = "/homeowner/notifications";
+
 export const navByRole: Record<Role, NavItem[]> = {
   Administrator: [
     { href: "/admin/homeowners", label: "Homeowners", icon: Users },
     { href: "/admin/settings", label: "Platform settings", icon: Settings },
     { href: "/admin/audit-log", label: "Audit log", icon: ScrollText },
+    { href: "/admin/system-health", label: "System health", icon: Activity },
   ],
   Homeowner: [
+    { href: "/homeowner/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/homeowner/live", label: "Live monitoring", icon: MonitorPlay },
     { href: "/homeowner/events", label: "Events", icon: ListVideo },
+    { href: "/homeowner/incidents", label: "Incidents", icon: Siren },
+    { href: NOTIFICATIONS, label: "Notifications", icon: Bell },
     { href: "/homeowner/cameras", label: "Cameras", icon: Video },
     { href: "/homeowner/properties", label: "Properties", icon: House },
     { href: "/homeowner/zones", label: "Zones", icon: Pentagon },
     { href: "/homeowner/ai-settings", label: "AI settings", icon: BrainCircuit },
-  ],
-};
-
-/**
- * Clickable UI prototype (Sprints 3–6, mock data only), grouped under the
- * working menu items. Every page in these groups shows a "Preview" label.
- */
-export const previewNavByRole: Record<Role, { heading: string; items: NavItem[] }[]> = {
-  Administrator: [
-    { heading: "System · preview", items: [{ href: "/admin/system-health", label: "System health", icon: Activity }] },
-  ],
-  Homeowner: [
-    {
-      heading: "Security · preview",
-      items: [
-        { href: "/homeowner/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/homeowner/incidents", label: "Incidents", icon: Siren },
-        { href: "/homeowner/notifications", label: "Notifications", icon: Bell },
-      ],
-    },
-    {
-      heading: "Reports · preview",
-      items: [
-        { href: "/homeowner/analytics", label: "Analytics", icon: ChartColumn },
-        { href: "/homeowner/retention", label: "Evidence retention", icon: Archive },
-      ],
-    },
+    { href: "/homeowner/analytics", label: "Analytics", icon: ChartColumn },
+    { href: "/homeowner/retention", label: "Evidence retention", icon: Archive },
   ],
 };
 
@@ -98,6 +81,22 @@ function isActive(pathname: string, href: string) {
 /** Between 768px and 1024px the sidebar shows icons only (labels stay for screen readers). */
 const RAIL_HIDE = "md:max-lg:sr-only";
 const RAIL_CENTER = "md:max-lg:justify-center md:max-lg:px-0";
+
+/** Unread alerts beside "Notifications"; on the icon-only sidebar it sits on the bell. */
+function UnreadBadge({ rail }: { rail: boolean }) {
+  const { data: unread = 0 } = useQuery(unreadCountQuery);
+  if (unread === 0) return null;
+  return (
+    <span
+      className={`ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center font-mono text-[11px] leading-5 font-medium text-bg tabular-nums ${
+        rail ? "md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-0 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-[10px] md:max-lg:leading-4" : ""
+      }`}
+    >
+      <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>
+      <span className="sr-only">, {unread} unread</span>
+    </span>
+  );
+}
 
 function NavLink({
   item,
@@ -126,6 +125,7 @@ function NavLink({
       )}
       <item.icon className="size-5 shrink-0" aria-hidden="true" />
       <span className={rail ? RAIL_HIDE : ""}>{item.label}</span>
+      {item.href === NOTIFICATIONS && <UnreadBadge rail={rail} />}
     </Link>
   );
 }
@@ -158,17 +158,6 @@ function SidebarContent({ role, rail = false, onNavigate }: { role: Role; rail?:
           {heading("Workspace")}
           {navByRole[role].map((item) => (
             <NavLink key={item.href} item={item} pathname={pathname} rail={rail} onNavigate={onNavigate} />
-          ))}
-        </nav>
-        {/* Clickable prototype of later sprints, kept apart from the working menu. */}
-        <nav aria-label="Preview (planned features)" className="-mt-2 flex flex-col gap-4">
-          {previewNavByRole[role].map((group) => (
-            <div key={group.heading} className={`flex flex-col gap-1 ${rail ? "md:max-lg:border-t md:max-lg:border-border md:max-lg:pt-2" : ""}`}>
-              {heading(group.heading)}
-              {group.items.map((item) => (
-                <NavLink key={item.href} item={item} pathname={pathname} rail={rail} onNavigate={onNavigate} />
-              ))}
-            </div>
           ))}
         </nav>
         <nav aria-label="Account" className="flex flex-col gap-1">
@@ -341,9 +330,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <>
                 <House className="size-[18px] shrink-0" aria-hidden="true" />
-                {[...navByRole.Homeowner, ...previewNavByRole.Homeowner.flatMap((g) => g.items)].find((i) =>
-                  isActive(pathname, i.href),
-                )?.label ?? "My home"}
+                {navByRole.Homeowner.find((i) => isActive(pathname, i.href))?.label ?? "My home"}
               </>
             )}
           </p>

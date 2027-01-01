@@ -33,6 +33,7 @@ from app.db import get_db
 from app.errors import ApiError, not_found
 from app.events import camera_not_found, event_label, privacy_mode_on, save_event
 from app.models import Camera, CameraJob, EvidenceFile, OnPremMachine, Zone
+from app.notifications import alert_about
 from app.schemas import (
     JobResultRequest,
     MachineCamera,
@@ -114,6 +115,8 @@ def report_status(machine: Machine, db: Db, body: StatusReportRequest) -> Status
             continue
         apply_health(camera, report.health)
         updated += 1
+    if body.software_version is not None:
+        machine.software_version = body.software_version
     db.commit()
     return StatusReportResponse(updated=updated, ignored=len(body.cameras) - updated)
 
@@ -199,8 +202,10 @@ def evidence_upload_url(machine: Machine, db: Db, supabase: Supa, body: UploadUr
 })
 def report_event(machine: Machine, db: Db, response: Response, body: MachineEventRequest) -> MachineEventResponse:
     """One detection. Send it again with the same `event_id` after no answer or any 5xx answer: it is
-    never saved twice."""
+    never saved twice, and never alerts twice."""
     event, duplicate = save_event(db, machine, body)
+    if not duplicate:
+        alert_about(db, event)
     db.commit()
     if duplicate:
         response.status_code = 200

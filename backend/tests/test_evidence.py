@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.maintenance import retention_cleanup
+from app.maintenance import evidence_cleanup
 from tests.conftest import API, Account, login, make_camera, make_property
 from tests.fake_supabase import FakeSupabase
 from tests.test_cameras import machine_token
@@ -62,8 +62,7 @@ def test_retention_cleanup_deletes_old_files_and_rows(client: TestClient, scene,
     clock.advance(timedelta(days=8))
     recent = upload(client, machine, supabase, cam["id"])
     client.patch(f"{API}/admin/settings", headers=login(client, admin), json={"retention_days": 7})
-    result = retention_cleanup(db, supabase)
-    assert result.files_deleted == 1 and result.retention_days == 7
+    assert evidence_cleanup(db, supabase).files_deleted == 1
     assert old["path"] not in supabase.objects and recent["path"] in supabase.objects
     ids = {str(i) for i in db.execute(text("SELECT id FROM evidence_files")).scalars()}
     assert ids == {recent["evidence_id"]}

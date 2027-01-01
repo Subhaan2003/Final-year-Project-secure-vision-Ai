@@ -11,7 +11,7 @@ import { evidenceApi } from "@/lib/api/endpoints/events";
 import { ApiError } from "@/lib/api/errors";
 import { EVENT_LABELS, type SecurityEvent, type Zone } from "@/lib/api/preview-types";
 import { config } from "@/lib/config";
-import { errorMessage } from "@/lib/format";
+import { errorMessage, formatDate } from "@/lib/format";
 import { EventMedia, EventThumb, H, W, ZoneShape } from "./scene";
 
 /** Mock mode draws a placeholder scene; live mode shows the real file from the private bucket. */
@@ -25,6 +25,21 @@ const evidenceIdOf = (e: SecurityEvent) => (e.media.kind === "none" ? null : e.m
 /** Test data sent by the simulator, so nobody takes it for a real detection. */
 export function SimulatedTag() {
   return <ToneBadge tone="neutral" Icon={FlaskConical} label="Simulated" />;
+}
+
+const isPast = (iso: string) => Date.parse(iso) <= Date.now();
+
+/** EE-08: when the daily cleanup deletes this event's snapshot or clip. */
+export function EvidenceDeleteDate({ event }: { event: SecurityEvent }) {
+  if (!event.evidence_delete_at) return null;
+  const what = event.media.kind === "clip" ? "clip" : "snapshot";
+  return (
+    <p className="text-xs text-text-muted">
+      {isPast(event.evidence_delete_at)
+        ? `The time this ${what} is kept is over. The next daily cleanup deletes it.`
+        : `This ${what} is kept until ${formatDate(event.evidence_delete_at)}. The daily cleanup then deletes it; the event stays.`}
+    </p>
+  );
 }
 
 function NoEvidence({ title, children }: { title: string; children?: ReactNode }) {
@@ -133,6 +148,7 @@ function EvidenceFile({ event, evidenceId, zone }: { event: SecurityEvent; evide
           Download evidence
         </Button>
       </div>
+      <EvidenceDeleteDate event={event} />
     </div>
   );
 }
@@ -149,7 +165,14 @@ export function EventEvidence({ event, zone }: { event: SecurityEvent; zone: Zon
       </NoEvidence>
     );
   }
-  if (DRAWN) return <EventMedia event={event} zone={zone} />;
+  if (DRAWN) {
+    return (
+      <div className="space-y-2">
+        <EventMedia event={event} zone={zone} />
+        <EvidenceDeleteDate event={event} />
+      </div>
+    );
+  }
   // A zone that was changed later is not the one the event happened in.
   const sameZone = zone && Date.parse(zone.updated_at) <= Date.parse(event.occurred_at) ? zone : null;
   return <EvidenceFile key={event.media.evidence_id} event={event} evidenceId={event.media.evidence_id} zone={sameZone} />;
