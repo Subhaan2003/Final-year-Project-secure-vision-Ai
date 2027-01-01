@@ -49,3 +49,6 @@ snapshots/
 .idea/
 .DS_Store
 Thumbs.db
+
+# ---- On-premises service: downloaded programs ----
+onprem/.tools/

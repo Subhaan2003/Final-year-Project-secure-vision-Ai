@@ -96,3 +96,78 @@ def test_machine_needs_its_token_and_sees_only_its_property(client: TestClient, 
     assert client.get(f"{API}/cameras/{front['id']}", headers=owner).json()["status"] == "online"
     assert client.post(f"{API}/machine/evidence/upload-url", headers=machine, json={
         "camera_id": other_cam["id"], "kind": "snapshot", "content_type": "image/jpeg"}).status_code == 404
+
+
+def report(client: TestClient, machine: dict[str, str], *cameras: dict[str, str]) -> None:
+    res = client.post(f"{API}/machine/status", headers=machine, json={"cameras": list(cameras)})
+    assert res.status_code == 200, res.text
+
+
+def test_a_camera_that_does_not_send_h264(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    owner, _, front, _, machine = setup
+    url = f"{API}/cameras/{front['id']}"
+    seen = client.get(url, headers=owner).json()["last_seen_at"]
+    clock.advance(timedelta(seconds=30))
+    report(client, machine, {"camera_id": front["id"], "health": "no_response", "unsupported_codec": "H.265"})
+    cam = client.get(url, headers=owner).json()
+    # error_reason keeps its four known values: released mobile apps cannot show another one.
+    assert (cam["status"], cam["error_reason"], cam["unsupported_codec"]) == ("error", None, "H.265")
+    assert cam["last_seen_at"] == seen
+    clock.advance(timedelta(minutes=3))  # an old report is not true any more
+    cam = client.get(url, headers=owner).json()
+    assert (cam["status"], cam["error_reason"], cam["unsupported_codec"]) == ("offline", "machine_offline", None)
+    for health, status in (("ok", "online"), ("auth_failed", "error"), ("no_response", "offline")):
+        report(client, machine, {"camera_id": front["id"], "health": "no_response", "unsupported_codec": "H.265"})
+        report(client, machine, {"camera_id": front["id"], "health": health})
+        cam = client.get(url, headers=owner).json()
+        assert (cam["status"], cam["unsupported_codec"]) == (status, None)
+
+
+@pytest.mark.parametrize("codec", ["", "x" * 21, "<b>H.265</b>", "H.265\n", "rtsp://10.0.0.1"])
+def test_the_video_format_is_checked(client: TestClient, setup, codec: str) -> None:  # type: ignore[no-untyped-def]
+    _, _, front, _, machine = setup
+    res = client.post(f"{API}/machine/status", headers=machine, json={"cameras": [
+        {"camera_id": front["id"], "health": "no_response", "unsupported_codec": codec}]})
+    assert res.status_code == 422
+
+
+def test_connection_test_names_the_wrong_video_format(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    owner, _, front, _, machine = setup
+    url = f"{API}/cameras/{front['id']}"
+    new = {"rtsp_url": "rtsp://192.168.1.99/s1", "username": "u2", "password": "p2"}
+    for path, body, key in (("test", None, "last_test"), ("connection-change", new, "connection_change")):
+        assert client.post(f"{url}/{path}", headers=owner, json=body).status_code == 202
+        [job] = client.get(f"{API}/machine/jobs", headers=machine).json()["items"]
+        assert client.post(f"{API}/machine/jobs/{job['id']}/result", headers=machine, json={
+            "health": "no_response", "unsupported_codec": "H.265"}).status_code == 204
+        message = client.get(url, headers=owner).json()[key]["message"]
+        assert "it sends H.265 video. Change the video format to H.264" in message
+    # The rejected details did not replace the old ones.
+    cameras = client.get(f"{API}/machine/cameras", headers=machine).json()["items"]
+    assert next(c for c in cameras if c["id"] == front["id"])["rtsp_url"] == "rtsp://192.168.1.20/s1"
+
+
+def test_no_connection_test_in_privacy_mode(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    owner, _, front, _, machine = setup
+    url = f"{API}/cameras/{front['id']}"
+    client.post(f"{url}/privacy", headers=owner, json={"enabled": True})
+    client.post(f"{url}/test", headers=owner)
+    client.post(f"{url}/connection-change", headers=owner,
+                json={"rtsp_url": "rtsp://192.168.1.99/s1", "username": "u2", "password": "p2"})
+    assert client.get(f"{API}/machine/jobs", headers=machine).json()["items"] == []
+    cam = client.get(url, headers=owner).json()
+    assert cam["last_test"]["status"] == "failed" and "Privacy mode is on" in cam["last_test"]["message"]
+    assert cam["connection_change"]["status"] == "rejected" and "Privacy mode is on" in cam["connection_change"]["message"]
+
+
+def test_a_camera_in_privacy_mode_is_not_the_machines_fault(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    """The machine leaves it out of its reports. That must not look like a machine that is switched off."""
+    owner, _, front, back, machine = setup
+    client.post(f"{API}/cameras/{front['id']}/privacy", headers=owner, json={"enabled": True})
+    for _ in range(3):
+        clock.advance(timedelta(minutes=1))
+        report(client, machine)
+    def reason(camera: dict[str, str]) -> str | None:
+        return client.get(f"{API}/cameras/{camera['id']}", headers=owner).json()["error_reason"]  # type: ignore[no-any-return]
+    assert reason(front) is None
+    assert reason(back) == "machine_offline"  # not in privacy mode and not reported: unknown

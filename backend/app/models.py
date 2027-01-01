@@ -242,6 +242,8 @@ class Camera(Base):
     # for a short time after it: read them with cameras.current_status(), never directly.
     last_report_at: Mapped[datetime | None] = _ts(nullable=True)
     error_reason: Mapped[str | None] = mapped_column(String(20), default=None)
+    # What the camera sends instead of H.264, e.g. "H.265". Then the status is "error" without a reason.
+    unsupported_codec: Mapped[str | None] = mapped_column(String(20), default=None)
     privacy_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _ts()
     updated_at: Mapped[datetime] = _ts()

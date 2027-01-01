@@ -36,6 +36,20 @@ export const errorReasonText: Record<CameraErrorReason, { title: string; help: s
   },
 };
 
+/** The camera works, but its video format cannot be used. */
+export function unsupportedCodecText(codec: string): { title: string; help: string } {
+  return {
+    title: "Video format not supported",
+    help: `This camera sends ${codec}. Change it to H.264 in the camera's settings.`,
+  };
+}
+
+/** Why the camera is not online, or null when there is nothing to explain. */
+export function cameraProblem(camera: Pick<Camera, "error_reason" | "unsupported_codec">) {
+  if (camera.unsupported_codec) return unsupportedCodecText(camera.unsupported_codec);
+  return camera.error_reason ? errorReasonText[camera.error_reason] : null;
+}
+
 /** How often camera screens refresh status from the API. */
 export const CAMERA_STATUS_POLL_MS = 10_000;
 

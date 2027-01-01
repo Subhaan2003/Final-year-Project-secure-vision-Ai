@@ -31,6 +31,7 @@ TEST_MESSAGES = {
     "no_response": "The camera did not respond to the on-premises machine (connection timed out).",
     "auth_failed": "The camera rejected the username or password.",
 }
+PRIVACY_TEST_MESSAGE = "Privacy mode is on, so the camera was not contacted. Turn privacy mode off and try again."
 NO_MACHINE_MESSAGE = (
     "The on-premises machine did not answer. Check that it is switched on and connected to the internet."
 )
@@ -142,11 +143,21 @@ def finish_job(job: CameraJob, status: str, message: str) -> None:
     job.candidate_rtsp_url_enc = job.candidate_username_enc = job.candidate_password_enc = None
 
 
-def apply_health(camera: Camera, health: str) -> None:
+def result_message(health: str, unsupported_codec: str | None) -> str:
+    if health == "no_response" and unsupported_codec:
+        return (f"The camera answered, but it sends {unsupported_codec} video. Change the video format to H.264 "
+                "in the camera's own settings and try again.")
+    return TEST_MESSAGES[health]
+
+
+def apply_health(camera: Camera, health: str, unsupported_codec: str | None = None) -> None:
     """CM-04 / CM-10: status, last-seen time and a simple error reason."""
     now = clock.now()
     camera.last_report_at = now
-    if health == "ok":
+    camera.unsupported_codec = unsupported_codec if health == "no_response" else None
+    if camera.unsupported_codec:
+        camera.status, camera.error_reason = "error", None
+    elif health == "ok":
         camera.status, camera.error_reason, camera.last_seen_at = "online", None, now
     elif health == "no_response":
         camera.status, camera.error_reason = "offline", "no_response"
@@ -239,6 +250,7 @@ def to_camera(db: Session, camera: Camera) -> CameraOut:
         status=status_now,
         last_seen_at=clock.iso(camera.last_seen_at),
         error_reason=reason_now,
+        unsupported_codec=camera.unsupported_codec if status_now == "error" else None,
         last_test=last_test,
         ai_features=ai_features(camera.ai),
         privacy_mode=camera.privacy_mode,

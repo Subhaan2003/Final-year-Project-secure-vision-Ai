@@ -5,7 +5,7 @@ It authenticates with its own machine token (created by `python -m app.cli
 create-machine`) and only sees the cameras of its own property. It is the only
 caller that receives camera credentials, because it must connect to the cameras.
 
-The real machine does not exist yet; `scripts/onprem_simulator.py` stands in for it.
+The real machine is the service in `/onprem`. `scripts/onprem_simulator.py` can stand in for it.
 """
 
 import uuid
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.cameras import (
+    PRIVACY_TEST_MESSAGE,
     TEST_MESSAGES,
     ai_features,
     apply_health,
@@ -25,6 +26,7 @@ from app.cameras import (
     finish_job,
     note_report,
     parse_id,
+    result_message,
     set_credentials,
 )
 from app.config import get_settings
@@ -106,15 +108,20 @@ def machine_cameras(machine: Machine, db: Db) -> MachineCameraList:
 
 @router.post("/status", response_model=StatusReportResponse)
 def report_status(machine: Machine, db: Db, body: StatusReportRequest) -> StatusReportResponse:
-    """CM-04 / CM-10: what the machine currently sees for each camera."""
+    """CM-04 / CM-10: what the machine currently sees for each camera. It leaves out cameras in
+    privacy mode, because it does not connect to them."""
     own = {c.id: c for c in _cameras(db, machine)}
     updated = 0
     for report in body.cameras:
         camera = own.get(parse_id(report.camera_id) or uuid.UUID(int=0))
         if camera is None:
             continue
-        apply_health(camera, report.health)
+        apply_health(camera, report.health, report.unsupported_codec)
         updated += 1
+    reported = {parse_id(report.camera_id) for report in body.cameras}
+    for camera in own.values():
+        if camera.privacy_mode and camera.id not in reported:
+            note_report(camera)  # the machine is there; it just may not look at this camera
     if body.software_version is not None:
         machine.software_version = body.software_version
     db.commit()
@@ -129,6 +136,9 @@ def pending_jobs(machine: Machine, db: Db) -> MachineJobList:
                       .order_by(CameraJob.requested_at)).all() if cameras else []
     items = []
     for job in jobs:
+        if cameras[job.camera_id].privacy_mode:
+            finish_job(job, "failed", PRIVACY_TEST_MESSAGE)  # the camera may not be contacted
+            continue
         if job.kind == "connection_change":
             if not (job.candidate_rtsp_url_enc and job.candidate_username_enc and job.candidate_password_enc):
                 continue
@@ -166,8 +176,8 @@ def job_result(machine: Machine, db: Db, job_id: str, body: JobResultRequest) ->
         else:  # the new details failed; that says nothing about the camera with its current details
             note_report(camera)
     else:
-        apply_health(camera, body.health)
-    finish_job(job, "success" if ok else "failed", TEST_MESSAGES[body.health])
+        apply_health(camera, body.health, body.unsupported_codec)
+    finish_job(job, "success" if ok else "failed", result_message(body.health, body.unsupported_codec))
     db.commit()
 
 

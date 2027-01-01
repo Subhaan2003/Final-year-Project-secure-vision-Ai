@@ -19,7 +19,7 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | Camera credentials | **Real**: Fernet-encrypted, never returned to web or mobile |
 | Live-view tokens (5 minutes, one camera, owner check) | **Real** |
 | Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a demo picture tagged "Demo video". |
-| Camera status, last seen, connection test results | **From the on-premises machine.** It does not exist yet, so `scripts/onprem_simulator.py` reports instead (clearly a simulator). After 2 minutes without a report a camera shows as offline. |
+| Camera status, last seen, connection test results | **Real**, from the on-premises service ([/onprem](../onprem/README.md)). Without a camera, `scripts/onprem_simulator.py` can report instead (clearly a simulator). After 2 minutes without a report a camera shows as offline. |
 | AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
 | Events and their review | **Real** API and database. Until the AI exists, events come from the simulator; those are marked "Simulated" in the web app. |
@@ -53,8 +53,9 @@ Then run the web app in live mode (see below), open **http://localhost:3000** an
 Administrator. Add a Homeowner there; their set-password link is in the email, or in
 `uv run python -m app.cli outbox` when emails are captured. The Homeowner adds a property and cameras.
 
-To see cameras online and get connection tests answered, start the simulated on-premises machine in
-a second terminal. The property id is the last part of the property page's address:
+To see cameras online and get connection tests answered, run the [on-premises service](../onprem/README.md).
+Without a real camera, start the simulated machine in a second terminal instead (never both for the same
+property). The property id is the last part of the property page's address:
 
 ```bash
 cd backend
@@ -85,6 +86,16 @@ returns exactly the same shapes as the mock.
 | `uv run python scripts/onprem_simulator.py --force <camera-id>=no_response` | Simulates a camera going offline |
 | `uv run python scripts/onprem_simulator.py --upload-snapshot <camera-id>` | Uploads a grey placeholder image to the private bucket |
 | `uv run python scripts/onprem_simulator.py --send-events <camera-id>` | Sends one simulated event of every type, each with a placeholder image. Add `--minutes-ago 90` to send them late. |
+
+## Camera status from the machine
+
+`POST /api/v1/machine/status` takes `ok`, `no_response` or `auth_failed` for each camera. A camera that answers
+but does not send H.264 is `no_response` plus `unsupported_codec` (e.g. `"H.265"`). Web and mobile then get the
+status `error`, no `error_reason` (released mobile apps know only the four existing reasons) and the format in
+the separate field `unsupported_codec`. The result of a connection test takes the same field.
+
+The machine leaves cameras in privacy mode out of its report. Connection tests for them are not given to the
+machine; they fail with the message that privacy mode is on.
 
 ## Events from the machine
 

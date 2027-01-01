@@ -159,6 +159,7 @@ export function LiveGrid({
               location={c.location_label}
               privacy={c.privacy_mode}
               reason={c.error_reason}
+              unsupportedCodec={c.unsupported_codec}
             />
           ))}
         </div>

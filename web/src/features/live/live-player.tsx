@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/spinner";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { errorReasonText } from "@/features/cameras/camera-parts";
+import { errorReasonText, unsupportedCodecText } from "@/features/cameras/camera-parts";
 import type { CameraErrorReason } from "@/lib/api/types";
 import type { FeedState } from "./stream-sources";
 import { useLiveStream } from "./use-live-stream";
@@ -70,6 +70,7 @@ export function LivePlayer({
   location,
   privacy = false,
   reason,
+  unsupportedCodec,
 }: {
   cameraId: string;
   name: string;
@@ -77,11 +78,18 @@ export function LivePlayer({
   privacy?: boolean;
   /** Why the camera is offline (CM-10), when the camera data says so. */
   reason?: CameraErrorReason | null;
+  /** The camera's video format, when it is not H.264. */
+  unsupportedCodec?: string | null;
 }) {
   // Privacy-mode cameras never request a stream at all (CM-09).
   const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
   const state: FeedState = privacy ? "privacy" : streamState;
-  const why = state === "offline" && reason ? errorReasonText[reason] : null;
+  const why =
+    state === "offline" && reason
+      ? errorReasonText[reason]
+      : state === "error" && unsupportedCodec
+        ? unsupportedCodecText(unsupportedCodec)
+        : null;
   const overlay = overlays[state];
   const showsVideo = state === "live" || state === "reconnecting";
   const frameRef = useRef<HTMLElement>(null);

@@ -5,3 +5,5 @@
 *.ico binary
 *.pt binary
 *.onnx binary
+# Windows commands need Windows line endings
+*.cmd text eol=crlf

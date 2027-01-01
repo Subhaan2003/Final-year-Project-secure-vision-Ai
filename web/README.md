@@ -61,8 +61,8 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
 - `/dev/mailbox` does not exist (page not found); read emails with
   `python -m app.cli outbox` in the backend folder (or in the real inbox when the backend
   uses `EMAIL_MODE=smtp`);
-- camera status comes from the simulated on-premises machine
-  (`python scripts/onprem_simulator.py`), and live view shows a demo picture
+- camera status comes from the [on-premises service](../onprem/README.md) or, without a real camera, from the
+  simulator (`python scripts/onprem_simulator.py` in the backend folder), and live view shows a demo picture
   (tagged "Demo video") until MediaMTX is set up;
 - events and their snapshots come from the backend; until the AI exists, send test events with
   `python scripts/onprem_simulator.py --send-events <camera-id>` (they are tagged "Simulated");

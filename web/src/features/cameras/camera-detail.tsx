@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { Camera } from "@/lib/api/types";
 import { errorMessage, formatDateTime, formatRelative } from "@/lib/format";
 import { CameraDetailsForm, UpdateConnectionForm } from "./camera-edit";
-import { CAMERA_STATUS_POLL_MS, CameraStatusBadge, CameraTestBadge, errorReasonText } from "./camera-parts";
+import { CAMERA_STATUS_POLL_MS, cameraProblem, CameraStatusBadge, CameraTestBadge } from "./camera-parts";
 import { CameraTestPanel } from "./camera-test-panel";
 import { PrivacyCard } from "./privacy-card";
 
@@ -85,6 +85,7 @@ export function CameraDetail() {
     );
   }
   const c = camera.data;
+  const problem = cameraProblem(c);
 
   return (
     <>
@@ -191,12 +192,12 @@ export function CameraDetail() {
                   "Never"
                 )}
               </dd>
-              {c.error_reason && (
+              {problem && (
                 <>
                   <dt className="text-text-muted">Problem</dt>
                   <dd>
-                    <span className="font-medium">{errorReasonText[c.error_reason].title}</span>
-                    <span className="block text-xs text-text-muted">{errorReasonText[c.error_reason].help}</span>
+                    <span className="font-medium">{problem.title}</span>
+                    <span className="block text-xs text-text-muted">{problem.help}</span>
                   </dd>
                 </>
               )}

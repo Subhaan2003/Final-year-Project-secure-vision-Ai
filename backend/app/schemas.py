@@ -491,6 +491,9 @@ class CameraOut(BaseModel):
     last_seen_at: str | None
     # machine_offline: reports stopped. waiting_for_machine: this camera was never checked.
     error_reason: Literal["no_response", "wrong_password", "machine_offline", "waiting_for_machine"] | None
+    # The camera answers but sends this video format (e.g. "H.265") instead of H.264. Kept apart from
+    # error_reason, because released mobile apps know only the four reasons above.
+    unsupported_codec: str | None
     last_test: CameraTestResult | None
     ai_features: AiFeatures
     privacy_mode: bool
@@ -836,6 +839,8 @@ class Health(BaseModel):
 # ---------------------------------------------------------------------------
 
 CameraHealth = Literal["ok", "no_response", "auth_failed"]
+# Only together with the health "no_response": the camera answers, but its video is not H.264.
+VideoCodec = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._+/-]{0,19}$")]
 
 
 class MachineZone(BaseModel):
@@ -880,11 +885,13 @@ class MachineJobList(BaseModel):
 
 class JobResultRequest(BaseModel):
     health: CameraHealth
+    unsupported_codec: VideoCodec | None = None
 
 
 class StatusReport(BaseModel):
     camera_id: str
     health: CameraHealth
+    unsupported_codec: VideoCodec | None = None
 
 
 class StatusReportRequest(BaseModel):
