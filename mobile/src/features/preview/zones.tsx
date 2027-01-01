@@ -10,7 +10,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { TextField } from "@/components/ui/text-field";
 import { LivePlayer } from "@/features/live/live-player";
-import { zonesApi } from "@/lib/api/preview";
+import { zonesApi } from "@/lib/api/zones";
 import type { LineDirection, Point, Zone, ZoneKind } from "@/lib/api/preview-types";
 import type { Camera } from "@/lib/api/types";
 import { apiFieldErrors, errorMessage } from "@/lib/format";

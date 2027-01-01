@@ -1,7 +1,7 @@
 /**
- * API types for the preview screens (copied from web/src/lib/api/preview-types.ts).
- * The backend has no endpoints for them yet: like the web, the app answers these
- * requests on the phone with demo data (see src/mocks/preview.ts).
+ * API types for zones and AI settings, which the backend has (copied from
+ * web/src/lib/api/preview-types.ts). In mock mode the in-app mock answers them
+ * (see src/mocks/preview.ts).
  */
 
 export type ZoneKind = "restricted" | "line" | "loitering" | "exclusion";
@@ -30,7 +30,8 @@ export interface ZoneRequest {
 }
 
 export type Sensitivity = "low" | "medium" | "high";
-export type PipelineStatus = "running" | "stopped" | "error";
+/** "running" and "error" only when a machine reports its AI status; none does yet. */
+export type PipelineStatus = "running" | "stopped" | "error" | "not_set_up";
 
 export interface CameraAiSettings {
   camera_id: string;
@@ -38,6 +39,6 @@ export interface CameraAiSettings {
   sensitivity: Sensitivity;
   /** SA-08: off by default. */
   face_obscured: boolean;
-  /** PD-06: reported by the on-premises machine. */
-  pipeline: { status: PipelineStatus; message: string; since: string };
+  /** PD-06. `since` is null when no machine reported it. */
+  pipeline: { status: PipelineStatus; message: string; since: string | null };
 }

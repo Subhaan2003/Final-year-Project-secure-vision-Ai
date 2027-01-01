@@ -1,8 +1,7 @@
 /**
- * PREVIEW ONLY: answers the requests of the preview screens on the phone, with the
- * same rules and messages as the web (web/src/mocks/handlers/preview.ts and
- * web/src/mocks/preview/store.ts). The backend has no endpoints for them yet, so
- * these requests never go over the network, in mock or live mode.
+ * MOCK MODE: answers zones and AI settings with demo data, with the same rules and
+ * messages as the web mock (web/src/mocks/handlers/preview.ts and
+ * web/src/mocks/preview/store.ts). In live mode these requests go to the real backend.
  *
  * Every list is scoped to the signed-in Homeowner, and nothing here holds or returns
  * RTSP URLs or camera credentials (a PreviewCamera has no such fields).
@@ -167,7 +166,6 @@ function validateZone(d: PreviewData, body: Record<string, unknown>, own: Previe
   const direction = kind === "line" ? body.direction : null;
   if (kind === "line" && !["in", "out", "both"].includes(direction as string)) errors.direction = "Choose a direction.";
   const camera = own.find((c) => c.id === body.camera_id);
-  if (!camera) errors.camera_id = "Choose one of your cameras.";
   if (
     camera &&
     name &&
@@ -193,19 +191,15 @@ function aiSettingsFor(d: PreviewData, camera: PreviewCamera): CameraAiSettings 
   const saved = (d.aiSettings[camera.id] ??= { sensitivity: "medium", face_obscured: false });
   const anyOn = Object.values(camera.ai_features).some(Boolean);
   const pipeline: CameraAiSettings["pipeline"] = camera.privacy_mode
-    ? { status: "stopped", message: "Privacy mode is on, so no video is analysed.", since: iso(camera.updated_at) }
+    ? { status: "stopped", message: "Privacy mode is on, so no video is analysed.", since: null }
     : !anyOn
-      ? { status: "stopped", message: "All AI features are off for this camera.", since: iso(camera.updated_at) }
-      : camera.health !== "ok"
-        ? {
-            status: "error",
-            message:
-              camera.health === "auth_failed"
-                ? "The camera rejected its login, so there is no video to analyse."
-                : "The camera is not responding, so there is no video to analyse.",
-            since: iso(camera.health_changed_at),
-          }
-        : { status: "running", message: "Analysing video on the on-premises machine.", since: iso(camera.health_changed_at) };
+      ? { status: "stopped", message: "All AI features are off for this camera.", since: null }
+      : {
+          // Like the backend: never "running" until a machine reports its AI status.
+          status: "not_set_up",
+          message: "No machine has reported AI for this camera, so no video is analysed yet.",
+          since: null,
+        };
   return { camera_id: camera.id, ...saved, pipeline };
 }
 
@@ -234,6 +228,7 @@ export function previewRoute(
   if (path === "/zones") {
     if (method === "GET") {
       const cameraId = query.get("camera_id");
+      if (cameraId && !own.some((c) => c.id === cameraId)) return notFound();
       const items = d.zones
         .filter((z) => z.owner_id === ownerId && (!cameraId || z.camera_id === cameraId))
         .sort((a, b) => a.created_at - b.created_at)
@@ -241,6 +236,7 @@ export function previewRoute(
       return json(200, { items });
     }
     if (method === "POST") {
+      if (!own.some((c) => c.id === body.camera_id)) return notFound();
       const { errors, value } = validateZone(d, body, own);
       if (Object.keys(errors).length) return validationError(errors);
       const zone: StoredZone = {

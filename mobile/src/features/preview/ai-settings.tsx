@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { SwitchRow } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
-import { aiSettingsApi } from "@/lib/api/preview";
+import { aiSettingsApi } from "@/lib/api/zones";
 import type { CameraAiSettings, Sensitivity } from "@/lib/api/preview-types";
 import type { Camera, CameraAiFeatures } from "@/lib/api/types";
 import { apiFieldErrors, errorMessage, formatRelative } from "@/lib/format";
@@ -182,9 +182,11 @@ export function AiSettingsScreen() {
               <View style={{ gap: space.sm }}>
                 <PipelineBadge status={settings.data.pipeline.status} />
                 <Text>{settings.data.pipeline.message}</Text>
-                <Text variant="small" tone="muted">
-                  Since {formatRelative(settings.data.pipeline.since)} · reported by the on-premises machine
-                </Text>
+                {settings.data.pipeline.since && (
+                  <Text variant="small" tone="muted">
+                    Since {formatRelative(settings.data.pipeline.since)} · reported by the on-premises machine
+                  </Text>
+                )}
               </View>
             )}
           </Card>

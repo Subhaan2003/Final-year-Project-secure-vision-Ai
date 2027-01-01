@@ -1,8 +1,7 @@
 /**
  * PREVIEW: which generated "camera image" a preview screen draws for a camera
- * (as web/src/lib/preview-scene.ts). Demo cameras are recognised by their id. In
- * live mode the preview uses the Homeowner's real cameras and records a scene for
- * each one here, so pictures and starter zones match.
+ * (as web/src/lib/preview-scene.ts). Demo cameras are recognised by their id;
+ * setSceneHint and assignScenes let a caller pick scenes for other cameras by name.
  */
 export type SceneKind = "gate" | "lawn" | "driveway";
 

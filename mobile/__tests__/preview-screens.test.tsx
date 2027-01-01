@@ -151,9 +151,13 @@ describe("AI settings (preview)", () => {
     await signedInHomeowner();
     await renderApp("/account/ai-settings");
     await fireEvent.press(await screen.findByRole("radio", { name: "Front gate" }));
-    expect(await screen.findByText("Analysing video on the on-premises machine.")).toBeTruthy();
+    expect(
+      await screen.findByText("No machine has reported AI for this camera, so no video is analysed yet."),
+    ).toBeTruthy();
     expect(screen.getByText("Preview")).toBeTruthy();
-    expect(screen.getByLabelText("Status: Running")).toBeTruthy();
+    expect(screen.getByLabelText("Status: Not set up")).toBeTruthy();
+    // No machine reported, so there is no "Since …" line.
+    expect(screen.queryByText(/reported by the on-premises machine/)).toBeNull();
     expect(screen.getByText("No face recognition. No biometric identification.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
 

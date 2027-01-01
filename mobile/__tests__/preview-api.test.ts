@@ -1,7 +1,7 @@
 import { session } from "@/lib/api";
 import { setCameraAiFeatures } from "@/lib/api/cameras";
 import { ApiError } from "@/lib/api/errors";
-import { aiSettingsApi, zonesApi } from "@/lib/api/preview";
+import { aiSettingsApi, zonesApi } from "@/lib/api/zones";
 import type { LoginResponse } from "@/lib/api/types";
 import { previewRoute } from "@/mocks/preview";
 import { clock, mockFetch, resetMockDb, SEED_PASSWORDS, updateMockCamera } from "@/mocks/server";
@@ -125,7 +125,8 @@ describe("zones (preview)", () => {
     const list = previewRoute("GET", "/zones", {}, new URLSearchParams(), ctx);
     expect(await list?.json()).toEqual({ items: [] });
     const create = previewRoute("POST", "/zones", { camera_id: "cam_front_gate", name: "Mine", kind: "restricted", points: area }, new URLSearchParams(), ctx);
-    expect(create?.status).toBe(422);
+    expect(create?.status).toBe(404);
+    expect(previewRoute("GET", "/zones", {}, new URLSearchParams("camera_id=cam_front_gate"), ctx)?.status).toBe(404);
     expect(previewRoute("PUT", "/zones/zon_front_gate_1", {}, new URLSearchParams(), ctx)?.status).toBe(404);
     expect(previewRoute("GET", "/cameras/cam_front_gate/ai-settings", {}, new URLSearchParams(), ctx)?.status).toBe(404);
 
@@ -136,10 +137,12 @@ describe("zones (preview)", () => {
 
   it("refuses cameras that are not the Homeowner's", async () => {
     await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
+    // As the backend: a camera that is not the Homeowner's is "not found".
     const other = await failure(
       zonesApi.create({ camera_id: "cam_unknown", name: "Gate", kind: "restricted", points: area, direction: null }),
     );
-    expect(other.details?.fields).toEqual({ camera_id: "Choose one of your cameras." });
+    expect(other.status).toBe(404);
+    expect((await failure(zonesApi.list("cam_unknown"))).status).toBe(404);
     expect((await failure(zonesApi.update("zon_unknown", { name: "x", kind: "restricted", points: area, direction: null }))).status).toBe(404);
   });
 
@@ -149,14 +152,18 @@ describe("zones (preview)", () => {
 });
 
 describe("AI settings (preview)", () => {
-  it("starts at medium with the face-obscured indicator off and the pipeline running", async () => {
+  it("starts at medium with the face-obscured indicator off and the AI not set up", async () => {
     await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
     const s = await aiSettingsApi.get("cam_front_gate");
     expect(s).toEqual({
       camera_id: "cam_front_gate",
       sensitivity: "medium",
       face_obscured: false,
-      pipeline: { status: "running", message: "Analysing video on the on-premises machine.", since: expect.any(String) },
+      pipeline: {
+        status: "not_set_up",
+        message: "No machine has reported AI for this camera, so no video is analysed yet.",
+        since: null,
+      },
     });
     // Nothing about the camera's stream or login is returned.
     expect(JSON.stringify(s)).not.toMatch(/rtsp|password|username/i);
@@ -177,17 +184,11 @@ describe("AI settings (preview)", () => {
     expect(bad.details?.fields).toEqual({ sensitivity: "Choose Low, Medium or High." });
   });
 
-  it("reports why the pipeline is stopped or failing", async () => {
+  it("reports why the pipeline is stopped, and never running until a machine reports it", async () => {
     await signIn("ayesha@example.com", SEED_PASSWORDS.homeowner);
+    // As the backend: a camera problem does not make up an AI status.
     updateMockCamera("cam_backyard", { health: "auth_failed" });
-    expect((await aiSettingsApi.get("cam_backyard")).pipeline).toMatchObject({
-      status: "error",
-      message: "The camera rejected its login, so there is no video to analyse.",
-    });
-    updateMockCamera("cam_backyard", { health: "no_response" });
-    expect((await aiSettingsApi.get("cam_backyard")).pipeline.message).toBe(
-      "The camera is not responding, so there is no video to analyse.",
-    );
+    expect((await aiSettingsApi.get("cam_backyard")).pipeline).toMatchObject({ status: "not_set_up", since: null });
     await setCameraAiFeatures("cam_front_gate", {
       person_tracking: false,
       unauthorized_entry: false,
@@ -197,6 +198,7 @@ describe("AI settings (preview)", () => {
     expect((await aiSettingsApi.get("cam_front_gate")).pipeline).toMatchObject({
       status: "stopped",
       message: "All AI features are off for this camera.",
+      since: null,
     });
     updateMockCamera("cam_front_gate", { privacy_mode: true });
     expect((await aiSettingsApi.get("cam_front_gate")).pipeline.message).toBe("Privacy mode is on, so no video is analysed.");
