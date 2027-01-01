@@ -37,7 +37,7 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
 | Backend | Python FastAPI |
 | Database | PostgreSQL |
 | AI | OpenCV / PyTorch |
-| Streaming gateway | MediaMTX (WebRTC/HLS) |
+| Streaming gateway | MediaMTX (HLS), public address through Tailscale Funnel |
 | Push notifications | Firebase Cloud Messaging |
 
 ### Backend architecture (branch `backend`, confirmed by the team)
@@ -65,6 +65,12 @@ University of Management and Technology (UMT), BSSE, product-based Final Year Pr
   their text. Only the machine token is saved, encrypted by Windows (DPAPI).
 - In privacy mode the camera is not contacted at all, also not for a connection test.
 - It must also work with an older API: a new field is left out when the backend refuses it.
+- **Live video:** browser → Tailscale Funnel → our gate (`gate.py`) → MediaMTX → camera. The gate checks the token
+  in the Authorization header of every request and logs nothing about requests; only it is public. MediaMTX and
+  Tailscale run as child programs that end with the service, also after a crash. The machine reports its address
+  (`viewing_url`); the newest report of a property counts. Limits: 4 cameras, 3 browsers. A camera is opened only
+  while somebody watches, and again when its picture changes its shape (MediaMTX keeps the old size otherwise).
+- Without Tailscale, MediaMTX or a new API everything else must keep working and say what is missing.
 - The AI plugs in only through `detection.py`. Only one copy runs per computer, and never together with the
   simulator for the same property. The service runs only for testing or presenting (it keeps the API awake).
 
@@ -107,16 +113,15 @@ accident prediction, offices or factories.
   location labels, duplicate check, privacy mode, last-seen time and error reason
 - LM-01 to LM-08: web and mobile live view through MediaMTX, multi-camera grid
   (1x1, 2x2, up to 4 feeds), stream access control, feed-unavailable messages,
-  full screen, automatic reconnection. Web only so far; until MediaMTX exists live view shows a
-  demo picture tagged "Demo video"
+  full screen, automatic reconnection. Web only so far; the mobile app shows no video yet
 
 ### Later work, built in phases
 - **Phase 1 (done, merged into main):** zones, AI settings and camera status saved by the backend.
 - **Phase 2 (done, merged into main):** events and evidence review, incidents, in-app notifications,
   dashboard, analytics with CSV, evidence retention with a daily cleanup, system health.
-- **Phase 3 (branch `phase-3-live`):** part 1, the on-premises service (built); part 2, live video through
-  MediaMTX (next).
-- **Not built yet:** AI detection (the simulator sends test events), MediaMTX video, push notifications.
+- **Phase 3 (branch `phase-3-live`):** part 1, the on-premises service (merged into main); part 2, live video
+  through MediaMTX and real pictures in the zone editor (built, not merged yet).
+- **Not built yet:** AI detection (the simulator sends test events), video in the mobile app, push notifications.
 
 ## Team decisions (confirmed by the team)
 - **No public sign-up.** Homeowner accounts are created only by an Administrator (UP-02).
@@ -177,8 +182,7 @@ accident prediction, offices or factories.
   existing page layouts.**
 - Figma (`docs/figma/`): follow the layout and structure of PID01 to PID10.
 - PID02, PID05, PID06 (extended), PID07, PID08 and PID09 began as a clickable prototype and now work
-  with the backend. In live mode no page may show demo data (only live view has its tagged demo
-  picture); mock mode must keep working. Build only backlog stories.
+  with the backend. In live mode no page may show demo data or the demo picture; mock mode must keep working. Build only backlog stories.
 
 ### Jira keys
 | Story | Jira | Story | Jira | Story | Jira |

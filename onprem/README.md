@@ -1,10 +1,11 @@
 # Secure Vision AI — On-premises service
 
 Runs on a Windows laptop in the home. It connects to the cameras, tells the backend which ones work, and
-answers the connection tests of the web app. It has **no AI** yet, and live video comes in the next part.
+answers the connection tests of the web app. It also sends live video to the web app. It has **no AI** yet.
 
 ```
 Cameras ──RTSP, home network──► this service ──HTTPS, machine token──► backend (/api/v1/machine/...)
+                                     └──────live video, HTTPS─────────► browser of the Homeowner
 ```
 
 ## Run it only while you test or present
@@ -28,7 +29,7 @@ You need Windows 10 or 11, Python ([python.org](https://www.python.org/downloads
 
    This adds one row to the database in `backend/.env`. It does not run migrations. The token is shown once.
    Do not paste it into chats, files or screenshots.
-3. **Double-click `setup.cmd`** in this folder. It installs the packages and asks for the address of the
+3. **Double-click `setup.cmd`** in this folder. It installs the packages and MediaMTX (for live video) and asks for the address of the
    backend API (`https://...`, the value of `AZURE_API_URL` in GitHub) and for the token.
 
 The token is encrypted by Windows, so only your Windows account on this computer can read it. It is the only
@@ -39,8 +40,8 @@ secret that is saved. One machine token belongs to one property.
 | File | What it does |
 |---|---|
 | `start.cmd` | Runs the service in a window. You see there what happens with each camera. |
-| `status.cmd` | Shows the connection to the backend and the state of every camera |
-| `stop.cmd` | Ends everything: all camera connections are closed. A service that hangs is ended after 25 seconds. |
+| `status.cmd` | Shows the connection to the backend, whether live video is ready, and the state of every camera |
+| `stop.cmd` | Ends everything: all camera connections, MediaMTX and the public address are closed. A service that hangs is ended after 25 seconds. |
 | `setup.cmd` | Again, when the address or the token changes (stop the service first) |
 
 - **Only one copy** can run on a computer. A second `start.cmd` says so and ends.
@@ -48,6 +49,91 @@ secret that is saved. One machine token belongs to one property.
   without options also reports camera status, and the two would overwrite each other. Single commands such as
   `--send-events` are fine.
 - Switch off sleep mode while you present: a sleeping laptop reports nothing.
+
+## Live video (Tailscale, once)
+
+Live video goes straight from this laptop to the browser, never through our cloud. The laptop gets a public
+`https` address from [Tailscale](https://tailscale.com) Funnel (free account). **Without these steps everything
+else works**, and `status.cmd` and the service window say what is missing.
+
+```
+browser ──https──► Tailscale Funnel ──► gate (checks every request) ──► MediaMTX ──RTSP──► camera
+                                        └──────── on this laptop, not reachable from the network ───────┘
+```
+
+1. Install Tailscale for Windows from <https://tailscale.com/download>, start it and sign in.
+2. Give the laptop a **neutral name** in the [admin console](https://login.tailscale.com/admin/machines)
+   (... > Edit machine name), e.g. `cam-home-1`. The name is part of the public address, and the names of all
+   `https` certificates are public. So use no family name, street or project name.
+3. [DNS page](https://login.tailscale.com/admin/dns): turn on **MagicDNS** and **HTTPS Certificates**.
+4. Allow Funnel: open a **new** terminal, run `tailscale funnel 443` and open the link that it shows. When it
+   says "Available on the internet", press Ctrl+C. The service opens and closes the address by itself.
+5. Run `setup.cmd` again if you installed the service before live video existed (it downloads MediaMTX; press
+   Enter to keep the saved values). Then `start.cmd`.
+6. `status.cmd` must say `Live video: Ready`. The very first time this can take 10 minutes.
+
+`stop.cmd` closes the public address and MediaMTX. They also end by themselves if the service crashes.
+
+**Watching on this laptop, or on another device with Tailscale:** the address then leads to a private
+Tailscale number, so Chrome and Edge may ask whether the web app may reach devices on your local network. Choose
+**Allow**. If you chose Block, change it in the site's settings (the icon left of the address). Phones and
+computers without Tailscale are not asked. *Not tested with a real Tailscale account yet.*
+
+### Picture size and bitrate
+
+The upload speed of the home connection is the limit:
+
+> **needed upload = cameras that play × browsers that watch × bitrate of one camera**
+
+Measure your upload speed first (any speed test) and use at most half of it. Good values to start with:
+
+| Cameras at once | Size | Frames per second | Bitrate per camera | Upload per viewer |
+|---|---|---|---|---|
+| 1 | 1280x720 | 15 | 1500–2000 kbit/s | about 2 Mbit/s |
+| 4 | 640x360 (or 640x480) | 10–15 | 400–500 kbit/s | about 2 Mbit/s |
+
+Choose H.264 with a **constant bitrate** if the camera offers it, and a complete picture ("key frame",
+"I-frame") every **1 second**. Example: a Samsung S23 Ultra with the app IP Webcam, set to 1280x720 and 15
+frames per second, fits the first row; for four cameras use the second row. Nothing in the code depends on it.
+Tailscale also limits the speed of Funnel, without saying how much.
+
+### What to expect
+
+- **Delay:** measured on one computer with a generated 1280x720 stream (15 frames per second): about
+  **3 seconds** with a complete picture every second, and about **8 seconds** with one every 3 seconds.
+  The internet and Funnel add to that; this is **not measured yet**. Measure it yourself: film a clock with seconds
+  and compare it with the web app.
+- **Limits:** 4 cameras and 3 browsers at once. After that the web app says so, and starts by itself when a
+  place is free. Several tabs of one signed-in browser count as one.
+- **The camera needs two connections while somebody watches:** one for the service, one for the live video.
+  If it allows only one, the web app says "The camera sends no live video".
+- **The camera is opened only while somebody watches,** and closed about 12 seconds after the last viewer.
+- **Access ends** within about 10 seconds after signing out, deactivation or privacy mode. If the backend cannot
+  be reached, a running video may go on for 30 seconds at most.
+- **Turning a phone:** the picture keeps its real shape. The video starts again, which takes a few seconds.
+  Zones are saved relative to the picture, so draw them again if the phone stays in the new position.
+- **Zone editor:** the picture comes directly from this laptop. It is not stored in the cloud.
+
+### How the public address is protected
+
+- Every request needs the token of a live view: for one camera, 5 minutes, renewed by the web app. It is sent in a
+  header, never in an address. Made-up tokens are refused on this laptop without asking the backend, and
+  after 20 wrong ones in a minute that visitor has to wait.
+- Only the web app's own address (`WEB_ORIGIN` of the backend) may use it from a browser.
+- Only fixed addresses exist: state, video list, pieces from that list, one picture. Anything else is "not found".
+- MediaMTX listens on this computer only, with a new random password at every start. Its messages are thrown
+  away, because they may contain camera addresses. Camera passwords are in no file and no command line.
+
+| `status.cmd` says at "Live video" | What to do |
+|---|---|
+| Tailscale is not installed / not running / switched off / nobody is signed in | Open the Tailscale app (steps 1 and 4) |
+| HTTPS is off for your Tailscale account | Step 3 |
+| Funnel is not allowed yet | Step 4 |
+| Tailscale could not open the public address | Another program uses it: `tailscale funnel status` |
+| The public address does not answer yet | Wait up to 10 minutes, the first time only |
+| MediaMTX is missing / does not start | Run `setup.cmd` again |
+| The backend does not support live video yet | The new version is not deployed yet |
+| Ready, but the web app says that the computer cannot be reached | Open the web app at exactly the address in the backend's `WEB_ORIGIN`; allow the local network if the browser asks |
 
 ## Connect an Android phone as a camera
 
@@ -88,11 +174,13 @@ The phone can get another address from the router later. Then use "Update connec
 - **Token not accepted:** all cameras are disconnected.
 - **Older backend:** the field for the video format (migration `0007`) is left out when the backend refuses it.
   Such a camera then counts as "No response" there. The service tries the field again every 10 minutes.
-- **Sound is never requested** from a camera.
+  Without migration `0008` there is no live video, and everything else works.
+- **Sound is never requested** by the service. MediaMTX may receive it, but viewers never get it.
 
 **Secrets:** camera addresses and passwords come from the backend and stay in memory. They are never written to
 a file or the log. Files are in `%LOCALAPPDATA%\SecureVision\OnPrem`: `onprem.log` (up to 4 files of 1 MB),
-`address.txt`, `token.bin` (encrypted) and, while it runs, `status.json` with camera names and states.
+`address.txt`, `token.bin` (encrypted) and, while it runs, `status.json` (camera names and states) and
+`mediamtx.json` (settings of MediaMTX, no camera and no readable password).
 
 ## Where the AI plugs in
 
@@ -104,19 +192,19 @@ hold up a camera. Without a detector, pictures are not even decoded.
 ## Tests
 
 No real camera is needed: a local RTSP server ([MediaMTX](https://github.com/bluenviron/mediamtx)) plays the
-cameras with generated video, and a small web server plays the backend.
+cameras with generated video, a small web server plays the backend, and a small program plays Tailscale.
 
 ```bash
 cd onprem
 uv sync
-uv run python scripts/get_mediamtx.py     # once; checks the official checksum
+uv run python -m securevision_onprem.get_mediamtx     # once; checks the official checksum
 uv run pytest
 uv run ruff check .
-uv run mypy securevision_onprem scripts tests
+uv run mypy securevision_onprem tests
 ```
 
-One more test runs the service against the real backend code. It uses only the local Docker test database,
-never `backend/.env`, and needs the backend's own `.venv` (`uv sync` in `backend`):
+More tests run the service against the real backend code, with real live-view tokens. They use only the local Docker test database,
+never `backend/.env`, and need the backend's own `.venv` (`uv sync` in `backend`):
 
 ```bash
 docker compose -f ../backend/docker-compose.test.yml up -d

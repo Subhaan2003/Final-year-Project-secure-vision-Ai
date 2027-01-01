@@ -2,15 +2,27 @@
 
 import uuid
 from datetime import timedelta
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.config import get_settings
-from app.crypto import decrypt_camera_secret, encrypt_camera_secret
+from app.crypto import decrypt_camera_secret, encrypt_camera_secret, hash_token
 from app.errors import ApiError, not_found
-from app.models import AiSettings, Camera, CameraCredentials, CameraJob, Profile, Property, Zone
+from app.models import (
+    AiSettings,
+    Camera,
+    CameraCredentials,
+    CameraJob,
+    OnPremMachine,
+    Profile,
+    Property,
+    StreamToken,
+    UserSession,
+    Zone,
+)
 from app.schemas import (
     AiFeatures,
     AiSettingsOut,
@@ -18,6 +30,7 @@ from app.schemas import (
     CameraTestResult,
     ConnectionChange,
     Pipeline,
+    StreamAccess,
     ZoneOut,
     normalize_rtsp_url,
 )
@@ -173,6 +186,35 @@ def current_status(camera: Camera) -> tuple[str, str | None]:
     if clock.now() - camera.last_report_at > STATUS_VALID_FOR:
         return "offline", "machine_offline"
     return camera.status, camera.error_reason
+
+
+def viewing_machine(db: Session, property_id: uuid.UUID) -> tuple[
+        OnPremMachine | None, Literal["machine_offline", "no_video_address"] | None]:
+    """The machine that sends this property's live video: the one that reported last, of those that said
+    where their video is. Or None and why there is no video."""
+    machines = db.scalars(select(OnPremMachine).where(
+        OnPremMachine.property_id == property_id, OnPremMachine.last_seen_at > clock.now() - STATUS_VALID_FOR
+    ).order_by(OnPremMachine.last_seen_at.desc(), OnPremMachine.id)).all()
+    machine = next((m for m in machines if m.viewing_url), None)
+    return machine, None if machine else "no_video_address" if machines else "machine_offline"
+
+
+def stream_access(db: Session, token: str, camera: Camera | None) -> StreamAccess:
+    """LM-04: a token opens only its own camera, for 5 minutes, and only while its viewer is signed in,
+    active and still the owner, and privacy mode is off."""
+    grant = db.get(StreamToken, hash_token(token))
+    now = clock.now()
+    if camera is None or grant is None or grant.camera_id != camera.id or grant.expires_at <= now:
+        return StreamAccess(allowed=False, reason="invalid")
+    session = db.get(UserSession, grant.session_id) if grant.session_id else None
+    viewer = db.get(Profile, grant.user_id)
+    if (session is None or session.refresh_expires_at <= now or viewer is None or viewer.status != "active"
+            or camera.property.owner_id != viewer.id):
+        return StreamAccess(allowed=False, reason="invalid")
+    if camera.privacy_mode:
+        return StreamAccess(allowed=False, reason="privacy")
+    return StreamAccess(allowed=True, expires_in=int((grant.expires_at - now).total_seconds()),
+                        viewer=str(session.id))
 
 
 def note_report(camera: Camera) -> None:

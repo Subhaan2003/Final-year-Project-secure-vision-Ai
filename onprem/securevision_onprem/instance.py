@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from typing import IO, Any
 
+from securevision_onprem.mediamtx import CONFIG_FILE
+
 # Tests use their own name, so that they never touch the real service.
 NAME = os.environ.get("ONPREM_TEST_INSTANCE", "SecureVisionOnPrem")
 
@@ -50,6 +52,15 @@ class InstanceLock:
         self._held = file
         return True
 
+    def take_within(self, patience: float) -> bool:
+        """is_running() holds the lock for a moment (status.cmd, stop.cmd), so one refusal proves nothing."""
+        deadline = time.monotonic() + patience
+        while not self.take():
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
+        return True
+
     def release(self) -> None:
         if isinstance(self._held, int):
             if sys.platform == "win32":
@@ -85,7 +96,7 @@ def read_status(folder: Path) -> dict[str, Any] | None:
 
 
 def clear_files(folder: Path) -> None:
-    for name in ("status.json", "stop.request"):
+    for name in ("status.json", "stop.request", CONFIG_FILE):
         (folder / name).unlink(missing_ok=True)
 
 
@@ -99,7 +110,7 @@ def stop_running(folder: Path, patience: float = 25) -> str:
         return "The service is not running."
     (folder / "stop.request").touch()
     if _ended(patience):
-        return "The service has stopped. All camera connections are closed."
+        return "The service has stopped. All camera connections and the public address are closed."
     status = read_status(folder)
     pid = status.get("pid") if status else None
     # The lock is still held, so this process still exists and the number belongs to it.
@@ -107,7 +118,8 @@ def stop_running(folder: Path, patience: float = 25) -> str:
         os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))  # on Windows SIGTERM also ends it at once
         if _ended(5):
             clear_files(folder)
-            return "The service did not answer, so it was ended. All camera connections are closed."
+            return ("The service did not answer, so it was ended. All camera connections and the public address "
+                    "are closed.")
     return "The service could not be stopped. It may belong to another Windows account."
 
 

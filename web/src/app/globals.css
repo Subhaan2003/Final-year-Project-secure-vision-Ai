@@ -69,6 +69,8 @@
   /* Over video (always dark), the same in both themes. */
   --color-on-video: var(--gray-0);
   --color-video-scrim: rgb(0 0 0 / 0.55);
+  /* Beside a picture that is not 16:9, e.g. of an upright phone. */
+  --color-video-bars: var(--night-950);
   /* Zone outlines drawn over video: the dark-theme status colours in both themes. */
   --color-on-video-danger: var(--red-400);
   --color-on-video-warning: var(--amber-400);

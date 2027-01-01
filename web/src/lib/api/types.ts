@@ -293,12 +293,14 @@ export interface StreamSession {
   /** Lifetime in seconds (5 minutes = 300). */
   expires_in: number;
   expires_at: string;
-  /** MediaMTX endpoint (WHEP for WebRTC); a mock gateway in mock mode. */
+  /** Where this camera's video is: the computer at home (https); a mock gateway in mock mode. */
   gateway_url: string;
-  protocol: "webrtc" | "mock";
+  protocol: "hls" | "mock";
+  /** Why there is no video; token and gateway_url are empty then. */
+  problem?: "machine_offline" | "no_video_address" | null;
 }
 
-/** What the gateway reports for a running stream (mock gateway contract). */
+/** What the gate on the computer at home reports for a camera. */
 export interface GatewayState {
-  state: "live" | "offline" | "error";
+  state: "starting" | "live" | "offline" | "error" | "refused";
 }

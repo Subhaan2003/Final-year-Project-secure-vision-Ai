@@ -11,6 +11,7 @@ from typing import Any
 from securevision_onprem.api import ApiProblem, BackendApi, Refused, TokenRejected
 from securevision_onprem.camera import CameraWorker, Waits, full_check
 from securevision_onprem.detection import DetectionRunner, Detector
+from securevision_onprem.live import LiveVideo
 from securevision_onprem.models import OK, Camera, Finding, Job
 
 log = logging.getLogger(__name__)
@@ -33,10 +34,12 @@ class Timing:
 
 
 class Service:
-    def __init__(self, api: BackendApi, detector: Detector | None = None, timing: Timing | None = None) -> None:
+    def __init__(self, api: BackendApi, detector: Detector | None = None, timing: Timing | None = None,
+                 live: LiveVideo | None = None) -> None:
         self._api = api
         self._timing = timing or Timing()
         self._detection = DetectionRunner(detector) if detector else None
+        self._live = live
         self._workers: dict[str, CameraWorker] = {}
         self._cameras: dict[str, Camera] = {}
         self._stopping_workers: list[CameraWorker] = []
@@ -54,6 +57,8 @@ class Service:
     def start(self) -> None:
         if self._detection:
             self._detection.start()
+        if self._live:
+            self._live.start(on_change=self._wake["status"].set, on_privacy=self._wake["cameras"].set)
         for name, seconds, work in (("cameras", self._timing.cameras, self.sync_cameras),
                                     ("jobs", self._timing.jobs, self._do_jobs),
                                     ("status", self._timing.status, self._report)):
@@ -67,6 +72,8 @@ class Service:
         self._stop.set()
         for event in self._wake.values():
             event.set()
+        if self._live:
+            self._live.stop()
         with self._lock:
             workers = [*self._workers.values(), *self._stopping_workers]
             self._workers.clear()
@@ -142,6 +149,11 @@ class Service:
                         worker.start()
                 self._cameras = wanted
                 self._stopping_workers = [w for w in self._stopping_workers if not w.join(0)]
+                self._update_live()
+
+    def _update_live(self) -> None:
+        if self._live:
+            self._live.update(self._workers)  # has no camera that is in privacy mode
 
     def _stop_worker(self, camera_id: str) -> None:
         worker = self._workers.pop(camera_id)
@@ -156,11 +168,12 @@ class Service:
             for camera_id in list(self._workers):
                 self._stop_worker(camera_id)
             self._cameras = {}
+            self._update_live()
 
     def _report(self) -> None:
         with self._lock:
             findings = {i: w.finding for i, w in self._workers.items() if w.finding is not None}
-        self._api.report(findings)
+        self._api.report(findings, self._live.address if self._live else None)
 
     # --- connection tests ------------------------------------------------------------------------
 
@@ -233,5 +246,6 @@ class Service:
                 seen = worker.last_video_at if worker else None
                 cameras.append({"name": camera.settings.name, "state": finding.detail if finding else "Connecting…",
                                 "last_video_at": seen.isoformat(timespec="seconds") if seen else None})
-            return {"backend": self._problem() or "Connected", "cameras": cameras,
+            live = (self._live.problem or "Ready") if self._live else "Off"
+            return {"backend": self._problem() or "Connected", "live_video": live, "cameras": cameras,
                     "written_at": datetime.now(UTC).isoformat(timespec="seconds")}

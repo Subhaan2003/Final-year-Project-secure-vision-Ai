@@ -62,16 +62,17 @@ set `NEXT_PUBLIC_API_MODE=live` in `.env.local` and restart `npm run dev`. In li
   `python -m app.cli outbox` in the backend folder (or in the real inbox when the backend
   uses `EMAIL_MODE=smtp`);
 - camera status comes from the [on-premises service](../onprem/README.md) or, without a real camera, from the
-  simulator (`python scripts/onprem_simulator.py` in the backend folder), and live view shows a demo picture
-  (tagged "Demo video") until MediaMTX is set up;
+  simulator (`python scripts/onprem_simulator.py` in the backend folder), and live
+  view plays the real video from the computer at home (HLS, with `hls.js`), or says why there is none;
 - events and their snapshots come from the backend; until the AI exists, send test events with
   `python scripts/onprem_simulator.py --send-events <camera-id>` (they are tagged "Simulated");
 - incidents and notifications come from the backend too. Notifications are in-app only: the menu
   shows how many are unread and looks for new ones every 30 seconds;
-- zones are drawn on an empty, labelled area, because there is no camera picture yet;
+- zones are drawn on a real picture of the camera, straight from the computer at home. Without one there is an
+  empty, labelled area with the reason;
 - the dashboard, analytics, evidence retention and system health are calculated by the backend.
   Days follow the browser's time zone. Where simulated events are counted, the page says how many;
-- no page uses demo data, except the demo picture in the live view.
+- no page uses demo data.
 
 The mock is a development stand-in. A feature is only done when the FastAPI backend
 implements the same contract.
@@ -155,8 +156,8 @@ Mock-only behaviour to know about:
 - **Emails** (password reset, set-password links) are captured at `/dev/mailbox`.
 - **Camera simulation** on `/dev/mailbox`: make a camera offline, give it a wrong password,
   or interrupt its live stream for 6 seconds to see status changes and reconnection.
-- **Live video**: there is no MediaMTX yet, so feeds show a moving grey demo picture with a
-  small "Demo video" tag, through the same player that will play WebRTC.
+- **Live video**: feeds show a moving grey demo picture with a small "Demo video" tag, in the same player
+  that plays the real video in live mode.
 - **Camera connection test (CM-03)**: the mock imitates the on-premises machine and answers
   after about 2 seconds. A host containing `unreachable` or ending in `.invalid` times out,
   the camera password `wrong` is rejected, and anything else connects. These results are

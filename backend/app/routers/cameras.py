@@ -6,16 +6,15 @@ Credentials are write-only: accepted here, stored encrypted, never returned.
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import delete, select
 
 from app import clock
 from app.audit import add_audit
-from app.auth import Db, HomeownerUser
+from app.auth import CurrentCaller, Db, HomeownerUser
 from app.cameras import (
     check_duplicate,
     credentials_of,
-    current_status,
     own_camera,
     own_property,
     parse_id,
@@ -23,11 +22,12 @@ from app.cameras import (
     set_credentials,
     to_ai_settings,
     to_camera,
+    viewing_machine,
 )
 from app.config import get_settings
-from app.crypto import encrypt_camera_secret, hash_token, new_token
+from app.crypto import encrypt_camera_secret, hash_token, new_stream_token
 from app.errors import ApiError, validation_error
-from app.models import AiSettings, Camera, CameraJob, EvidenceFile, Profile, Property, StreamToken
+from app.models import AiSettings, Camera, CameraJob, EvidenceFile, Property, StreamToken
 from app.schemas import (
     AiFeatures,
     AiSettingsOut,
@@ -36,7 +36,6 @@ from app.schemas import (
     CameraOut,
     ConnectionChangeRequest,
     CreateCameraRequest,
-    GatewayState,
     PrivacyRequest,
     StreamSession,
     UpdateCameraRequest,
@@ -198,49 +197,26 @@ def set_privacy(owner: HomeownerUser, db: Db, camera_id: str, body: PrivacyReque
 
 
 # ---------------------------------------------------------------------------
-# Live view (LM-01, LM-04). Video is a TEST PATTERN until MediaMTX is set up.
+# Live view (LM-01, LM-04). The video goes straight from the on-premises machine to the browser. The
+# machine asks POST /machine/stream-access about every token.
 # ---------------------------------------------------------------------------
 
 
 @router.post("/cameras/{camera_id}/stream-session", response_model=StreamSession)
-def stream_session(owner: HomeownerUser, db: Db, request: Request, camera_id: str) -> StreamSession:
+def stream_session(caller: CurrentCaller, owner: HomeownerUser, db: Db, camera_id: str) -> StreamSession:
     camera = own_camera(db, owner, camera_id)
     if camera.privacy_mode:
         raise ApiError(409, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.")
     now = clock.now()
+    machine, problem = viewing_machine(db, camera.property_id)
+    if machine is None:
+        return StreamSession(token="", expires_in=0, expires_at=clock.iso(now) or "", gateway_url="", problem=problem)
     db.execute(delete(StreamToken).where(StreamToken.expires_at <= now))
-    token = new_token()
+    token = new_stream_token(str(camera.id), machine.token_hash)
     expires_at = now + STREAM_TOKEN_TTL
-    db.add(StreamToken(token_hash=hash_token(token), camera_id=camera.id, user_id=owner.id, expires_at=expires_at))
+    db.add(StreamToken(token_hash=hash_token(token), camera_id=camera.id, user_id=owner.id,
+                       session_id=caller.session.id, expires_at=expires_at))
     db.commit()
-    # A path, not a full URL: the web app reaches it through its own API address
-    # (on Vercel, the /api rewrite), so the browser never needs the backend's address.
-    gateway = str(request.app.url_path_for("test_pattern_gateway", camera_id=str(camera.id))).removesuffix("/session")
     return StreamSession(token=token, expires_in=int(STREAM_TOKEN_TTL.total_seconds()),
-                         expires_at=clock.iso(expires_at) or "", gateway_url=gateway, protocol="mock")
-
-
-def _stream_denied() -> ApiError:
-    return ApiError(401, "STREAM_TOKEN_INVALID", "This live-view link is not valid or has expired.")
-
-
-@router.get("/gateway/test-pattern/{camera_id}/session", response_model=GatewayState,
-            name="test_pattern_gateway")
-def test_pattern_gateway(request: Request, db: Db, camera_id: str) -> GatewayState:
-    """Stand-in for MediaMTX: checks the stream token like the real gateway will, then
-    reports the feed state. The browser draws a test pattern (no real video yet)."""
-    header = request.headers.get("Authorization", "")
-    token = header[7:] if header.startswith("Bearer ") else ""
-    grant = db.get(StreamToken, hash_token(token)) if token else None
-    # A token opens only the one camera it was issued for, and only for 5 minutes.
-    if grant is None or str(grant.camera_id) != camera_id or grant.expires_at <= clock.now():
-        raise _stream_denied()
-    camera = db.get(Camera, grant.camera_id)
-    viewer = db.get(Profile, grant.user_id)
-    # Property check: the camera must still belong to the viewer, who must still be active.
-    if camera is None or viewer is None or viewer.status != "active" or camera.property.owner_id != viewer.id:
-        raise _stream_denied()
-    if camera.privacy_mode:
-        raise ApiError(403, "PRIVACY_MODE", "Privacy mode is on for this camera, so live view is off.")
-    state = {"online": "live", "offline": "offline", "error": "error"}[current_status(camera)[0]]
-    return GatewayState(state=state)
+                         expires_at=clock.iso(expires_at) or "",
+                         gateway_url=f"{machine.viewing_url}/cameras/{camera.id}")

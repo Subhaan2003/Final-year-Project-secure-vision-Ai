@@ -28,6 +28,7 @@ from app.cameras import (
     parse_id,
     result_message,
     set_credentials,
+    stream_access,
 )
 from app.config import get_settings
 from app.crypto import decrypt_camera_secret, hash_token
@@ -47,6 +48,8 @@ from app.schemas import (
     MachineZone,
     StatusReportRequest,
     StatusReportResponse,
+    StreamAccess,
+    StreamAccessRequest,
     UploadUrlRequest,
     UploadUrlResponse,
 )
@@ -103,7 +106,7 @@ def machine_cameras(machine: Machine, db: Db) -> MachineCameraList:
             zones=zones.get(c.id, []),
         ))
     db.commit()
-    return MachineCameraList(items=items)
+    return MachineCameraList(items=items, web_origin=get_settings().web_origin)
 
 
 @router.post("/status", response_model=StatusReportResponse)
@@ -124,6 +127,7 @@ def report_status(machine: Machine, db: Db, body: StatusReportRequest) -> Status
             note_report(camera)  # the machine is there; it just may not look at this camera
     if body.software_version is not None:
         machine.software_version = body.software_version
+    machine.viewing_url = body.viewing_url  # also when it is left out: then there is no video now
     db.commit()
     return StatusReportResponse(updated=updated, ignored=len(body.cameras) - updated)
 
@@ -179,6 +183,18 @@ def job_result(machine: Machine, db: Db, job_id: str, body: JobResultRequest) ->
         apply_health(camera, body.health, body.unsupported_codec)
     finish_job(job, "success" if ok else "failed", result_message(body.health, body.unsupported_codec))
     db.commit()
+
+
+@router.post("/stream-access", response_model=StreamAccess)
+def check_stream_access(machine: Machine, db: Db, body: StreamAccessRequest) -> StreamAccess:
+    """LM-04: the machine asks this before it sends video or a picture, and again every few seconds."""
+    key = parse_id(body.camera_id)
+    camera = db.get(Camera, key) if key else None
+    if camera is not None and camera.property_id != machine.property_id:
+        camera = None
+    access = stream_access(db, body.token, camera)
+    db.commit()
+    return access
 
 
 @router.post("/evidence/upload-url", response_model=UploadUrlResponse)

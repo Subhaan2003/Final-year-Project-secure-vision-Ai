@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, MousePointer2, PenLine, Plus, Trash2, Undo2 } from "lucide-react";
+import { Camera as CameraIcon, Check, MousePointer2, PenLine, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,12 @@ import { config } from "@/lib/config";
 import { apiFieldErrors, errorMessage } from "@/lib/format";
 import { ZONE_KIND_HELP, ZONE_KIND_LABEL } from "./common";
 import { camerasQuery, zonesQuery } from "./queries";
-import { CameraScene, H, W, ZONE_STYLE, ZoneShape, ZoneShapes } from "./scene";
+import { areaFor, CameraScene, WIDE, ZONE_STYLE, ZoneShape, ZoneShapes } from "./scene";
+import { useCameraPicture } from "./use-camera-picture";
 
-// Live mode has no camera pictures yet (they come with the streaming gateway), so zones are drawn on
-// a plain labelled area and the live tab, which could only show a demo picture, is hidden.
-const HAS_PICTURES = config.apiMode === "mock";
+// Mock mode draws a scene. Live mode asks the computer at home for a real picture, and without one it shows
+// a plain labelled area: never a demo picture.
+const DRAWN_SCENE = config.apiMode === "mock";
 
 const KINDS = Object.keys(ZONE_KIND_LABEL) as ZoneKind[];
 const DIRECTION_LABEL: Record<LineDirection, string> = { in: "In only", out: "Out only", both: "Both directions" };
@@ -53,14 +54,18 @@ export function ruleSummary(z: Pick<Zone, "kind" | "direction">): string {
   }
 }
 
-/** The drawing area while there is no camera picture: a plain grid that says so. */
-function NoPicture() {
+/** The drawing area while there is no camera picture: a plain grid that says so, and why. */
+function NoPicture({ loading, why }: { loading: boolean; why?: string }) {
   return (
     <div className="absolute inset-0 bg-[#56626e] bg-[linear-gradient(rgb(255_255_255/0.08)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.08)_1px,transparent_1px)] bg-[size:10%_10%] p-4 text-on-video">
-      <p className="text-sm font-medium">No camera picture yet</p>
-      <p className="mt-1 max-w-sm text-xs">
-        This empty area stands for the full camera image. Draw where the zone would be in the camera&apos;s view.
+      <p className="text-sm font-medium" role="status">
+        {loading ? "Getting a picture from the camera…" : "No camera picture"}
       </p>
+      {!loading && (
+        <p className="mt-1 max-w-sm text-xs">
+          {why} This empty area stands for the full camera image: draw where the zone would be in the camera&apos;s view.
+        </p>
+      )}
     </div>
   );
 }
@@ -74,6 +79,10 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Zone | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const picture = useCameraPicture(camera.id, !DRAWN_SCENE);
+  // The drawing area has the shape of the real picture, so a zone is exactly where it was drawn.
+  const shape = picture.data;
+  const area = shape ? areaFor(shape.width, shape.height) : WIDE;
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["zones"] });
   const save = useMutation({
@@ -126,7 +135,7 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
     if (!p) return;
     // Clicking the first point closes an area.
     const first = draft.points[0];
-    if (!isLine(draft.kind) && first && draft.points.length >= 3 && Math.hypot((p[0] - first[0]) * W, (p[1] - first[1]) * H) < 30) {
+    if (!isLine(draft.kind) && first && draft.points.length >= 3 && Math.hypot((p[0] - first[0]) * area.w, (p[1] - first[1]) * area.h) < 30) {
       setDrawing(false);
       return;
     }
@@ -221,6 +230,12 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
                 Redraw shape
               </Button>
             )}
+            {!DRAWN_SCENE && (
+              <Button variant="secondary" loading={picture.isFetching} onClick={() => void picture.refetch()}>
+                <CameraIcon className="size-4" aria-hidden="true" />
+                New picture
+              </Button>
+            )}
             <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-text-muted">
               {drawing ? <PenLine className="size-3.5" aria-hidden="true" /> : <MousePointer2 className="size-3.5" aria-hidden="true" />}
               {drawing ? "Drawing" : "Select"}
@@ -229,17 +244,22 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
           <div
             tabIndex={0}
             onKeyDown={onKey}
-            aria-label={`${HAS_PICTURES ? "Snapshot of" : "Drawing area for"} ${camera.name}. ${hint}`}
-            className={`relative aspect-video overflow-hidden rounded-[var(--radius-button)] bg-surface-sunken ${drawing ? "cursor-crosshair" : ""}`}
+            aria-label={`${DRAWN_SCENE || shape ? "Snapshot of" : "Drawing area for"} ${camera.name}. ${hint}`}
+            className={`relative mx-auto max-w-full overflow-hidden rounded-[var(--radius-button)] bg-surface-sunken ${drawing ? "cursor-crosshair" : ""}`}
+            // An upright picture is as high as most of the window, not as wide as the page.
+            style={{ aspectRatio: `${area.w} / ${area.h}`, width: area.h > area.w ? `${(75 * area.w) / area.h}vh` : "100%" }}
           >
-            {HAS_PICTURES ? (
+            {DRAWN_SCENE ? (
               <CameraScene cameraId={camera.id} stamp={camera.name} title={`Snapshot of ${camera.name} (generated placeholder)`} />
+            ) : shape ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a picture inside this browser, nothing to optimise
+              <img src={shape.url} alt={`Snapshot of ${camera.name}`} draggable={false} className="absolute inset-0 size-full" />
             ) : (
-              <NoPicture />
+              <NoPicture loading={picture.isPending} why={picture.error?.message} />
             )}
             <svg
               ref={svgRef}
-              viewBox={`0 0 ${W} ${H}`}
+              viewBox={`0 0 ${area.w} ${area.h}`}
               className="absolute inset-0 size-full touch-none"
               onPointerUp={onCanvasClick}
               onPointerMove={onPointerMove}
@@ -254,26 +274,26 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
                     start(z);
                   }}
                 >
-                  <ZoneShape zone={z} />
+                  <ZoneShape zone={z} area={area} />
                 </g>
               ))}
               {draft && draft.points.length > 0 && (
                 <>
                   {drawing && !isLine(draft.kind) ? (
                     <polyline
-                      points={draft.points.map(([x, y]) => `${x * W},${y * H}`).join(" ")}
+                      points={draft.points.map(([x, y]) => `${x * area.w},${y * area.h}`).join(" ")}
                       fill="none"
                       strokeWidth="6"
                       style={{ stroke: ZONE_STYLE[draft.kind].color }}
                     />
                   ) : (
-                    <ZoneShape zone={{ ...draft, name: draft.name || "New zone" }} selected showLabel={!drawing} />
+                    <ZoneShape zone={{ ...draft, name: draft.name || "New zone" }} selected showLabel={!drawing} area={area} />
                   )}
                   {draft.points.map(([x, y], i) => (
                     <circle
                       key={i}
-                      cx={x * W}
-                      cy={y * H}
+                      cx={x * area.w}
+                      cy={y * area.h}
                       r={i === 0 && drawing ? 18 : 14}
                       tabIndex={drawing ? -1 : 0}
                       role={drawing ? undefined : "button"}
@@ -294,6 +314,9 @@ function ZoneEditor({ camera, zones }: { camera: Camera; zones: Zone[] }) {
             </svg>
           </div>
           <p className="mt-3 text-xs text-text-muted">{hint}</p>
+          {shape && picture.isError && !picture.isFetching && (
+            <p role="status" className="mt-1 text-xs text-text-muted">No new picture: {picture.error.message}</p>
+          )}
         </Card>
 
         <Card>
@@ -413,12 +436,26 @@ function LiveWithZones({ camera, zones }: { camera: Camera; zones: Zone[] }) {
         <Switch label="Show zones on the live view" description="Only on this screen. Recording is not affected." checked={show} onChange={setShow} />
       </div>
       <div className="relative mt-2 max-w-4xl">
-        <LivePlayer key={camera.id} cameraId={camera.id} name={camera.name} location={camera.location_label} privacy={camera.privacy_mode} />
-        {show && (
-          <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="pointer-events-none absolute inset-x-px top-px aspect-video w-[calc(100%-2px)]">
-            <ZoneShapes zones={zones} />
-          </svg>
-        )}
+        <LivePlayer
+          key={camera.id}
+          cameraId={camera.id}
+          name={camera.name}
+          location={camera.location_label}
+          privacy={camera.privacy_mode}
+          reason={camera.error_reason}
+          unsupportedCodec={camera.unsupported_codec}
+          drawOver={(size) => {
+            // The same shape and the same centring as the video, so the zones stay on the picture.
+            const area = areaFor(size.width, size.height);
+            return (
+              show && (
+                <svg viewBox={`0 0 ${area.w} ${area.h}`} aria-hidden="true" data-testid="zone-overlay" className="pointer-events-none absolute inset-0 size-full">
+                  <ZoneShapes zones={zones} area={area} />
+                </svg>
+              )
+            );
+          }}
+        />
       </div>
       <ul className="mt-4 flex flex-wrap gap-4 text-xs text-text-muted" aria-label="Zone colours">
         {KINDS.map((k) => (
@@ -463,17 +500,15 @@ export function ZonesScreen() {
                 </option>
               ))}
             </SelectField>
-            {HAS_PICTURES && (
-              <PillTabs<View>
-                label="View"
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "edit", label: "Edit on snapshot" },
-                  { value: "live", label: "Live view with zones" },
-                ]}
-              />
-            )}
+            <PillTabs<View>
+              label="View"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "edit", label: "Edit on snapshot" },
+                { value: "live", label: "Live view with zones" },
+              ]}
+            />
           </div>
           {zones.isPending && <SkeletonRows rows={2} />}
           {zones.isError && <Alert tone="error">{errorMessage(zones.error)}</Alert>}

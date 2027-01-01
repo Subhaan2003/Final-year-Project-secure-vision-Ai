@@ -62,6 +62,7 @@ Rules:
 | `--color-focus-ring` | `#0F766E` | `#2DD4BF` | Keyboard focus outline (2px) |
 | `--color-on-video` | `#FFFFFF` | `#FFFFFF` | Text and icons on top of video (same in both themes) |
 | `--color-video-scrim` | `rgba(0,0,0,0.55)` | `rgba(0,0,0,0.55)` | Dark gradient behind text on video |
+| `--color-video-bars` | `#08090A` | `#08090A` | Beside a playing picture that is not 16:9 (e.g. an upright phone) |
 
 ### 2.2 Status colours (same meaning everywhere)
 
@@ -199,7 +200,8 @@ Never use colour alone: always add a word (e.g. "Online", "Offline").
 
 ### No developer text on screens
 - No mock-mode banner and no links to developer tools on normal pages.
-- Demo video (until MediaMTX exists): one small "Demo video" pill at the top-right of the
+- Live video always shows the whole picture in its own shape; the tile stays 16:9.
+- Demo video (mock mode only): one small "Demo video" pill at the top-right of the
   tile, `--color-on-video` text on `--color-video-scrim`. No text drawn over the video.
 
 ---

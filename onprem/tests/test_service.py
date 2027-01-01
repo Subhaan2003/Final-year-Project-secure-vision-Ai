@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
+from securevision_onprem import VERSION
 from securevision_onprem import camera as camera_module
 from securevision_onprem.camera import CameraWorker, Waits
 from securevision_onprem.detection import Picture
@@ -40,7 +41,7 @@ def test_broken_cameras_do_not_stop_the_others(cameras: CameraServer, backend: F
         assert report["h265"]["unsupported_codec"] == "H.265"
         assert [i for i, c in report.items() if "unsupported_codec" in c] == ["h265"]
         time.sleep(0.5)
-    assert backend.reports[-1]["software_version"] == "onprem-0.1.0"
+    assert backend.reports[-1]["software_version"] == VERSION
     assert {c["name"]: c["state"] for c in service.summary()["cameras"]}["good"] == "Receiving video"
 
 

@@ -1,6 +1,7 @@
 """setup, run, stop and status as real programs, and a search for secrets in everything they write."""
 
 import base64
+import json
 import os
 import signal
 import subprocess
@@ -11,23 +12,37 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import quote
 
+import httpx
 import pytest
 
 from securevision_onprem import instance, settings
 from securevision_onprem.__main__ import cmd_setup
 from securevision_onprem.api import check_address
-from tests.conftest import PASSWORD, TOKEN, USER, CameraServer, FakeBackend, free_port, wait_for
+from tests.conftest import (
+    PASSWORD,
+    TOKEN,
+    USER,
+    CameraServer,
+    FakeBackend,
+    FakeTailscale,
+    free_port,
+    programs,
+    wait_for,
+)
+
+GATE = "11111111-1111-4111-8111-111111111111"
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class Program:
-    def __init__(self, folder: Path, port: int) -> None:
-        self.folder = folder / "data"
+    def __init__(self, folder: Path, port: int, tailscale: FakeTailscale) -> None:
+        self.folder, self.tailscale = folder / "data", tailscale
         # Its own lock name and folder: a real service on this computer is never touched.
         self.env = os.environ | {"ONPREM_DATA_DIR": str(self.folder), "MACHINE_TOKEN": TOKEN,
                                  "ONPREM_TEST_INSTANCE": f"onprem-test-{uuid.uuid4().hex}",
-                                 "ONPREM_API_URL": f"http://127.0.0.1:{port}"}
+                                 "ONPREM_API_URL": f"http://127.0.0.1:{port}",
+                                 "ONPREM_TEST_TAILSCALE": json.dumps(tailscale.command)}
         self.output = folder / "output.txt"
         self.started: list[subprocess.Popen[bytes]] = []
 
@@ -38,6 +53,11 @@ class Program:
         self.started.append(process)
         return process
 
+    def helpers(self) -> dict[int, str]:
+        """MediaMTX and Tailscale, as far as this copy of the service started them."""
+        return programs(str(self.folder / "mediamtx.json")) | {
+            pid: line for pid, line in programs(str(self.tailscale.folder)).items() if "--https=443" in line}
+
     def __call__(self, command: str, **extra: str) -> tuple[int, str]:
         done = subprocess.run([sys.executable, "-m", "securevision_onprem", command], cwd=ROOT, env=self.env | extra,
                               capture_output=True, encoding="utf-8", timeout=60, stdin=subprocess.DEVNULL)
@@ -45,8 +65,8 @@ class Program:
 
 
 @pytest.fixture
-def program(tmp_path: Path, backend: FakeBackend) -> Iterator[Program]:
-    p = Program(tmp_path, backend.port)
+def program(tmp_path: Path, backend: FakeBackend, tailscale: FakeTailscale) -> Iterator[Program]:
+    p = Program(tmp_path, backend.port, tailscale)
     yield p
     for process in p.started:
         if process.poll() is None:
@@ -57,7 +77,7 @@ def program(tmp_path: Path, backend: FakeBackend) -> Iterator[Program]:
 
 def test_start_one_copy_status_stop_and_no_secrets(own_cameras: CameraServer, backend: FakeBackend, program: Program) -> None:
     own_cameras.start("small", "h265")
-    backend.add("Front gate", own_cameras.connection("small"))
+    backend.add("Front gate", own_cameras.connection("small"), camera_id=GATE)
     backend.add("Wrong password", own_cameras.connection("small", "Wr0ng-Secret"))
     backend.add("New camera", own_cameras.connection("h265"))
     backend.add("Nothing there", own_cameras.connection("nothing-here"))
@@ -66,7 +86,7 @@ def test_start_one_copy_status_stop_and_no_secrets(own_cameras: CameraServer, ba
 
     first = program.start()
     wait_for(lambda: len(backend.last()) == 4)
-    backend.add_job("j", "Front gate", own_cameras.connection("small", "Wr0ng-Secret"), "connection_change")
+    backend.add_job("j", GATE, own_cameras.connection("small", "Wr0ng-Secret"), "connection_change")
     wait_for(lambda: backend.result("j"))
 
     code, text = program("run")  # a second copy
@@ -81,19 +101,34 @@ def test_start_one_copy_status_stop_and_no_secrets(own_cameras: CameraServer, ba
     assert "New camera: The camera sends H.265." in text
     assert own_cameras.viewers() == 1
 
+    # Somebody watches, so MediaMTX and Tailscale are busy too.
+    gate = wait_for(program.tailscale.public, what="public address")
+    watching, guess = backend.watch(GATE), "b" * 43 + "." + "c" * 32
+    def ask(what: str, token: str) -> httpx.Response:
+        return httpx.get(f"{gate}/cameras/{GATE}/{what}", headers={"Authorization": f"Bearer {token}"})
+    wait_for(lambda: ask("session", watching).text == '{"state": "live"}')
+    assert ask("video.m3u8", watching).is_success and ask("picture.jpg", watching).is_success
+    assert ask("session", guess).status_code == 401
+    assert own_cameras.viewers() == 2
+    running = program.helpers()
+    assert sum("mediamtx" in line.lower().split("mediamtx.json")[0] for line in running.values()) == 1
+    text += status() + "".join(running.values()) + (program.folder / "mediamtx.json").read_text(encoding="utf-8")
+    assert "Live video: The public address does not answer yet." in text  # its name exists only in this test
+
     started = time.monotonic()
-    assert program("stop") == (0, "The service has stopped. All camera connections are closed.\n")
+    assert program("stop") == (0, "The service has stopped. All camera connections and the public address are closed.\n")
     assert time.monotonic() - started < 15
     assert first.wait(5) == 0
     wait_for(lambda: own_cameras.viewers() == 0, seconds=2)
     assert program("status")[0] == 1
+    assert program.helpers() == {} and program.tailscale.public() is None
 
     written = program.output.read_text(encoding="utf-8", errors="replace") + text
     files = [f for f in program.folder.rglob("*") if f.is_file()]
     assert [f.name for f in files] == ["onprem.log"]  # status.json and stop.request are gone
     written += files[0].read_text(encoding="utf-8")
     assert "Front gate: Receiving video" in written  # we really looked at the log
-    for secret in (TOKEN, PASSWORD, "Wr0ng-Secret"):
+    for secret in (TOKEN, PASSWORD, "Wr0ng-Secret", watching, guess):
         for form in (secret, quote(secret, safe=""), quote(secret), base64.b64encode(secret.encode()).decode()):
             assert form not in written
     assert "rtsp://" not in written and str(own_cameras.port) not in written
@@ -111,12 +146,22 @@ def service_pid(program: Program) -> int:
     return int((program.folder / "status.json").read_text(encoding="utf-8").split('"pid": ')[1].split(",")[0])
 
 
-def test_a_crash_releases_the_lock(program: Program) -> None:
+def test_a_crash_releases_the_lock_and_leaves_nothing_behind(own_cameras: CameraServer, backend: FakeBackend,
+                                                             program: Program) -> None:
+    own_cameras.start("small")
+    backend.add("Front gate", own_cameras.connection("small"), camera_id=GATE)
     program.start()
+    wait_for(program.tailscale.public)
+    before = program.helpers()
+    assert len(before) >= 2
     os.kill(service_pid(program), getattr(signal, "SIGKILL", signal.SIGTERM))
     wait_for(lambda: program("status")[0] == 1)
+    wait_for(lambda: program.helpers() == {}, seconds=5, what="MediaMTX and Tailscale ended too")
+    assert program.tailscale.public() is None
+    wait_for(lambda: own_cameras.viewers() == 0, seconds=2)
     program.start()
-    wait_for(lambda: program("status")[0] == 0)
+    wait_for(lambda: len(program.helpers()) == len(before), what="MediaMTX and Tailscale run again")
+    assert program.tailscale.public() and program("status")[0] == 0
 
 
 def freeze(pid: int) -> None:
@@ -131,11 +176,13 @@ def freeze(pid: int) -> None:
 
 def test_stop_ends_a_frozen_service(program: Program, monkeypatch: pytest.MonkeyPatch) -> None:
     process = program.start()
+    wait_for(program.tailscale.public)
     freeze(service_pid(program))
     monkeypatch.setattr(instance, "NAME", program.env["ONPREM_TEST_INSTANCE"])
     assert "so it was ended" in instance.stop_running(program.folder, patience=1)
     process.wait(5)
     assert list(program.folder.glob("*.json")) == []
+    wait_for(lambda: program.helpers() == {} and program.tailscale.public() is None, seconds=8)
     program.start()
     wait_for(lambda: program("status")[0] == 0)
 
@@ -179,6 +226,10 @@ def test_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.C
     monkeypatch.delenv("MACHINE_TOKEN", raising=False)
     monkeypatch.delenv("ONPREM_API_URL", raising=False)
     assert settings.load() == (f"{address}/api/v1", TOKEN)
+    # Again, with Enter: the saved values stay. But the saved token never goes to another address.
+    code, text = setup("", "")
+    assert code == 0 and "Press Enter to keep" in text and settings.load() == (f"{address}/api/v1", TOKEN)
+    assert "not a machine token" in setup("https://api.example.com", "")[1]
     lock = instance.InstanceLock()
     assert lock.take() and "Run stop.cmd first" in setup(address, TOKEN)[1]
     lock.release()

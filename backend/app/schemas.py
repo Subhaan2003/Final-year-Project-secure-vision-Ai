@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal, get_args
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
+from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
 
 # ---------------------------------------------------------------------------
 # Field rules (same messages as the web forms)
@@ -819,15 +819,17 @@ class CleanupResponse(BaseModel):
 
 
 class StreamSession(BaseModel):
+    """`gateway_url` is at the on-premises machine, never the camera's own address. With a `problem`
+    there is no video now, and the token and the address are empty."""
+
     token: str
     expires_in: int
     expires_at: str
     gateway_url: str
-    protocol: Literal["webrtc", "mock"]
-
-
-class GatewayState(BaseModel):
-    state: Literal["live", "offline", "error"]
+    protocol: Literal["hls"] = "hls"
+    # machine_offline: no machine of this property reported in the last 2 minutes.
+    # no_video_address: a machine reports, but not where its video is.
+    problem: Literal["machine_offline", "no_video_address"] | None = None
 
 
 class Health(BaseModel):
@@ -868,6 +870,8 @@ class MachineCamera(BaseModel):
 
 class MachineCameraList(BaseModel):
     items: list[MachineCamera]
+    # The only website that may play live video (the machine allows no other origin).
+    web_origin: str
 
 
 class MachineJob(BaseModel):
@@ -894,15 +898,41 @@ class StatusReport(BaseModel):
     unsupported_codec: VideoCodec | None = None
 
 
+def video_address(value: str) -> str:
+    """Only `https://name` with a real host name: no IP address, login, path or query."""
+    if len(value) <= 200 and re.fullmatch(
+            r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[1-9][0-9]{1,4})?", value):
+        return value
+    raise ValueError("Send an https address with a host name only, e.g. https://home.example.ts.net.")
+
+
 class StatusReportRequest(BaseModel):
     cameras: list[StatusReport]
     # Shown to Administrators on System health.
     software_version: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$")] | None = None
+    # Where browsers can get live video from this machine. Left out: nowhere at the moment.
+    viewing_url: Annotated[str, AfterValidator(video_address)] | None = None
 
 
 class StatusReportResponse(BaseModel):
     updated: int
     ignored: int
+
+
+class StreamAccessRequest(Strict):
+    token: Annotated[str, Field(max_length=200)]
+    camera_id: str
+
+
+class StreamAccess(BaseModel):
+    """May this live-view token open this camera right now?"""
+
+    allowed: bool
+    reason: Literal["invalid", "privacy"] | None = None
+    # Seconds, not a time: the clock of the machine may be wrong.
+    expires_in: int = 0
+    # The same for all tokens of one signed-in browser or phone, to count viewers.
+    viewer: str | None = None
 
 
 class UploadUrlRequest(BaseModel):

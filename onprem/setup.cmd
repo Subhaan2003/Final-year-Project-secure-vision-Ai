@@ -16,6 +16,8 @@ exit /b 1
 
 :install
 %UV% sync --locked --inexact --no-dev --python 3.12 || goto failed
+rem The streaming gateway for live video. Everything else also works without it.
+".venv\Scripts\python.exe" -m securevision_onprem.get_mediamtx || echo Live video will not work. Run setup.cmd again later.
 echo.
 ".venv\Scripts\python.exe" -m securevision_onprem setup
 set "RESULT=%errorlevel%"

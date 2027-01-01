@@ -1,6 +1,7 @@
 """Tokens and encryption helpers. Keys come from settings and are never logged."""
 
 import hashlib
+import hmac
 import secrets
 from functools import lru_cache
 
@@ -17,6 +18,14 @@ def new_token() -> str:
 def hash_token(token: str) -> str:
     """Tokens are stored only as their SHA-256 hash, so a database leak does not leak them."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_stream_token(camera_id: str, machine_token_hash: str) -> str:
+    """A live-view token, `<random>.<signature>`. The machine at home can check the signature by itself, so
+    made-up tokens, and tokens of another camera, never reach this API."""
+    value = new_token()
+    signature = hmac.new(machine_token_hash.encode(), f"live:{camera_id}:{value}".encode(), hashlib.sha256)
+    return f"{value}.{signature.hexdigest()[:32]}"
 
 
 def _fernet(key: str, name: str) -> Fernet:

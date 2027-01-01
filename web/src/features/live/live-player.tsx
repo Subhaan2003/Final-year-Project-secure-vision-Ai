@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleX, ExternalLink, EyeOff, Lock, Maximize, Minimize, VideoOff } from "lucide-react";
+import { CircleX, ExternalLink, EyeOff, HousePlug, Lock, Maximize, Minimize, MonitorX, Settings, Users, VideoOff } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/spinner";
@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { errorReasonText, unsupportedCodecText } from "@/features/cameras/camera-parts";
 import type { CameraErrorReason } from "@/lib/api/types";
 import type { FeedState } from "./stream-sources";
-import { useLiveStream } from "./use-live-stream";
+import { useLiveStream, type PictureSize } from "./use-live-stream";
 
 const overlays: Partial<Record<FeedState, { icon: ReactNode; title: string; text: string }>> = {
   offline: {
@@ -31,6 +31,36 @@ const overlays: Partial<Record<FeedState, { icon: ReactNode; title: string; text
     title: "Not allowed",
     text: "You cannot open this feed.",
   },
+  home_unreachable: {
+    icon: <HousePlug className="size-7 text-neutral" aria-hidden="true" />,
+    title: "The computer at home cannot be reached",
+    text: "Check that it is on, connected to the internet, and that the camera service runs. If your browser asks for access to the local network, allow it.",
+  },
+  not_set_up: {
+    icon: <Settings className="size-7 text-neutral" aria-hidden="true" />,
+    title: "Live video is not ready",
+    text: "The computer at home does not offer live video at the moment. The status of its camera service says what is missing.",
+  },
+  too_many_viewers: {
+    icon: <Users className="size-7 text-warning" aria-hidden="true" />,
+    title: "Too many viewers",
+    text: "The computer at home already sends video to as many people as it can. This one starts by itself when someone stops watching.",
+  },
+  too_many_cameras: {
+    icon: <Users className="size-7 text-warning" aria-hidden="true" />,
+    title: "Too many cameras at once",
+    text: "The computer at home already plays as many cameras as it can. This one starts by itself when another one is closed.",
+  },
+  refused: {
+    icon: <CircleX className="size-7 text-danger" aria-hidden="true" />,
+    title: "The camera sends no live video",
+    text: "It answers, but does not allow another connection. Close other apps that use this camera. We keep trying.",
+  },
+  unsupported: {
+    icon: <MonitorX className="size-7 text-danger" aria-hidden="true" />,
+    title: "This browser cannot play the video",
+    text: "Use a current version of Chrome, Edge, Firefox or Safari.",
+  },
 };
 
 const badgeFor: Partial<Record<FeedState, ReactNode>> = {
@@ -39,6 +69,7 @@ const badgeFor: Partial<Record<FeedState, ReactNode>> = {
   offline: <StatusBadge kind="offline" />,
   error: <StatusBadge kind="error" />,
   privacy: <StatusBadge kind="privacy" />,
+  refused: <StatusBadge kind="error" />,
 };
 
 /** Ticking clock for the tile overlay (Geist Mono). */
@@ -58,11 +89,14 @@ function LiveClock() {
   );
 }
 
+/** The demo picture of mock mode is 16:9. */
+const DEMO_SIZE: PictureSize = { width: 16, height: 9 };
+
 const iconButton = "rounded-[var(--radius-button)] p-1.5 text-current hover:bg-current/15";
 
 /**
- * One camera feed (DESIGN.md video tile). Plays the gateway stream in a
- * <video>; until MediaMTX is set up the same element shows a local demo picture.
+ * One camera feed (DESIGN.md video tile). Plays the real video from the computer at home; in mock mode the
+ * same element shows a local demo picture. The whole picture is always visible, also of an upright camera.
  */
 export function LivePlayer({
   cameraId,
@@ -71,6 +105,7 @@ export function LivePlayer({
   privacy = false,
   reason,
   unsupportedCodec,
+  drawOver,
 }: {
   cameraId: string;
   name: string;
@@ -80,9 +115,11 @@ export function LivePlayer({
   reason?: CameraErrorReason | null;
   /** The camera's video format, when it is not H.264. */
   unsupportedCodec?: string | null;
+  /** Something drawn exactly over the picture while it plays, e.g. zones. */
+  drawOver?: (size: PictureSize) => ReactNode;
 }) {
   // Privacy-mode cameras never request a stream at all (CM-09).
-  const { videoRef, state: streamState, protocol } = useLiveStream(cameraId, name, !privacy);
+  const { videoRef, state: streamState, protocol, size } = useLiveStream(cameraId, name, !privacy);
   const state: FeedState = privacy ? "privacy" : streamState;
   const why =
     state === "offline" && reason
@@ -114,14 +151,15 @@ export function LivePlayer({
       aria-label={`Live feed: ${name}`}
       data-feed-state={state}
     >
-      <div className={`relative ${fullScreen ? "min-h-0 flex-1" : "aspect-video"}`}>
+      <div className={`relative ${fullScreen ? "min-h-0 flex-1" : "aspect-video"} ${showsVideo ? "bg-video-bars" : ""}`}>
         <video
           ref={videoRef}
-          className={`size-full ${fullScreen ? "object-contain" : "object-cover"}`}
+          className="absolute inset-0 size-full object-contain"
           muted
           playsInline
           aria-hidden={state !== "live"}
         />
+        {showsVideo && drawOver?.(size ?? DEMO_SIZE)}
 
         {state === "connecting" && (
           <div role="status" className="absolute inset-0 p-4 pb-16">

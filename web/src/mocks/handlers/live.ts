@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { apiUrl } from "@/lib/config";
-import type { GatewayState, StreamSession } from "@/lib/api/types";
+import type { StreamSession } from "@/lib/api/types";
 import { clock, MINUTE } from "../clock";
 import { getDb, newToken, saveDb } from "../db";
 import { apiError, authenticate, notFound } from "../http";
@@ -9,7 +9,7 @@ import { findOwnCamera } from "./cameras";
 /** Project rule: live-view tokens live for 5 minutes. */
 export const STREAM_TOKEN_TTL_MS = 5 * MINUTE;
 
-/** Mock stand-in for the MediaMTX gateway (no MediaMTX yet). */
+/** Mock stand-in for the gate on the computer at home. */
 export const mockGatewayUrl = (cameraId: string) => apiUrl(`/__mock/gateway/${cameraId}`);
 
 export const liveHandlers = [
@@ -60,8 +60,8 @@ export const liveHandlers = [
     if (camera.interrupted_until !== null && camera.interrupted_until > clock.now()) {
       return apiError(503, "STREAM_INTERRUPTED", "The stream was interrupted.");
     }
-    const state: GatewayState["state"] =
+    const state =
       camera.health === "ok" ? "live" : camera.health === "no_response" ? "offline" : "error";
-    return HttpResponse.json<GatewayState>({ state });
+    return HttpResponse.json({ state });
   }),
 ];

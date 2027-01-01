@@ -1,6 +1,7 @@
 """Downloads MediaMTX (the streaming gateway) into onprem/.tools and checks that the file is the right one.
 
-Part of the automated tests: there it plays the role of a camera. Run: python scripts/get_mediamtx.py
+setup.cmd runs it: python -m securevision_onprem.get_mediamtx
+In the automated tests a second MediaMTX also plays the role of the cameras.
 """
 
 import hashlib

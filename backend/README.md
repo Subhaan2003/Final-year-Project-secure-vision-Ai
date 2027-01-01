@@ -18,7 +18,7 @@ On-premises machine ──► FastAPI /api/v1/machine/*  (machine token)
 | Sign-in, lockout, sessions, 2FA, password links, roles, profiles, properties, cameras, zones, AI settings, privacy mode, audit log, settings | **Real** (Supabase Auth + PostgreSQL) |
 | Camera credentials | **Real**: Fernet-encrypted, never returned to web or mobile |
 | Live-view tokens (5 minutes, one camera, owner check) | **Real** |
-| Live **video** | **Test pattern.** The token check is real, but there is no video until MediaMTX is set up. The browser draws a demo picture tagged "Demo video". |
+| Live **video** | **Real**, directly from the [on-premises service](../onprem/README.md#live-video-tailscale-once) to the browser. The backend only hands out tokens and knows the service's public address. Without that service the web app says why there is no video. |
 | Camera status, last seen, connection test results | **Real**, from the on-premises service ([/onprem](../onprem/README.md)). Without a camera, `scripts/onprem_simulator.py` can report instead (clearly a simulator). After 2 minutes without a report a camera shows as offline. |
 | AI processing | **Not built.** The API always says so: `ai_active` is `false` and the AI status is "not set up" or "stopped", never "running". |
 | Emails (set-password, reset) | **Outbox table** by default: saved, not sent. Read with `python -m app.cli outbox`. Set `EMAIL_MODE=smtp` to really send them (see [Email](#email)). |
@@ -347,7 +347,7 @@ RUN_SUPABASE_SMOKE=1 uv run pytest -m smoke tests/smoke      # PowerShell: $env:
 | Path | Contents |
 |---|---|
 | `app/main.py` | App, CORS, error format, routers under `/api/v1` |
-| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live tokens and the test-pattern gateway), `zones`, `events`, `incidents`, `notifications`, `insights` (analytics and retention), `machine` (on-premises machine), `evidence`, `maintenance` (daily cleanup) |
+| `app/routers/` | `auth` (login, 2FA step, refresh, password links), `me`, `admin`, `properties`, `cameras` (incl. AI settings, live-view tokens), `zones`, `events`, `incidents`, `notifications`, `insights` (analytics and retention), `machine` (on-premises machine), `evidence`, `maintenance` (daily cleanup) |
 | `app/events.py` | Which events are accepted, and how they are shown |
 | `app/incidents.py` | Status, escalation, notes and history of incidents |
 | `app/notifications.py` | Which events make an alert: settings and cooldown |

@@ -66,8 +66,9 @@ def test_credentials_never_appear_in_any_client_response(supabase: FakeSupabase,
     client.post(f"{API}/cameras/{cid}/privacy", headers=owner, json={"enabled": True})
     client.post(f"{API}/cameras/{cid}/stream-session", headers=owner)
     client.post(f"{API}/cameras/{cid}/privacy", headers=owner, json={"enabled": False})
+    client.post(f"{API}/machine/status", headers=machine, json={"cameras": [], "viewing_url": "https://home.example.ts.net"})
     s = client.post(f"{API}/cameras/{cid}/stream-session", headers=owner).json()
-    client.get(f"{s['gateway_url']}/session", headers={"Authorization": f"Bearer {s['token']}"})
+    assert s["gateway_url"] == f"https://home.example.ts.net/cameras/{cid}"
     client.get(f"{API}/cameras/{cid}", headers=login(client, other_homeowner))
     admin_headers = login(client, admin)
     client.get(f"{API}/admin/audit-log", headers=admin_headers)

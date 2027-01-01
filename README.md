@@ -39,7 +39,7 @@ public sign-up). A **Homeowner** manages their own properties and cameras.
 |---|---|---|
 | Secure sign-in | Login with optional two-factor authentication (2FA), account lock after 5 failed attempts, password reset by email link | Done (emails are captured by default; SMTP sending can be turned on) |
 | Camera management | Add, edit, test and remove cameras; online status, location labels, privacy mode | Done: status and tests come from the on-premises service, which reads real RTSP cameras (H.264) |
-| Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Screens and access control done; shows a test picture until the streaming gateway is set up |
+| Live monitoring | One camera or a grid of up to 4, full screen, automatic reconnection | Done on the web: real video from the on-premises service. Not in the mobile app yet |
 | Zones and AI settings | Draw zones and boundary lines per camera; sensitivity, AI switches and the face-obscured indicator | Done: saved on the server and sent to the on-premises machine. Zones are drawn on an empty area until camera pictures exist, and nothing is detected until the AI is built |
 | Events, incidents and alerts | Review potential detections with their snapshots, follow them up as incidents, in-app notifications with a cooldown | Done. Until the AI is built, only simulated test events arrive |
 | Dashboard and reports | Dashboard, analytics with a CSV report, evidence retention, system health for the Administrator | Done, calculated from saved data. Old snapshots and clips are deleted once a day. Simulated events are counted and labelled |
@@ -85,7 +85,7 @@ flowchart TB
     subgraph home["On-premises machine (in the home)"]
         ai["AI models and<br/>video processing<br/>(planned)"]
         service["On-premises service<br/>reads the cameras"]
-        media["MediaMTX<br/>streaming gateway<br/>(planned)"]
+        media["MediaMTX<br/>streaming gateway,<br/>behind a gate that<br/>checks every request"]
     end
 
     cams["IP / RTSP cameras"]
@@ -98,7 +98,7 @@ flowchart TB
     service -->|"camera status, test results"| api
     cams -->|"RTSP, local network only"| media
     ai -.->|"events"| api
-    media -.->|"live view with a 5-minute token"| user
+    media -->|"live view (HTTPS through<br/>Tailscale Funnel) with a<br/>5-minute token"| user
 ```
 
 | Part | Runs on | Job |
@@ -106,14 +106,14 @@ flowchart TB
 | Web app | Azure Container Apps | Screens for Homeowners and Administrators |
 | Backend API | Azure Container Apps | The only API the web app talks to: sign-in, roles, properties, cameras, live-view tokens, events, incidents, reports |
 | Supabase | Cloud | PostgreSQL database, Auth (login and 2FA), private Storage for snapshots and clips |
-| On-premises service | Laptop in the home | Reads the cameras and reports their status ([/onprem](onprem/README.md)). Live video and AI come later. |
+| On-premises service | Laptop in the home | Reads the cameras, reports their status and sends live video to the browser ([/onprem](onprem/README.md)). AI comes later. |
 
 **Hosting:** The web app and the backend run on Azure Container Apps. Every push to `main` runs
 the tests and then deploys both (see
 [Automatic deployment](backend/README.md#automatic-deployment)). The online demo on Vercel is
 separate: it is only the web app with demo data.
 
-**Current state:** the [on-premises service](onprem/README.md) connects to real cameras. There is no AI yet, so
+**Current state:** the [on-premises service](onprem/README.md) connects to real cameras and sends live video. There is no AI yet, so
 a [simulator](backend/scripts/onprem_simulator.py) sends test events. They are marked "Simulated" everywhere in
 the web app.
 
@@ -130,12 +130,12 @@ the web app.
 |---|---|
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic migrations |
-| On-premises service | Python 3.12, PyAV (FFmpeg), on Windows |
+| On-premises service | Python 3.12, PyAV (FFmpeg), MediaMTX and Tailscale Funnel (live video), on Windows |
 | Database, sign-in, files | Supabase (PostgreSQL, Auth, Storage) |
 | Containers | Docker (backend and web images, and the local test database) |
 | Hosting | Azure Container Apps (web app and backend); Vercel (online demo) |
 | Tests and CI | Vitest, React Testing Library, pytest, GitHub Actions |
-| Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), MediaMTX (streaming), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
+| Planned | OpenCV, PyTorch, YOLO and ByteTrack (AI), React Native / Expo (mobile), Firebase Cloud Messaging (push notifications) |
 
 
 

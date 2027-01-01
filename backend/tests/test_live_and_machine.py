@@ -1,9 +1,15 @@
 """LM-01/LM-04 live-view tokens (5 minutes, one camera, property check) and machine authentication."""
 
+import hashlib
+import hmac
+import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app import clock
 from tests.conftest import API, Account, login, make_camera, make_property
@@ -23,59 +29,172 @@ def setup(client: TestClient, homeowner: Account,  # type: ignore[no-untyped-def
     return owner, home, front, back, machine
 
 
+VIDEO = "https://home-video.example.ts.net"
+
+
+def video_from(client: TestClient, machine: dict[str, str], url: str | None = VIDEO) -> None:
+    body = {"cameras": []} | ({"viewing_url": url} if url else {})
+    res = client.post(f"{API}/machine/status", headers=machine, json=body)
+    assert res.status_code == 200, res.text
+
+
 def session(client: TestClient, owner: dict[str, str], camera_id: str) -> dict[str, str]:
     res = client.post(f"{API}/cameras/{camera_id}/stream-session", headers=owner)
     assert res.status_code == 200, res.text
     return dict(res.json())
 
 
-def gateway(client: TestClient, s: dict[str, str], camera_id: str | None = None):  # type: ignore[no-untyped-def]
-    url = s["gateway_url"] if camera_id is None else s["gateway_url"].rsplit("/", 1)[0] + f"/{camera_id}"
-    return client.get(f"{url}/session", headers={"Authorization": f"Bearer {s['token']}"})
+def access(client: TestClient, machine: dict[str, str], token: str, camera_id: str) -> dict[str, Any]:
+    res = client.post(f"{API}/machine/stream-access", headers=machine, json={"token": token, "camera_id": camera_id})
+    assert res.status_code == 200, res.text
+    return dict(res.json())
+
+
+INVALID = {"allowed": False, "reason": "invalid", "expires_in": 0, "viewer": None}
 
 
 def test_stream_session_is_a_5_minute_token_without_camera_secrets(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
-    owner, _, front, _, _ = setup
+    owner, _, front, _, machine = setup
+    video_from(client, machine)
     s = session(client, owner, front["id"])
-    assert s["expires_in"] == 300 and s["protocol"] == "mock"
-    # Only a path: the browser reaches it through its own API address, never the backend's host.
-    assert s["gateway_url"] == f"/api/v1/gateway/test-pattern/{front['id']}"
-    assert "rtsp" not in str(s).lower()
-    assert gateway(client, s).json() == {"state": "live"}
+    assert s["expires_in"] == 300 and s["protocol"] == "hls" and s["problem"] is None
+    assert s["gateway_url"] == f"{VIDEO}/cameras/{front['id']}"
+    assert "rtsp" not in str(s).lower() and "192.168" not in str(s)
+    first = access(client, machine, s["token"], front["id"])
+    assert first["allowed"] and first["reason"] is None and 295 <= first["expires_in"] <= 300
+    # A renewed token is the same viewer, so nobody counts twice.
+    assert access(client, machine, session(client, owner, front["id"])["token"], front["id"])["viewer"] == first["viewer"]
     clock.advance(timedelta(minutes=5, seconds=1))
-    expired = gateway(client, s)
-    assert expired.status_code == 401 and expired.json()["error"]["code"] == "STREAM_TOKEN_INVALID"
+    assert access(client, machine, s["token"], front["id"]) == INVALID
 
 
-def test_a_token_opens_only_its_own_camera(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
-    owner, _, front, back, _ = setup
-    s = session(client, owner, front["id"])
-    assert gateway(client, s, back["id"]).status_code == 401
-    assert gateway(client, session(client, owner, back["id"])).json() == {"state": "offline"}
-    assert client.get(f"{s['gateway_url']}/session").status_code == 401
+def test_the_machine_can_check_the_signature_itself(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    """The service in /onprem does exactly this, with nothing but its machine token."""
+    owner, _, front, _, machine = setup
+    video_from(client, machine)
+    value, _, signature = session(client, owner, front["id"])["token"].partition(".")
+    key = hashlib.sha256(machine["Authorization"].removeprefix("Bearer ").encode()).hexdigest().encode()
+    assert hmac.new(key, f"live:{front['id']}:{value}".encode(), hashlib.sha256).hexdigest()[:32] == signature
+
+
+def test_a_token_opens_only_its_own_camera(client: TestClient, setup,  # type: ignore[no-untyped-def]
+                                           capsys: pytest.CaptureFixture[str]) -> None:
+    owner, _, front, back, machine = setup
+    video_from(client, machine)
+    token = session(client, owner, front["id"])["token"]
+    for wrong in (back["id"], str(uuid.uuid4()), "nonsense", ""):
+        assert access(client, machine, token, wrong) == INVALID
+    for made_up in ("", "x", token[:-1], token + "x"):
+        assert access(client, machine, made_up, front["id"]) == INVALID
+    # The machine of another property learns nothing about this camera.
+    other = machine_token(capsys, make_property(client, owner, "Parents' house")["id"])
+    assert access(client, other, token, front["id"]) == INVALID
+    url, body = f"{API}/machine/stream-access", {"token": token, "camera_id": front["id"]}
+    assert client.post(url, json=body).status_code == client.post(url, json=body, headers=owner).status_code == 401
+
+
+def test_without_a_video_address_there_is_a_clear_reason(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    """Right after the deploy: the service of part 1 still runs and does not know the new field."""
+    owner, _, front, _, machine = setup
+    def problem() -> str | None:
+        s = session(client, owner, front["id"])
+        assert s["protocol"] == "hls"  # never "mock", which would play a demo picture
+        assert (s["token"] == s["gateway_url"] == "") == (s["problem"] is not None)
+        return s["problem"]
+    assert problem() == "no_video_address"
+    video_from(client, machine)
+    assert problem() is None
+    clock.advance(timedelta(minutes=2, seconds=1))  # the laptop is off
+    assert problem() == "machine_offline"
+    video_from(client, machine)
+    assert problem() is None
+    video_from(client, machine, None)  # Tailscale was switched off
+    assert problem() == "no_video_address"
+
+
+def test_a_property_without_a_machine(client: TestClient, homeowner: Account) -> None:
+    owner = login(client, homeowner)
+    camera = make_camera(client, owner, make_property(client, owner)["id"])
+    assert session(client, owner, camera["id"])["problem"] == "machine_offline"
+
+
+def test_the_machine_that_reported_last_sends_the_video(client: TestClient, setup,  # type: ignore[no-untyped-def]
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    owner, home, front, _, first = setup
+    second = machine_token(capsys, home["id"])
+    other_home = make_property(client, owner, "Parents' house")
+    other = machine_token(capsys, other_home["id"])
+    def host() -> str:
+        return session(client, owner, front["id"])["gateway_url"].removeprefix("https://").split("/")[0]
+    for machine, name in ((first, "one"), (second, "two"), (first, "one")):
+        clock.advance(timedelta(seconds=5))
+        video_from(client, machine, f"https://{name}.example.ts.net")
+        video_from(client, other, "https://other-home.example.ts.net")  # never used for this property
+        assert host() == f"{name}.example.ts.net"
+    clock.advance(timedelta(seconds=5))
+    video_from(client, second, None)  # it reports, but has no video: the other one still has
+    assert host() == "one.example.ts.net"
+
+
+@pytest.mark.parametrize("url", [
+    "http://home.example.ts.net", "home.example.ts.net", "https://", "https://localhost", "https://192.168.1.5",
+    "https://[::1]", "https://user:pw@home.example.ts.net", "https://home.example.ts.net/", "https://home.example.ts.net/x",
+    "https://home.example.ts.net?x=1", "https://home.example.ts.net#x", "https://home.example.ts.net\n", "https://a..b.net",
+    "https://-a.example.net", "https://home.example.ts.net:0", "https://home.example.ts.net:123456", "javascript:alert(1)",
+    "https://" + "a." * 120 + "net", "https://h\u00f6me.example.net", ""])
+def test_only_valid_video_addresses(client: TestClient, setup, url: str) -> None:  # type: ignore[no-untyped-def]
+    owner, _, front, _, machine = setup
+    video_from(client, machine, "https://good.example.ts.net:8443")
+    res = client.post(f"{API}/machine/status", headers=machine, json={"cameras": [], "viewing_url": url})
+    assert res.status_code == 422
+    assert session(client, owner, front["id"])["gateway_url"].startswith("https://good.example.ts.net:8443/")
 
 
 def test_privacy_mode_stops_live_view(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
-    owner, _, front, _, _ = setup
-    s = session(client, owner, front["id"])
+    owner, _, front, _, machine = setup
+    video_from(client, machine)
+    token = session(client, owner, front["id"])["token"]
     client.post(f"{API}/cameras/{front['id']}/privacy", headers=owner, json={"enabled": True})
-    assert gateway(client, s).status_code == 403
+    assert access(client, machine, token, front["id"]) == INVALID | {"reason": "privacy"}
     res = client.post(f"{API}/cameras/{front['id']}/stream-session", headers=owner)
     assert res.status_code == 409 and res.json()["error"]["code"] == "PRIVACY_MODE"
 
 
 def test_tokens_stop_working_when_the_viewer_loses_access(client: TestClient, setup, admin: Account,  # type: ignore[no-untyped-def]
                                                           homeowner: Account) -> None:
-    owner, _, front, _, _ = setup
-    s = session(client, owner, front["id"])
+    owner, _, front, _, machine = setup
+    video_from(client, machine)
+    token = session(client, owner, front["id"])["token"]
     client.post(f"{API}/admin/homeowners/{homeowner.id}/deactivate", headers=login(client, admin))
-    assert gateway(client, s).status_code == 401
+    assert access(client, machine, token, front["id"]) == INVALID
+
+
+def test_sign_out_ends_only_the_tokens_of_that_browser(client: TestClient, setup, homeowner: Account,  # type: ignore[no-untyped-def]
+                                                       db: Session) -> None:
+    owner, _, front, _, machine = setup
+    video_from(client, machine)
+    phone = login(client, homeowner)
+    client.cookies.clear()  # two devices do not share the refresh cookie
+    here, there = (session(client, who, front["id"])["token"] for who in (owner, phone))
+    viewers = {access(client, machine, t, front["id"])["viewer"] for t in (here, there)}
+    assert len(viewers) == 2 and None not in viewers
+    assert client.post(f"{API}/auth/logout", headers=owner).status_code == 204
+    assert access(client, machine, here, front["id"]) == INVALID
+    assert access(client, machine, there, front["id"])["allowed"]
+    # A token of the old API (no sign-in known) opens nothing.
+    db.execute(text("UPDATE stream_tokens SET session_id = NULL"))
+    db.commit()
+    assert access(client, machine, there, front["id"]) == INVALID
 
 
 def test_logout_does_not_leak_other_peoples_streams(client: TestClient, setup, other_homeowner: Account) -> None:  # type: ignore[no-untyped-def]
     _, _, front, _, _ = setup
     res = client.post(f"{API}/cameras/{front['id']}/stream-session", headers=login(client, other_homeowner))
     assert res.status_code == 404
+
+
+def test_the_machine_learns_which_website_may_play_video(client: TestClient, setup) -> None:  # type: ignore[no-untyped-def]
+    assert client.get(f"{API}/machine/cameras", headers=setup[4]).json()["web_origin"] == "http://localhost:3000"
 
 
 def test_machine_needs_its_token_and_sees_only_its_property(client: TestClient, setup, homeowner: Account,  # type: ignore[no-untyped-def]

@@ -345,6 +345,10 @@ class StreamToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    # The token ends with this sign-in (sign-out deletes the row, and this one with it).
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_sessions.id", ondelete="CASCADE"), index=True, default=None
+    )
     expires_at: Mapped[datetime] = _ts()
 
 
@@ -362,6 +366,8 @@ class OnPremMachine(Base):
     last_seen_at: Mapped[datetime | None] = _ts(nullable=True)
     # What the machine says it runs. NULL: it never said.
     software_version: Mapped[str | None] = mapped_column(String(40), default=None)
+    # Where browsers get live video, e.g. "https://home.example.ts.net". NULL: not in its last status report.
+    viewing_url: Mapped[str | None] = mapped_column(String(200), default=None)
     created_at: Mapped[datetime] = _ts()
 
 

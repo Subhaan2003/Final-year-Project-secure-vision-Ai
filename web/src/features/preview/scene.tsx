@@ -322,12 +322,23 @@ export const ZONE_STYLE: Record<ZoneKind, { color: string; dash?: string; fill: 
   exclusion: { color: "var(--color-on-video-neutral)", dash: "18 12", fill: 0.28 },
 };
 
-const toPx = ([x, y]: Point) => [x * W, y * H] as const;
+/** The size of the drawing: the longer side has 1600 units, so lines and labels look the same on every shape. */
+export interface Area {
+  w: number;
+  h: number;
+}
+export const WIDE: Area = { w: W, h: H };
+export function areaFor(width: number, height: number): Area {
+  const scale = W / Math.max(width, height);
+  return { w: Math.round(width * scale), h: Math.round(height * scale) };
+}
+
+const toPx = ([x, y]: Point, area: Area) => [x * area.w, y * area.h] as const;
 
 /** Arrows across a boundary line showing which crossing raises an event. */
-function DirectionArrows({ a, b, direction, color }: { a: Point; b: Point; direction: LineDirection; color: string }) {
-  const [x1, y1] = toPx(a);
-  const [x2, y2] = toPx(b);
+function DirectionArrows({ a, b, direction, color, area }: { a: Point; b: Point; direction: LineDirection; color: string; area: Area }) {
+  const [x1, y1] = toPx(a, area);
+  const [x2, y2] = toPx(b, area);
   const mx = (x1 + x2) / 2;
   const my = (y1 + y2) / 2;
   const len = Math.hypot(x2 - x1, y2 - y1) || 1;
@@ -363,13 +374,15 @@ export function ZoneShape({
   zone,
   selected = false,
   showLabel = true,
+  area = WIDE,
 }: {
   zone: Pick<Zone, "kind" | "points" | "direction" | "name">;
+  area?: Area;
   selected?: boolean;
   showLabel?: boolean;
 }) {
   const style = ZONE_STYLE[zone.kind];
-  const pts = zone.points.map(toPx);
+  const pts = zone.points.map((p) => toPx(p, area));
   if (pts.length === 0) return null;
   const [lx, ly] = pts.reduce(([ax, ay], [x, y]) => (y < ay ? [x, y] : [ax, ay]), pts[0]);
   return (
@@ -378,7 +391,7 @@ export function ZoneShape({
         pts.length === 2 && (
           <>
             <line x1={pts[0][0]} y1={pts[0][1]} x2={pts[1][0]} y2={pts[1][1]} strokeWidth={selected ? 9 : 6} style={{ stroke: style.color }} />
-            {zone.direction && <DirectionArrows a={zone.points[0]} b={zone.points[1]} direction={zone.direction} color={style.color} />}
+            {zone.direction && <DirectionArrows a={zone.points[0]} b={zone.points[1]} direction={zone.direction} color={style.color} area={area} />}
           </>
         )
       ) : (
@@ -401,11 +414,11 @@ export function ZoneShape({
   );
 }
 
-export function ZoneShapes({ zones, selectedId }: { zones: Zone[]; selectedId?: string | null }) {
+export function ZoneShapes({ zones, selectedId, area }: { zones: Zone[]; selectedId?: string | null; area?: Area }) {
   return (
     <>
       {zones.map((z) => (
-        <ZoneShape key={z.id} zone={z} selected={z.id === selectedId} />
+        <ZoneShape key={z.id} zone={z} selected={z.id === selectedId} area={area} />
       ))}
     </>
   );

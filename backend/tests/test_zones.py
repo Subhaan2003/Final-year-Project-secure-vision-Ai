@@ -312,29 +312,21 @@ def status_of(client: TestClient, owner: Headers, camera_id: str) -> tuple[str, 
     return one["status"], one["error_reason"]
 
 
-def feed_state(client: TestClient, owner: Headers, camera_id: str) -> str:
-    s = client.post(f"{API}/cameras/{camera_id}/stream-session", headers=owner).json()
-    res = client.get(f"{s['gateway_url']}/session", headers={"Authorization": f"Bearer {s['token']}"})
-    return str(res.json()["state"])
-
-
-@pytest.mark.parametrize(("health", "fresh", "feed"), [
-    ("ok", ("online", None), "live"),
-    ("auth_failed", ("error", "wrong_password"), "error"),
-    ("no_response", ("offline", "no_response"), "offline"),
+@pytest.mark.parametrize(("health", "fresh"), [
+    ("ok", ("online", None)),
+    ("auth_failed", ("error", "wrong_password")),
+    ("no_response", ("offline", "no_response")),
 ])
 def test_a_camera_goes_offline_two_minutes_after_the_last_report(
         client: TestClient, owner: Headers, home: dict[str, Any], cam: dict[str, Any],
-        capsys: pytest.CaptureFixture[str], health: str, fresh: tuple[str, str | None], feed: str) -> None:
+        capsys: pytest.CaptureFixture[str], health: str, fresh: tuple[str, str | None]) -> None:
     machine = machine_token(capsys, home["id"])
     report = {"cameras": [{"camera_id": cam["id"], "health": health}]}
     assert client.post(f"{API}/machine/status", headers=machine, json=report).json()["updated"] == 1
     clock.advance(timedelta(seconds=110))
     assert status_of(client, owner, cam["id"]) == fresh
-    assert feed_state(client, owner, cam["id"]) == feed
     clock.advance(timedelta(seconds=11))
     assert status_of(client, owner, cam["id"]) == ("offline", "machine_offline")
-    assert feed_state(client, owner, cam["id"]) == "offline"
     # Asking for the camera list is not a report about the cameras.
     client.get(f"{API}/machine/cameras", headers=machine)
     assert status_of(client, owner, cam["id"]) == ("offline", "machine_offline")

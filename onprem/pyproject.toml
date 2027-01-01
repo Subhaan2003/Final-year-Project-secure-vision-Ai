@@ -1,6 +1,6 @@
 [project]
 name = "secure-vision-onprem"
-version = "0.1.0"
+version = "0.2.0"
 description = "Secure Vision AI - service for the on-premises machine"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -37,7 +37,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501"]
-"scripts/**" = ["S310"]  # downloads one fixed https address
+"securevision_onprem/get_mediamtx.py" = ["S310"]  # downloads one fixed https address
 
 [tool.mypy]
 python_version = "3.12"

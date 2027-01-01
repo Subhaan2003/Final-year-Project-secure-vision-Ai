@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pyotp
-from sqlalchemy import make_url, select
+from sqlalchemy import insert, make_url, select
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -87,7 +87,9 @@ def cmd_create_admin(args: argparse.Namespace) -> int:
 
 def _machine_for(db: Session, prop: Property, name: str) -> str:
     token = new_token()
-    db.add(OnPremMachine(property_id=prop.id, name=name, token_hash=hash_token(token)))
+    # Only these columns, so that it also works while the database is one migration behind this code.
+    db.execute(insert(OnPremMachine).values(id=uuid.uuid4(), property_id=prop.id, name=name,
+                                            token_hash=hash_token(token), created_at=clock.now()))
     return token
 
 
